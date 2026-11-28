@@ -399,6 +399,59 @@ describe('delegate-attention workflow: the job condition', () => {
   })
 })
 
+describe('dispatch-approved routing: one label, two routes, never both', () => {
+  // The same `labeled` event reaches both workflows. Each gate reads only the event payload (labels, sender, author,
+  // state), so no comment body, bot-authored checklist included, can change which route an issue takes.
+  const crossRepoDispatch = parse(
+    readFileSync(resolve(import.meta.dirname, '../.github/workflows/cross-repo-dispatch.yaml'), 'utf8'),
+  ) as {jobs: Record<string, WorkflowJob>}
+  const dispatchCondition = String(crossRepoDispatch.jobs.dispatch?.if ?? '')
+  const delegateCondition = String(job?.if ?? '')
+  const route = (labels: readonly string[]) => {
+    const context = {
+      github: {
+        repository: REPOSITORY,
+        event_name: 'issues',
+        event: {
+          action: 'labeled',
+          label: {name: APPROVE_LABEL},
+          sender: {login: 'marcusrbrown'},
+          issue: {state: 'open', user: {login: 'fro-bot'}, labels: labels.map(name => ({name}))},
+        },
+      },
+    }
+
+    return {
+      dispatch: evaluateExpression(dispatchCondition, context),
+      delegate: evaluateExpression(delegateCondition, context),
+    }
+  }
+
+  it('has both conditions to test', () => {
+    expect(dispatchCondition).not.toBe('')
+    expect(delegateCondition).not.toBe('')
+  })
+
+  it.each([
+    ['an attention-tracking issue', ['attention-tracking', APPROVE_LABEL]],
+    [
+      'an attention-tracking issue that also carries cross-repo-goal',
+      ['attention-tracking', 'cross-repo-goal', APPROVE_LABEL],
+    ],
+  ])('runs only delegation, and never the dispatch job, for %s', (_name, labels) => {
+    expect(route(labels)).toStrictEqual({dispatch: false, delegate: true})
+  })
+
+  it('runs only dispatch, and never delegation, for a cross-repo-goal issue without attention-tracking', () => {
+    expect(route(['cross-repo-goal', APPROVE_LABEL])).toStrictEqual({dispatch: true, delegate: false})
+  })
+
+  it('leaves every other approved issue with dispatch, as before: the skip is for attention-tracking alone', () => {
+    expect(route([APPROVE_LABEL])).toStrictEqual({dispatch: true, delegate: false})
+    expect(route(['program-tracker', APPROVE_LABEL])).toStrictEqual({dispatch: true, delegate: false})
+  })
+})
+
 describe('delegate-attention workflow: the step', () => {
   it('dispatches one request carrying the issue URL, on the default branch', () => {
     const result = runStart()

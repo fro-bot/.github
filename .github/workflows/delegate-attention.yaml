@@ -2,8 +2,8 @@
 name: Delegate Attention Issue
 
 # The operator's `dispatch-approved` label on a Fro Bot `attention-tracking` issue delegates that issue to Fro Bot
-# (the same label that approves a `cross-repo-goal` checklist; cross-repo-dispatch.yaml sees this label on an issue
-# with no checklist as a no-op, and a goal issue never matches here because it lacks `attention-tracking`):
+# (the same label that approves a `cross-repo-goal` checklist; cross-repo-dispatch.yaml skips an `attention-tracking`
+# issue, and a goal issue never matches here because it lacks `attention-tracking`):
 # this workflow dispatches one Fro Bot run (the `branch-pr` job of fro-bot.yaml) with a fixed prompt that carries
 # nothing from the issue but its URL. It is deterministic (no agent step, no secret). The dispatched run reads the
 # issue as data and re-checks the approval before it changes anything. A repository GITHUB_TOKEN may dispatch a

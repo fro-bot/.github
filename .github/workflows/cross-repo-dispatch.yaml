@@ -22,6 +22,8 @@ jobs:
   # Dispatch job: actor+label-bound control plane for approved goal
   # decompositions. Gate is boolean-safe (string equality) and fail-closed —
   # only the operator (`marcusrbrown`) applying the approve label triggers a mint + dispatch.
+  # An issue that carries `attention-tracking` is routed to delegate-attention.yaml alone: the same label there
+  # delegates the issue, so dispatch skips it before any token is minted.
   # The script re-checks sender.login independently (defense in depth).
   # ---------------------------------------------------------------------------
   dispatch:
@@ -32,7 +34,8 @@ jobs:
       github.event_name == 'issues' &&
       github.event.action == 'labeled' &&
       github.event.label.name == 'dispatch-approved' &&
-      github.event.sender.login == 'marcusrbrown'
+      github.event.sender.login == 'marcusrbrown' &&
+      !contains(github.event.issue.labels.*.name, 'attention-tracking')
     permissions:
       contents: read
     steps:
