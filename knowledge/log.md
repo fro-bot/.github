@@ -11424,3 +11424,15 @@ Repeat survey of bfra-me/ha-addon-repository. `main` moved `8fcd4acc` → `5e97c
 Changes to [[bfra-me--ha-addon-repository]]: one current-state line under the intro, the Identity HEAD and `open_issues_count` (8 = 5 Renovate PRs + 3 issues) corrected where they stand, and the Drift Watch staleness count for the `SCHEDULE_PROMPT` v4.16.6 literal brought up to date against v4.43.0. I bumped `updated` and added no repository `sources` entry. Dated sections are untouched. No topic, entity or comparison page needed an update. Reads were limited to repo metadata, the compare diff, the workflow listing and `fro-bot.yaml`. The corrections context was empty.
 
 Sources: https://github.com/bfra-me/ha-addon-repository
+
+## [2026-11-28 14:18] ingest | repo:marcusrbrown/dev-like
+
+Surveyed marcusrbrown/dev-like and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/dev-like. `main` is at `a5ffa65`, 30 commits past the last recorded source `7f1f05b`. 24 of them are Renovate bumps and one is a Changesets version PR. The other five are CI and fix commits, four from the operator and one from Fro Bot. I read the repo metadata, the recursive tree, the latest release, the compare commit list, and the compare patches for the root and docs manifests, `.claude-plugin/plugin.json` and the five changed workflows. The repo is still public, MIT, JavaScript, default branch `main`, not archived, with the same seven workflows and five registry directories. Fro Bot and Renovate are both present, so no missing-workflow note is needed.
+
+Nothing material changed. The package and plugin went 0.4.1 → 0.4.2, released as `v0.4.2` on 2026-11-27. Fro Bot went v0.140.3 → v0.153.0. The caller now sets an explicit `output-mode` (`branch-pr` for scheduled autoheal and for autoheal or prompt dispatches, `auto` otherwise), sets `isolate-agent: true`, exports traces, and picks the model per event tier. This closes the caller-delivery gap the page recorded earlier. CI checkout now uses `persist-credentials: false`. Pin bumps: `bfra-me/.github` v4.43.1, npm 11.21.3, `create-github-app-token` v3.4.0, Playwright 1.65.1. `link-check.yaml` is unchanged.
+
+Changes to [[marcusrbrown--dev-like]]: one current-state statement under the title. I bumped `updated`, added no repository `sources` entry and added no dated note. Dated sections are untouched. No topic, entity or comparison page needed an update. I did not read issue bodies, titles or script contents. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/dev-like
