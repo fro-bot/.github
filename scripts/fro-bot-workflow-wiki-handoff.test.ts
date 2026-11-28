@@ -43,6 +43,8 @@ function assertFroBotWorkflow(value: unknown): asserts value is {
 const AGENT_USES_PREFIX = 'fro-bot/agent@'
 const TOOL_IDS = ['knowledge_wiki_search', 'knowledge_solutions_search'] as const
 const DAILY_PASS_JOBS = ['fro-bot-remediate', 'fro-bot-observe'] as const
+/** The agent jobs that load no `knowledge` server on purpose: the trace audit's config carries the two trace servers only. */
+const NO_KNOWLEDGE_JOBS = ['fro-bot-trace-audit'] as const
 const OPENING_SENTENCE = 'The `knowledge` tools search the wiki and the documented solutions.'
 const INDEX_GUIDANCE =
   "When the wiki index above is available, each line gives a page's path, title and type, and its opening sentence when it has one, and the first line says how many pages it lists out of how many the wiki holds. Read a page from disk, or find one with `knowledge_wiki_search`."
@@ -121,15 +123,38 @@ describe('fro-bot.yaml agent prompts', () => {
   const raw = readFileSync(workflowPath, 'utf8')
   const parsed: unknown = parse(raw)
   assertFroBotWorkflow(parsed)
-  const agentJobs = collectAgentJobs(parsed.jobs)
+  const everyAgentJob = collectAgentJobs(parsed.jobs)
+  const agentJobs = everyAgentJob.filter(wiring => !(NO_KNOWLEDGE_JOBS as readonly string[]).includes(wiring.jobKey))
+  const noKnowledgeJobs = everyAgentJob.filter(wiring =>
+    (NO_KNOWLEDGE_JOBS as readonly string[]).includes(wiring.jobKey),
+  )
 
   it('covers every agent job in the workflow', () => {
-    // #then there are agent jobs, and each one carries the wiki context expansion block
+    // #then there are agent jobs, and each one carries the wiki context expansion block or is classified as having none
     expect(agentJobs.length).toBeGreaterThanOrEqual(3)
     for (const wiring of agentJobs) {
       expect(wiring.prompt, `job ${wiring.jobKey}`).toContain('<wiki_context_expansion>')
     }
+    expect(noKnowledgeJobs.map(wiring => wiring.jobKey)).toStrictEqual([...NO_KNOWLEDGE_JOBS])
   })
+
+  it.each(NO_KNOWLEDGE_JOBS)(
+    'classifies %s as a job with no knowledge tools, wiki context or persistence block',
+    jobKey => {
+      const wiring = noKnowledgeJobs.find(candidate => candidate.jobKey === jobKey)
+
+      expect(wiring, jobKey).toBeDefined()
+      for (const text of [
+        '<wiki_context',
+        'knowledge_wiki_search',
+        'knowledge_solutions_search',
+        'knowledge_persistence',
+      ]) {
+        expect(flat(`${wiring?.prompt ?? ''} ${JSON.stringify(wiring?.env ?? {})}`), text).not.toContain(text)
+      }
+      expect(wiring?.env.WIKI_CONTEXT).toBeUndefined()
+    },
+  )
 
   describe.each(agentJobs)('agent job $jobKey', wiring => {
     it('the prompt names the two knowledge tools inside the expansion block', () => {

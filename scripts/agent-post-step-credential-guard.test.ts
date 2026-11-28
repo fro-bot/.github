@@ -39,6 +39,9 @@
  * `secrets.OPENCODE_CONFIG`, and only that secret, when the agent step's `opencode-config` input reads
  * that step's `opencode-config` output. The action builds the config the agent itself receives, so the
  * model already holds the value, and a local composite action has no `post:` phase to re-run later.
+ * The pre-agent `./.github/actions/traces-mcp-config` step gets the same exemption for `secrets.OPENCODE_CONFIG`
+ * and `secrets.TRACES_READER_TOKEN`, and only when the agent step also sets `isolate-agent: 'true'`: the token
+ * goes into a literal header that the isolated agent's key proxy brokers, so the sandbox never holds it.
  *
  * Supersedes the narrower `agent-token-mint-order-guard.test.ts` (which only caught a
  * token MINTED after the agent step, not one minted before and merely reused after).
@@ -89,17 +92,30 @@ const CREDENTIAL_REF_PATTERNS = [/secrets\.\w+/g, /steps\.[\w-]+\.outputs\.token
 /** Wider net for composite-action content: also flags a bare GITHUB_TOKEN reference. */
 const COMPOSITE_ACTION_CREDENTIAL_PATTERNS = [...CREDENTIAL_REF_PATTERNS, /\bGITHUB_TOKEN\b/g]
 
-/** The local composite action that builds the agent's own `opencode-config` from the secret. */
-const CONFIG_BUILDER_USES = './.github/actions/knowledge-mcp-config'
-const CONFIG_SECRET_REF = 'secrets.OPENCODE_CONFIG'
+/**
+ * The local composite actions that build the agent's own `opencode-config`, and the secrets each may carry.
+ * The traces builder also carries the reader token, which it puts in a literal `Authorization` header of the
+ * config. That is safe only because the isolated agent's key proxy brokers the header and rewrites it to a loopback
+ * route, so the token never enters the sandbox config: its exemption therefore needs `isolate-agent: 'true'`.
+ */
+const CONFIG_BUILDERS: Readonly<Record<string, {secrets: readonly string[]; needsIsolation: boolean}>> = {
+  './.github/actions/knowledge-mcp-config': {secrets: ['secrets.OPENCODE_CONFIG'], needsIsolation: false},
+  './.github/actions/traces-mcp-config': {
+    secrets: ['secrets.OPENCODE_CONFIG', 'secrets.TRACES_READER_TOKEN'],
+    needsIsolation: true,
+  },
+}
 
 /**
- * Whether `step` is the config-builder action whose output the agent step reads as its `opencode-config`.
- * Tied to the agent step's input on purpose: the same action wired anywhere else gets no exemption.
+ * The secrets `step` may carry as a config-builder action whose output the agent step reads as its
+ * `opencode-config`. Tied to the agent step's input on purpose: the same action wired anywhere else gets none.
  */
-function feedsAgentConfig(step: WorkflowStep, agentStep: WorkflowStep | undefined): boolean {
-  if (step.uses !== CONFIG_BUILDER_USES || step.id === undefined) return false
-  return String(agentStep?.with?.['opencode-config'] ?? '').includes(`steps.${step.id}.outputs.opencode-config`)
+function configBuilderSecrets(step: WorkflowStep, agentStep: WorkflowStep | undefined): readonly string[] {
+  const builder = CONFIG_BUILDERS[step.uses ?? '']
+  if (builder === undefined || step.id === undefined) return []
+  if (builder.needsIsolation && agentStep?.with?.['isolate-agent'] !== 'true') return []
+  const feeds = String(agentStep?.with?.['opencode-config'] ?? '').includes(`steps.${step.id}.outputs.opencode-config`)
+  return feeds ? builder.secrets : []
 }
 
 function findRefs(text: string, patterns: RegExp[]): string[] {
@@ -246,10 +262,10 @@ export function scanAgentJob(params: ScanAgentJobParams): ScanAgentJobResult {
   for (const step of steps.slice(0, agentStepIndex)) {
     if (typeof step.uses !== 'string' || step.uses === '') continue
     const refs = findCredentialRefs(stepText(step))
-    const exempt = feedsAgentConfig(step, agentStep)
+    const exempt = configBuilderSecrets(step, agentStep)
     pushIfForeign(
       step.name ?? step.id ?? '(unnamed step)',
-      exempt ? refs.filter(ref => ref !== CONFIG_SECRET_REF) : refs,
+      refs.filter(ref => !exempt.includes(ref)),
     )
   }
 
@@ -305,10 +321,10 @@ describe('agent post-step credential guard', () => {
   const agentJobs = findAgentJobs()
 
   it('finds the expected number of jobs containing a fro-bot/agent step (non-vacuity check)', () => {
-    // fro-bot.yaml: fro-bot, fro-bot-remediate, fro-bot-observe (3). survey-repo.yaml:
+    // fro-bot.yaml: fro-bot, fro-bot-remediate, fro-bot-observe, fro-bot-trace-audit (4). survey-repo.yaml:
     // survey-repo (1). capture-learnings.yaml: capture-learnings (1). capture-patterns.yaml:
-    // open (1). draft-solutions.yaml: agent (1). Total: 7.
-    expect(agentJobs).toHaveLength(7)
+    // open (1). draft-solutions.yaml: agent (1). Total: 8.
+    expect(agentJobs).toHaveLength(8)
   })
 
   it.each(agentJobs.length > 0 ? agentJobs.map(ref => [ref] as const) : [])(
@@ -653,6 +669,98 @@ describe('scanAgentJob (fixture-driven unit tests for each new rule)', () => {
           resolveCompositeAction: () => 'name: knowledge-mcp-config',
         })
         expect(result.violations).toStrictEqual([{step: 'late config', ref: 'secrets.OPENCODE_CONFIG'}])
+      })
+    })
+
+    describe('the traces config-builder exemption', () => {
+      const isolatedAgent: WorkflowStep = {...agentStep, with: {...agentStep.with, 'isolate-agent': 'true'}}
+      const tracesStep: WorkflowStep = {
+        name: 'build traces config',
+        id: 'traces-mcp',
+        uses: './.github/actions/traces-mcp-config',
+        with: {
+          'opencode-config': `${EXPR} secrets.OPENCODE_CONFIG }}`,
+          'traces-token': `${EXPR} secrets.TRACES_READER_TOKEN }}`,
+        },
+      }
+      const feedsTraces: WorkflowStep = {
+        ...isolatedAgent,
+        with: {
+          ...isolatedAgent.with,
+          'opencode-config': `${EXPR} steps.traces-mcp.outputs.opencode-config }}`,
+        },
+      }
+
+      it('lets the traces builder carry the raw config and the reader token when an isolated agent reads its output', () => {
+        const result = scanAgentJob({job: {steps: [tracesStep, feedsTraces]}, resolveCompositeAction: noOpResolver})
+        expect(result.violations).toStrictEqual([])
+      })
+
+      it('gives the reader token no exemption without isolate-agent', () => {
+        const result = scanAgentJob({
+          job: {steps: [tracesStep, {...feedsTraces, with: {...feedsTraces.with, 'isolate-agent': 'false'}}]},
+          resolveCompositeAction: noOpResolver,
+        })
+        expect(result.violations).toStrictEqual([
+          {step: 'build traces config', ref: 'secrets.OPENCODE_CONFIG'},
+          {step: 'build traces config', ref: 'secrets.TRACES_READER_TOKEN'},
+        ])
+      })
+
+      it('gives the reader token no exemption when the agent does not read the step output', () => {
+        const result = scanAgentJob({job: {steps: [tracesStep, isolatedAgent]}, resolveCompositeAction: noOpResolver})
+        expect(result.violations).toStrictEqual([
+          {step: 'build traces config', ref: 'secrets.OPENCODE_CONFIG'},
+          {step: 'build traces config', ref: 'secrets.TRACES_READER_TOKEN'},
+        ])
+      })
+
+      it('still flags any other secret on the traces builder', () => {
+        const result = scanAgentJob({
+          job: {
+            steps: [
+              {...tracesStep, with: {...tracesStep.with, extra: `${EXPR} secrets.GATEWAY_WEBHOOK_SECRET }}`}},
+              feedsTraces,
+            ],
+          },
+          resolveCompositeAction: noOpResolver,
+        })
+        expect(result.violations).toStrictEqual([{step: 'build traces config', ref: 'secrets.GATEWAY_WEBHOOK_SECRET'}])
+      })
+
+      it('does not extend the reader token to the knowledge builder', () => {
+        const result = scanAgentJob({
+          job: {
+            steps: [
+              {
+                name: 'build config',
+                id: 'knowledge-mcp',
+                uses: './.github/actions/knowledge-mcp-config',
+                with: {'opencode-config': `${EXPR} secrets.TRACES_READER_TOKEN }}`},
+              },
+              {
+                ...agentStep,
+                with: {
+                  ...agentStep.with,
+                  'opencode-config': `${EXPR} steps.knowledge-mcp.outputs.opencode-config }}`,
+                },
+              },
+            ],
+          },
+          resolveCompositeAction: noOpResolver,
+        })
+        expect(result.violations).toStrictEqual([{step: 'build config', ref: 'secrets.TRACES_READER_TOKEN'}])
+      })
+
+      it('gives the same action no exemption after the agent step', () => {
+        const result = scanAgentJob({
+          job: {steps: [feedsTraces, {...tracesStep, name: 'late traces config'}]},
+          resolveCompositeAction: () => 'name: traces-mcp-config',
+        })
+        expect(result.violations).toStrictEqual([
+          {step: 'late traces config', ref: 'secrets.OPENCODE_CONFIG'},
+          {step: 'late traces config', ref: 'secrets.TRACES_READER_TOKEN'},
+        ])
       })
     })
 

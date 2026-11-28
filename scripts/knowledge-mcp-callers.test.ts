@@ -24,6 +24,7 @@ const expr = (body: string): string => `${OPEN} ${body} }}`
 
 const SECRET = expr('secrets.OPENCODE_CONFIG')
 const CONFIG_OUTPUT = expr('steps.knowledge-mcp.outputs.opencode-config')
+const TRACES_CONFIG_OUTPUT = expr('steps.traces-mcp.outputs.opencode-config')
 const CALL_LOG_OUTPUT = expr('steps.knowledge-mcp.outputs.call-log')
 const SUMMARY_IF = expr(`always() && steps.knowledge-mcp.outputs.call-log != ''`)
 const FORK_FLAG = expr('github.event.pull_request.head.repo.fork')
@@ -111,6 +112,12 @@ const RAW_SECRET_STEPS: readonly string[] = [
   'draft-solutions.yaml/draft/agent',
 ]
 
+/**
+ * The agent steps that load no `knowledge` server on purpose: the trace-audit job's config carries only the two
+ * remote trace servers, so its agent step reads the traces composite's output instead of this action's.
+ */
+const TRACE_CONFIG_STEPS: readonly string[] = ['fro-bot.yaml/fro-bot-trace-audit/fro-bot-agent']
+
 /** What the solutions excerpt step looked like before the server existed; it is not touched. */
 const EXCERPT_STEPS = {
   'solutions-query': {
@@ -147,14 +154,27 @@ describe('knowledge MCP callers: the classification is total', () => {
       agentSteps()
         .map(found => found.key)
         .toSorted(),
-    ).toStrictEqual([...configured, ...RAW_SECRET_STEPS].toSorted())
+    ).toStrictEqual([...configured, ...RAW_SECRET_STEPS, ...TRACE_CONFIG_STEPS].toSorted())
   })
 
   it('keeps the raw secret on the steps that are not in the table, and nowhere else', () => {
     for (const found of agentSteps()) {
       const raw = RAW_SECRET_STEPS.includes(found.key)
-      expect(found.step.with?.['opencode-config'], found.key).toBe(raw ? SECRET : CONFIG_OUTPUT)
+      const traces = TRACE_CONFIG_STEPS.includes(found.key)
+      expect(found.step.with?.['opencode-config'], found.key).toBe(
+        raw ? SECRET : traces ? TRACES_CONFIG_OUTPUT : CONFIG_OUTPUT,
+      )
     }
+  })
+
+  it('gives the trace-audit job no knowledge config step and no call-log summary', () => {
+    const steps = stepsOf('fro-bot.yaml', 'fro-bot-trace-audit')
+
+    expect(steps.some(step => step.uses === ACTION)).toBe(false)
+    expect(steps.some(step => step.uses === SUMMARY_ACTION)).toBe(false)
+    expect(String(steps.find(step => step.id === 'fro-bot-agent')?.with?.prompt ?? '')).not.toContain(
+      'knowledge_wiki_search',
+    )
   })
 })
 

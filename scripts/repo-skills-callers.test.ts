@@ -33,8 +33,12 @@ const REPO_SKILLS_ON: readonly string[] = [
   'fro-bot.yaml/fro-bot-observe/fro-bot-agent',
 ]
 
-/** The survey attempts and the capture and draft workflows run on a digest or an older checkout and keep the default. */
+/**
+ * The trace audit reads traces and needs no skill. The survey attempts and the capture and draft workflows run on a
+ * digest or an older checkout and keep the default.
+ */
 const REPO_SKILLS_OFF: readonly string[] = [
+  'fro-bot.yaml/fro-bot-trace-audit/fro-bot-agent',
   'survey-repo.yaml/survey-repo/survey-agent',
   'survey-repo.yaml/survey-repo/survey-agent-retry-1',
   'survey-repo.yaml/survey-repo/survey-agent-retry-2',
