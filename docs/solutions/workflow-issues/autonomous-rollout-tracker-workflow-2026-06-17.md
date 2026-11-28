@@ -278,27 +278,29 @@ Bad split:
 
 ### Re-asking a domain-program part (2026-11-28)
 
-Before re-asking a repository for its part of a domain program, make sure its last answer is
-recorded. The tracker does not read receipts itself. It reads the dispatch marker, the state comment
-on the goal issue that coordinates the batch, and only Cross-Repo Dispatch's track job writes receipts
-into it. That job runs every
-6 hours or on `workflow_dispatch`. A tracker run between a decline or counter receipt and the next track
-run therefore still sees the part as `awaiting-answer`.
+A second reader of one writer's state must either wait for the writer or read the writer's inputs
+itself. The tracker reads the dispatch marker, the state comment on the goal issue that coordinates
+the batch, and only Cross-Repo Dispatch's track job writes it. That job runs every 6 hours or on
+`workflow_dispatch`.
 
-In the pilot this happened twice. Tracker runs
+In the pilot, tracker runs
 [46082513881](https://github.com/fro-bot/.github/actions/runs/46082513881) and
 [46088250903](https://github.com/fro-bot/.github/actions/runs/46088250903) logged
 `revision-not-eligible` for a `revise marcusrbrown/systematic` request posted 56 and 40 minutes after
-the counter receipts. Each request was honored once a dispatched track run recorded the counter, and the
-next tracker run opened the revision goal from that same comment.
+the counter receipts, because track had not yet recorded them. Each request was honored once a
+dispatched track run recorded the counter.
 
-`revision-not-eligible` has two causes (`packages/status-truth/src/rollout-tracker-goals.ts`): the
-marker has not recorded the receipt yet, or the request was posted at or before the attempt ended (or
-either time cannot be read). Only
-the first clears by waiting. Run the track job before posting `revise <owner/repo>`, or dispatch it and
-the tracker afterwards. Before you repost, read the marker (`status`, `blockedReason`) and compare the
-request's time with the receipt's. A request posted before the attempt ended is ignored for good
-([#4364](https://github.com/fro-bot/.github/pull/4364)), so it needs a new comment.
+[#4375](https://github.com/fro-bot/.github/pull/4375) made the tracker read the receipts itself. For an
+item on an open goal that the marker does not yet hold terminal, the earliest authentic receipt sets the
+state track would write, through the same `resolveReceipts` checks and outcome map. The tracker still
+writes nothing, and a closed goal is left to its recorded state. It also made dispatch read every page
+of a goal's comments: track had read only the first 30, so a later receipt was never resolved.
+
+Two cases still need track first. A part with no receipt becomes `needs-attention` only when track
+marks the 24-hour receipt deadline as missed, so run track after the deadline before posting
+`revise <owner/repo>`. And a request posted at or before the attempt ended, or one whose time cannot be
+read, is `revision-not-eligible` for good
+([#4364](https://github.com/fro-bot/.github/pull/4364)): post a new comment.
 
 ## Related
 
