@@ -70,7 +70,7 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 
 - R6. A committed file lists the failure classes. Each class has a key, a one-line meaning, the query that finds it, and where its fix usually belongs.
 - R7. The first list covers the probe's findings: tool permission refused, tool called with invalid arguments, unknown tool, subagent reuse refused, a phase failing on a successful run, a missing path, a repeated identical call (loop), and a token or cache outlier.
-- R8. A failure no class matches is reported under `other` with a proposed key and query. Only the operator adds a class to the list.
+- R8. A failure no class matches is reported under `other` with a proposed key and query. The key is generic, and the query is a template with placeholders where a trace-derived value (a path, an identifier, a message) would go. Only the operator adds a class to the list.
 
 **Handoff and report**
 
@@ -88,7 +88,7 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 ## Acceptance Examples
 
 - AE1. A day with `session_read` string-limit errors in two public repositories. The handoff lists that class with its count, both repositories and run links. Observe's report names the class. After three consecutive reports, a tracking issue opens with its key.
-- AE2. A day with a failure no class matches. The handoff lists it under `other` with a proposed key and query; no tracking issue opens.
+- AE2. A day with a failure no class matches, a read refused for a specific path. The handoff lists it under `other` as `tool-path-refused` with a query that matches the tool's error status and leaves the path as a placeholder; no tracking issue opens.
 - AE3. A failure that appears only in a private repository. The step's queries filter it out; if any of it reaches the step anyway, it is not counted and not named.
 - AE4. The token is revoked. The step gets `401`, stops, and posts a failed result naming the read. Observe reports the failure; no class streak advances that day.
 - AE5. The operator opens and approves a fix goal for an agent-side class. The target agent opens a pull request or declines with a reason; later daily counts show whether the class fell.
@@ -125,7 +125,7 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 - **A separate step, not part of Observe.** Observe's longest turn is about 192k input tokens. A full-depth trace pass would add an estimated 50 to 150k and sit in front of Observe's later duties. A fresh context keeps Observe at today's size.
 - **Before Observe, like Remediate.** Observe reads the handoff the same day, through the pattern it already uses.
 - **A closed class list.** Counts stay comparable over weeks and Improvement Metrics can measure recurrence, which the closed-vocabulary rule exists for. New classes come in through `other` and review.
-- **Public repositories only.** Private traces never enter the step's context, so no output gate has to catch them.
+- **Public repositories only.** The step filters every query to verified public repositories and discards any result whose repository is unverified before it classifies or proposes anything.
 - **Findings stay in this repository.** The trace contract allows findings only in the reader's own repository. Fixes elsewhere go through approved goals carrying Fro Bot's own words.
 
 ---
