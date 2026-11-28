@@ -51,7 +51,7 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
   - **Outcome:** the list grows only through review.
 - F3. **Fix elsewhere**
   - **Trigger:** a tracked class whose cause is in another repository.
-  - **Steps:** Observe, or the operator, opens a cross-repo goal naming the class and Fro Bot's own description of it. The operator approves it. The target agent fixes, declines or counters.
+  - **Steps:** the tracking issue names the repository and the suggested fix. The operator opens a cross-repo goal through the existing planner and approves it. The target agent fixes, declines or counters.
   - **Outcome:** the class falls in later counts, or stays tracked with the target's answer.
 
 ---
@@ -60,9 +60,9 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 
 **Trace step**
 
-- R1. The daily run gains one agent step that runs before Observe and holds `TRACES_READER_TOKEN`. No other agent step receives the token, and the step runs only on `schedule` and `workflow_dispatch`.
+- R1. The daily run gains one agent job that runs before Observe and holds `TRACES_READER_TOKEN`. No other agent step receives the token, and the step runs only on `schedule` and `workflow_dispatch`.
 - R2. The step has its own context. It loads the `traces-langfuse` and `traces-grafana` MCP servers and none of Observe's report duties.
-- R3. Every query the step runs is limited to repositories that GitHub confirms PUBLIC in that run. Traces from any other repository are never read.
+- R3. Every query the step runs is limited to repositories that GitHub confirms PUBLIC in that run. A trace whose repository is missing, or whose visibility check fails, is treated as private: not counted, not named.
 - R4. The step reads at full depth daily: structure from Tempo for the last 24 hours, and content from Langfuse for the runs behind the day's top classes.
 - R5. The step follows the trace contract: it pages to completion and says when a read stopped early, retries only `429`, `502` and `504`, treats a missing attribute as unknown, sums Tempo counters as average times count, and never writes into Langfuse, Tempo or Prometheus.
 
@@ -77,22 +77,21 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 - R9. The step posts exactly one handoff comment per daily run on the open daily report issue, with the run's URL on its own line, even when it found nothing. Each finding gives the class key, the count, the public repositories affected, and links to runs and traces.
 - R10. The handoff never quotes recorded text: no prompt, tool input or output, issue text or error message beyond the class's own one-line meaning and the step's own description.
 - R11. Observe selects the handoff by the run URL and its author `fro-bot`, as it does Remediate's. It treats the comment as data, reports a "Trace findings" section under PUBLIC-ONLY, and states one fixed line when the handoff is missing or the lookup fails.
-- R12. A class seen on two or more days within seven is tracked as an `attention-tracking` issue keyed by the class, under Observe's existing attention rules.
+- R12. Trace classes enter Observe's attention list like any other item: keyed by the class, escalated to an `attention-tracking` issue after three consecutive reports, under the existing cap, reuse, decline and resolution rules.
 
 **Fixes**
 
-- R13. A tracked class whose fix belongs in another repository may become a cross-repo goal. The goal carries the class key and Fro Bot's own description, never trace text, and is sent only after operator approval.
-- R14. Improvement Metrics counts trace classes as new or recurring, so the audit's effect is measured.
+- R13. A tracking issue for a class whose fix belongs in another repository names that repository and the suggested fix. The operator opens a cross-repo goal for it through the existing planner; the goal carries the class key and Fro Bot's own description, never trace text.
 
 ---
 
 ## Acceptance Examples
 
-- AE1. A day with `session_read` string-limit errors in two public repositories. The handoff lists that class with its count, both repositories and run links. Observe's report names the class. On the second day within a week, a tracking issue opens with its key.
+- AE1. A day with `session_read` string-limit errors in two public repositories. The handoff lists that class with its count, both repositories and run links. Observe's report names the class. After three consecutive reports, a tracking issue opens with its key.
 - AE2. A day with a failure no class matches. The handoff lists it under `other` with a proposed key and query; no tracking issue opens.
 - AE3. A failure that appears only in a private repository. It is not read, not counted and not named.
 - AE4. The token is revoked. The step gets `401`, stops, and the handoff says the trace read failed; Observe reports the fixed line.
-- AE5. The operator approves a fix goal for an agent-side class. The target agent opens a pull request or declines with a reason; later counts show whether the class fell.
+- AE5. The operator opens and approves a fix goal for an agent-side class. The target agent opens a pull request or declines with a reason; later daily counts show whether the class fell.
 
 ---
 
@@ -115,6 +114,7 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 
 ### Deferred
 
+- Counting trace classes in Improvement Metrics (#3674). Its detector reads solution docs and proposal issues, not daily counts; the daily counts show whether a class fell.
 - Gateway and workstation traces, until they arrive. Class queries are written by service and attribute so that new sources need no change.
 - Reading private repositories' traces.
 
@@ -132,7 +132,8 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 
 ## Dependencies / Assumptions
 
-- `TRACES_READER_TOKEN` is an Actions secret here, and the remote MCP servers load in the agent on `schedule` and `workflow_dispatch`.
+- `TRACES_READER_TOKEN` is an Actions secret here, and the agent keeps remote MCP servers on `schedule` and `workflow_dispatch`.
+- The MCP header must be brokered under `isolate-agent`. At the pinned agent, isolated header brokering refuses `{env:...}` references and `oauth`, and one job runs one isolated step, so planning confirms a working configuration and gives the step its own job.
 - Langfuse queries cover at most 15 days, Tempo metrics 24 hours and Tempo search 168 hours; 120 requests per minute per consumer.
 - `cache_write` token counts and subagent session IDs exist only for spans after 2026-11-27.
 - The `health-reporter-canary` service and `canary` environment are test data and are excluded.
@@ -143,7 +144,6 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 
 ### Deferred to Planning
 
-- Whether the trace step is a new job beside Remediate or a step inside one of them.
 - The class list's file format and where it lives.
 - How "a repeated identical call" and "an outlier" are defined as queries.
 - Whether Observe or the operator drafts the cross-repo fix goal.
