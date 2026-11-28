@@ -280,6 +280,16 @@ describe('the cross-repo-program skill: a start from a program proposal', () => 
     expect(flat).toContain('If any of that fails, stop and create nothing')
   })
 
+  it('reads each member routing for a dispatched prompt before the start pull request and lists the members that need Part 0, never from the proposal text', () => {
+    expect(flat).toContain(
+      "Before you open the start pull request, read each domain member's default-branch `.github/workflows/` routing for a dispatched prompt",
+    )
+    expect(flat).toContain(
+      "list every member that does not route it to a branch and pull request in the program entry's `part0`",
+    )
+    expect(flat).toContain("never take the list from the proposal's text")
+  })
+
   it('accepts or declines with a reason before any repository work starts', () => {
     expect(flat).toContain('accept or decline it with a reason before any repository work starts')
   })

@@ -806,6 +806,52 @@ describe('the committed program-domains.json', () => {
       'Every job this repository defines that runs on a pull request, an issue or a comment checks out with persist-credentials: false.',
     )
   })
+
+  it('has the harness-tools and web-apps domains', () => {
+    expect(committed.domains.map(domain => domain.key)).toEqual(['harness-tools', 'web-apps'])
+  })
+
+  it('lists exactly the six web apps in the web-apps domain', () => {
+    expect(selectDomain(committed, 'web-apps').repos.map(repo => repo.nameWithOwner)).toEqual([
+      'marcusrbrown/gpt',
+      'marcusrbrown/marcusrbrown.github.io',
+      'marcusrbrown/marcusrbrown.com',
+      'marcusrbrown/vbs',
+      'marcusrbrown/sparkle',
+      'marcusrbrown/tokentoilet',
+    ])
+  })
+
+  it('carries the nine harness-tools standards word for word in the same groups, plus one privacy standard', () => {
+    const harness = selectDomain(committed, 'harness-tools').brief
+    const web = selectDomain(committed, 'web-apps').brief
+    const isPrivacy = (standard: string): boolean => standard.includes('privacy policy')
+
+    expect(web.security.filter(standard => !isPrivacy(standard))).toEqual(harness.security)
+    expect(web.automation).toEqual(harness.automation)
+    expect(web.developerExperience).toEqual(harness.developerExperience)
+    expect(harness.security.length + harness.automation.length + harness.developerExperience.length).toBe(9)
+    expect([...web.security, ...web.automation, ...web.developerExperience].filter(isPrivacy)).toHaveLength(1)
+  })
+
+  it('states the privacy standard: opt-in analytics, no unconsented third-party data, a linked policy, unknown never met', () => {
+    const privacy = selectDomain(committed, 'web-apps').brief.security.filter(standard =>
+      standard.includes('privacy policy'),
+    )
+
+    expect(privacy).toHaveLength(1)
+    expect(privacy[0]).toMatch(/opt-in/)
+    expect(privacy[0]).toMatch(/self-hosted, cookieless aggregate analytics/)
+    expect(privacy[0]).toMatch(/third-party tracker or embed/)
+    expect(privacy[0]).toMatch(/without consent/)
+    expect(privacy[0]).toMatch(/privacy policy is linked wherever data is collected/)
+    expect(privacy[0]).toMatch(/reported as unknown for the operator to verify, never as met/)
+  })
+
+  it('records no exception for web-apps', () => {
+    expect(selectDomain(committed, 'web-apps').brief.exceptions).toEqual([])
+  })
+
   it('lists no repository in two domains', () => {
     const names = committed.domains.flatMap(domain => domain.repos.map(repo => repo.nameWithOwner.toLowerCase()))
 
