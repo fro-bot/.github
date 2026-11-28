@@ -1,0 +1,118 @@
+name: Traces MCP Config
+description: Build the opencode-config value for the trace-audit job. It keeps the operator's non-MCP settings, replaces every MCP server of the OPENCODE_CONFIG secret with the two remote trace servers (`traces-langfuse`, `traces-grafana`), and puts the reader token in a literal `Authorization` header that the isolated agent's key proxy brokers
+
+inputs:
+  opencode-config:
+    description: The OPENCODE_CONFIG secret, empty when unset. Read through `env:` only. Never printed; it is parsed and merged, and a value that does not parse fails the step with a fixed message.
+    required: false
+    default: ''
+  traces-token:
+    description: The trace reader token. Read through `env:` only. Never printed; an empty one, or one with whitespace or a control character, fails the step with a fixed message. It goes into the `Authorization` header of both servers.
+    required: true
+
+outputs:
+  opencode-config:
+    description: The config for the agent step's `opencode-config` input. The merged JSON on one line, masked in the log.
+    value: ${{ steps.merge.outputs.opencode-config }}
+
+runs:
+  using: composite
+  steps:
+    - name: Put the trace servers in the agent config
+      id: merge
+      # A caller's `if:` gates the whole action and does not reach this step, which would otherwise carry
+      # the implicit success() and be skipped by a cancellation arriving mid-run.
+      if: ${{ always() }}
+      env:
+        TRACES_MCP_CONFIG: ${{ inputs.opencode-config }}
+        TRACES_MCP_TOKEN: ${{ inputs.traces-token }}
+      run: |
+        set -euo pipefail
+
+        # Every message below is fixed text. jq prints the offending value on a type error, so its
+        # stderr is discarded on every call, and no variable that holds the secret or the token reaches a message.
+        fail() {
+          printf '::error::traces-mcp-config: %s\n' "$1" >&2
+          exit 1
+        }
+
+        # An unset secret is an empty config. Anything else must be one JSON object.
+        base='{}'
+        if [ -n "${TRACES_MCP_CONFIG//[[:space:]]/}" ]; then
+          base=$(printf '%s' "$TRACES_MCP_CONFIG" | jq -c . 2>/dev/null) || fail 'opencode-config is not valid JSON'
+        fi
+        printf '%s' "$base" | jq -e 'type == "object"' >/dev/null 2>&1 || fail 'opencode-config must be a JSON object'
+
+        # Each type is checked before `keys`, `has` or any walk of the value. `//` is not used for a
+        # presence test: it treats `false` and `null` as absent, and a `"mcp": false` must fail, not vanish.
+        printf '%s' "$base" | jq -e 'if has("mcp") then (.mcp | type == "object") else true end' >/dev/null 2>&1 ||
+          fail 'opencode-config mcp must be a JSON object'
+
+        # The brokered header must be one line of printable characters with no padding, or the agent's key
+        # proxy refuses the whole run at start. The same check catches a secret pasted with a trailing newline.
+        token="${TRACES_MCP_TOKEN:-}"
+        [ -n "${token//[[:space:]]/}" ] || fail 'traces-token is empty'
+        case "$token" in
+          *[[:space:]]* | *[[:cntrl:]]*) fail 'traces-token must not hold whitespace or control characters' ;;
+        esac
+
+        # The agent's own rule (fro-bot/agent v0.153.0 mcp-servers-v2.ts, parseMcpServersV2): an
+        # enabled-only value (no `type` key, a boolean `enabled`) is skipped before the key is read, so
+        # `servers: {enabled: false}` is not a map. Otherwise `mcp.servers` is the native map of servers
+        # unless it carries `type`, in which case it is one server that happens to be named `servers`.
+        native=$(printf '%s' "$base" | jq -r '
+          def enabledonly:
+            type == "object" and (has("type") | not) and ((.enabled | type) == "boolean");
+          def direct:
+            type == "object" and has("type")
+            and (.type == "local" or .type == "remote"
+                 or ((.type | type) == "string" and ((.type | contains("{env:")) or (.type | contains("{file:")))));
+          if has("mcp") and (.mcp | has("servers"))
+          then (.mcp.servers | (type == "object") and (enabledonly | not) and (direct | not))
+          else false end' 2>/dev/null) || fail 'could not read the mcp servers'
+
+        # Every server of the operator's `mcp` goes: the trace job loads these two and nothing else, so the
+        # agent's `brokered: 2` proof stays exact. Under `mcp` the agent reads three kinds of key. A server
+        # (legacy `mcp.<name>`, or a `type`-less `{enabled: <boolean>}` stub) and the native `servers` map are
+        # dropped. The `timeout` block is a setting, not a server, and is the one key kept: only when the agent
+        # would read it as a block (not as a server named `timeout`, not as a stub) and every value is a
+        # literal positive integer. A malformed one would fail the agent's parse, and a referenced one would
+        # put `{env:}` in the output, so both are dropped.
+        merged=$(printf '%s' "$base" | jq -c \
+          --arg token "$token" \
+          --argjson native "$native" '
+          def enabledonly:
+            type == "object" and (has("type") | not) and ((.enabled | type) == "boolean");
+          def direct:
+            type == "object" and has("type")
+            and (.type == "local" or .type == "remote"
+                 or ((.type | type) == "string" and ((.type | contains("{env:")) or (.type | contains("{file:")))));
+          def posint: type == "number" and . > 0 and . == floor;
+          def timeoutblock: posint or (type == "object" and all(.[]; posint));
+          def server($url): {type: "remote", url: $url, headers: {Authorization: ("Bearer " + $token)}};
+          ({"traces-langfuse": server("https://traces.fro.bot/agent/langfuse/api/public/mcp"),
+            "traces-grafana": server("https://traces.fro.bot/agent/grafana/mcp")}) as $servers
+          | (if has("mcp") and (.mcp | has("timeout")) then .mcp.timeout else null end) as $timeout
+          | (if ($timeout | (direct | not) and (enabledonly | not) and timeoutblock)
+             then {timeout: $timeout} else {} end) as $kept
+          | .mcp = ((if $native then {servers: $servers} else $servers end) + $kept)' 2>/dev/null) ||
+          fail 'could not add the trace servers'
+
+        case "$merged" in
+          *$'\n'* | *$'\r'*) fail 'could not write the config' ;;
+        esac
+
+        # The merged value holds the operator's config and the token, so it is masked before it is written
+        # anywhere. The runner decodes %25, %0D and %0A in a command's data, so each is escaped, `%` first.
+        # The pieces sit in variables so the substitutions read the same on every bash.
+        percent='%'
+        cr=$'\r'
+        lf=$'\n'
+        masked="${merged//$percent/%25}"
+        masked="${masked//$cr/%0D}"
+        masked="${masked//$lf/%0A}"
+        printf '::add-mask::%s\n' "$masked"
+
+        # The value holds no newline: it was checked above.
+        printf 'opencode-config=%s\n' "$merged" >> "$GITHUB_OUTPUT"
+      shell: bash
