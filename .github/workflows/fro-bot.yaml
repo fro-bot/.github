@@ -522,13 +522,24 @@ env:
       names those classes by key and those discovery queries by name. Only a read that ran to the end can give
       a zero.
     - `search_tempo_traces` has a result limit and no cursor, so a search is never paged: every search read
-      states its limit, which is 50. A search that returns fewer traces than the limit ran to the end. A search
-      that returns exactly the limit may have been cut off: split its time window into two halves and re-run
-      each half, recursively, until every slice returns fewer traces than the limit. Deduplicate the traces of
-      all slices by trace ID, and count the distinct trace IDs. If a slice that is only 15 minutes long still
-      returns the limit, that class's count is `unknown`, and the result is partial. The same split applies to
-      every `trace-search` read.
-      `query_tempo_metrics` reads, which compute `count_over_time`, are aggregates: they return one value per
+      states its limit, which is 50, and its `spss`, which is 100. A search slice is accepted only with
+      positive evidence, read from the response, that it finished: it returns fewer traces than the limit, its
+      `metrics` object has `completedJobs` equal to `totalJobs` with `totalJobs` above zero, and it has no
+      `note` that starts "Partial results:" (the tool adds that note whenever `completedJobs` is below
+      `totalJobs`, even under the limit). A response with no `metrics` object, as the tool's `/api/ds/query`
+      path returns, offers no such evidence: its class is `unknown` at once and the slice is not split. A slice
+      that returns exactly the limit, or whose `completedJobs` is below `totalJobs`, may be missing traces:
+      split its time window into two halves and re-run each half, recursively, until every slice is accepted.
+      Deduplicate the traces of all slices by trace ID, and count the distinct trace IDs. If a slice that is
+      only 15 minutes long is still not accepted, that class's count is `unknown`, and the result is partial.
+      The same split applies to every `trace-search` read.
+    - Every `search_tempo_traces` call sets `spss` to 100, and no span list is used unless it is shown to be
+      whole: for each span set of a response, the number of spans returned must equal the matched-span count
+      that the response exposes for it, the span set's `matched` field or the `count()` the query reports. A
+      span set with fewer spans than matched, or with no matched count to compare, makes that class or
+      discovery `unknown`. This applies to the `repeated-identical-call` search and to the span read that
+      reconciles a discovery.
+    - `query_tempo_metrics` reads, which compute `count_over_time`, are aggregates: they return one value per
       series, are never cut off by the search limit and need no splitting. A search that only finds run links
       for a class may stop at its limit and needs no splitting, because the links are capped at three.
     - Retry only a 429, 502 or 504, with a pause, and give up after the third attempt; the store allows 120

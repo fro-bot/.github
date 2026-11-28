@@ -3161,16 +3161,31 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
   })
 
   describe('a Tempo trace search has a limit and no cursor, so it is split in time instead of paged', () => {
-    it('states a limit on every search and reads fewer traces than the limit as having run to the end', () => {
+    it('states a limit and a span-set cap on every search, and never treats a short result as complete by itself', () => {
       expect(trace).toContain(
-        '`search_tempo_traces` has a result limit and no cursor, so a search is never paged: every search read states its limit, which is 50',
+        '`search_tempo_traces` has a result limit and no cursor, so a search is never paged: every search read states its limit, which is 50, and its `spss`, which is 100',
       )
-      expect(trace).toContain('A search that returns fewer traces than the limit ran to the end')
+      expect(trace).not.toContain('A search that returns fewer traces than the limit ran to the end')
     })
 
-    it('splits a window that returns exactly the limit into halves, recursively, until every slice is under it', () => {
+    it('accepts a slice only with positive evidence of completion from the response: completedJobs equals totalJobs and no partial note', () => {
       expect(trace).toContain(
-        'A search that returns exactly the limit may have been cut off: split its time window into two halves and re-run each half, recursively, until every slice returns fewer traces than the limit',
+        'A search slice is accepted only with positive evidence, read from the response, that it finished: it returns fewer traces than the limit, its `metrics` object has `completedJobs` equal to `totalJobs` with `totalJobs` above zero, and it has no `note` that starts "Partial results:"',
+      )
+      expect(trace).toContain(
+        'the tool adds that note whenever `completedJobs` is below `totalJobs`, even under the limit',
+      )
+    })
+
+    it('makes the class unknown at once for a response with no metrics, which gives no evidence, without splitting', () => {
+      expect(trace).toContain(
+        "A response with no `metrics` object, as the tool's `/api/ds/query` path returns, offers no such evidence: its class is `unknown` at once and the slice is not split",
+      )
+    })
+
+    it('splits a window that hit the limit or has unfinished jobs into halves, recursively, until every slice is accepted', () => {
+      expect(trace).toContain(
+        'A slice that returns exactly the limit, or whose `completedJobs` is below `totalJobs`, may be missing traces: split its time window into two halves and re-run each half, recursively, until every slice is accepted',
       )
     })
 
@@ -3180,7 +3195,28 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
 
     it('makes the class unknown when a slice of the minimum size still hits the limit', () => {
       expect(trace).toContain(
-        "If a slice that is only 15 minutes long still returns the limit, that class's count is `unknown`, and the result is partial",
+        "If a slice that is only 15 minutes long is still not accepted, that class's count is `unknown`, and the result is partial",
+      )
+    })
+
+    it('sets spss to 100 on every search and uses a span list only when its length equals the matched count', () => {
+      expect(trace).toContain(
+        'Every `search_tempo_traces` call sets `spss` to 100, and no span list is used unless it is shown to be whole',
+      )
+      expect(trace).toContain(
+        "for each span set of a response, the number of spans returned must equal the matched-span count that the response exposes for it, the span set's `matched` field or the `count()` the query reports",
+      )
+    })
+
+    it('makes the class or discovery unknown for a span set with fewer spans than matched, or with no count to compare', () => {
+      expect(trace).toContain(
+        'A span set with fewer spans than matched, or with no matched count to compare, makes that class or discovery `unknown`',
+      )
+    })
+
+    it('applies the span-set check to the repeated-identical-call search and to the span read that reconciles a discovery', () => {
+      expect(trace).toContain(
+        'This applies to the `repeated-identical-call` search and to the span read that reconciles a discovery',
       )
     })
 
