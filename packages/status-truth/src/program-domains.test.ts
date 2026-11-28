@@ -842,6 +842,8 @@ describe('the committed program-domains.json', () => {
     expect(privacy).toHaveLength(1)
     expect(privacy[0]).toMatch(/opt-in/)
     expect(privacy[0]).toMatch(/self-hosted, cookieless aggregate analytics/)
+    expect(privacy[0]).toMatch(/honor Do Not Track/)
+    expect(privacy[0]).toMatch(/share nothing with third parties/)
     expect(privacy[0]).toMatch(/third-party tracker or embed/)
     expect(privacy[0]).toMatch(/without consent/)
     expect(privacy[0]).toMatch(/privacy policy is linked wherever data is collected/)
