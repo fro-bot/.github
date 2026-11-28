@@ -162,9 +162,10 @@ Every Fro Bot run exports traces, and nothing reads them. A one-week probe found
   - PUBLIC-ONLY applies to the whole handoff before it is posted: every repository, run link and diagnostic it names comes from the confirmed list.
 - **Every class is measured every day.** Each class's own query runs over the full 24-hour window for the confirmed list and is paged until the store reports no more results. Its count is that exhausted read. A read that stops early, hits a store limit, or fails leaves that class's count as `unknown`, and any `unknown` makes the result partial. The Langfuse content reads for the day's top classes add detail to the handoff and never set a count. Only an exhausted read can give a zero.
 - **The handoff heading is `Trace audit handoff — YYYY-MM-DD (UTC)`,** with the run URL on its own line under it, an `Attempt: <run attempt>` line, and one result line: `Result: complete`, `Result: partial — …` or `Result: failed — …`. When no daily report issue is open, the job states its result in its final reply only, as Remediate does for a custom prompt.
-- **The handoff is bound to the attempt that ran.** The run URL stays the same across reruns, so Observe also receives the trace job's result (`needs.fro-bot-trace-audit.result`).
-  - When that result is not `success`, Observe reports `Trace findings: audit job did not succeed; nothing reported.` and reads no comment. An older attempt's `complete` handoff is therefore never credited after a failed rerun.
-  - When it is `success`, Observe takes the comment with the highest attempt for this run URL. A rerun of Observe alone keeps the trace job's earlier success and reads that attempt's comment.
+- **The handoff is bound to the attempt that ran.** The run URL stays the same across reruns. So the trace job exposes the attempt it ran in as a job output (`attempt`, set from `github.run_attempt` in a step before the agent), and Observe receives that output and the job's result.
+  - When the result is not `success`, Observe reports `Trace findings: audit job did not succeed; nothing reported.` and reads no comment. An older attempt's `complete` handoff is therefore never credited after a failed rerun.
+  - When it is `success`, Observe takes only the comment whose `Attempt:` line equals that output exactly. A successful attempt that posted nothing, because no report was open, matches no comment and gives `no handoff comment found for this run`.
+  - A rerun of Observe alone keeps the trace job's earlier result and output, and so reads the comment from the attempt that actually ran.
 - **Trace attention keys are `trace:<class key> — <problem tag>`.** They are an explicit exception to the re-check, walk-back, escalation and closure rules, as `domain:` is. Every other key keeps today's rules.
   - **The object is the class.** Its re-check is the day's trace result, not a GitHub read.
   - **One report counts per UTC day:** the newest report that day whose Trace Findings line reads complete.
@@ -294,7 +295,7 @@ flowchart LR
   - `scripts/agent-post-step-credential-guard.test.ts` (its count of exactly seven agent jobs becomes eight)
 
 **Approach:**
-- **Steps:** checkout with `persist-credentials: false`, then `agent-model` with tier `act`, then `traces-mcp-config`, then the agent.
+- **Steps:** checkout with `persist-credentials: false`, then a step that writes `attempt=${{ github.run_attempt }}` to its output (exposed as the job output `attempt`), then `agent-model` with tier `act`, then `traces-mcp-config`, then the agent.
 - **Agent inputs:**
   - `github-token` is `FRO_BOT_PAT`, and `auth-json` is the same secret the other agent steps use.
   - `model` is `${{ steps.agent-model.outputs.model }}`.
@@ -330,7 +331,7 @@ flowchart LR
 - Edge case: a failed visibility check gives the fixed partial line, and the prompt forbids naming or counting the unconfirmed repositories anywhere in the handoff.
 - Edge case: a trace result for a repository outside the confirmed list is discarded and never named.
 - Edge case: a class read that stops early is `unknown`, the result is partial, and the prompt says only an exhausted read gives a zero.
-- Happy path: the handoff carries the `Attempt:` line.
+- Happy path: the handoff carries the `Attempt:` line, and the job exposes `attempt` from `github.run_attempt` in a step that runs before the agent and holds no secret.
 - Integration: the `auth-json`, `model` and `opencode-config` inputs are wired to the secret, the resolver output and the composite output respectively.
 - Integration: each of the four caller tests classifies the new step, and the step counts go from nine to ten. The post-step guard's agent-job count goes from seven to eight.
 
@@ -359,7 +360,7 @@ flowchart LR
   - `Trace findings: handoff comment not by fro-bot; ignored.`
   - `Trace findings: handoff lookup incomplete; nothing reported.`
   - `Trace findings: audit job did not succeed; nothing reported.`
-- **Attempt binding.** Observe's env gains the trace job's result. The lookup reads no comment unless that result is `success`, and otherwise takes the highest `Attempt:` for this run URL.
+- **Attempt binding.** Observe's env gains the trace job's result and its `attempt` output. The lookup reads no comment unless that result is `success`, and then accepts only a comment whose `Attempt:` line equals the output.
 - **Attention clauses for `trace:` keys,** following the `domain:` pattern and stated as exceptions in the re-check, walk-back, escalation and closure rules (see Key Technical Decisions). A complete section lists every tracked or open class with its count, zero included. `other` findings are never keys. A tracking issue names the class's fix home and the suggested fix, and leaves the goal to the operator.
 
 **Execution note:** Test-first.
@@ -369,7 +370,8 @@ flowchart LR
 **Test scenarios:**
 - Happy path: each of the eight fixed lines appears exactly once in the Observe prompt.
 - Edge case: a trace job result other than `success` gives the did-not-succeed line and no comment is read, so a failed rerun after a complete handoff credits nothing.
-- Happy path: with `success`, the lookup takes the highest attempt for the run URL.
+- Happy path: with `success`, the lookup accepts only the comment whose `Attempt:` equals the trace job's `attempt` output.
+- Edge case: a successful rerun that posted no handoff, with an older attempt's comment still in the lookup window, gives the no-comment line and credits nothing.
 - Edge case: a class listed as `unknown` is pinned as not a zero and does not advance closure.
 - Happy path: the lookup names the heading, the run URL and the author check, and comes before the daily-report rule.
 - Edge case: a partial or failed line, or a day with no handoff, is pinned as skipped by the walk, neither advancing nor breaking a streak.
