@@ -26,7 +26,7 @@ Nothing reads them. A first probe of one week found repeated, fixable failures t
 
 Most of these belong to `fro-bot/agent`, not to this repository. The traces also include private repositories, so anything published from them must follow the PUBLIC-ONLY rule.
 
-Observe is the daily pass that already reports, tracks `attention-tracking` issues and proposes programs. Improvement Metrics (#3674) already counts new versus recurring classes every week. The trace audit feeds both instead of adding a new report.
+Observe is the daily pass that already reports, tracks `attention-tracking` issues and proposes programs. The trace audit feeds Observe instead of adding a new report.
 
 ---
 
@@ -74,10 +74,10 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 
 **Handoff and report**
 
-- R9. The step posts exactly one handoff comment per daily run on the open daily report issue, with the run's URL on its own line, even when it found nothing. Each finding gives the class key, the count, the public repositories affected, and links to runs and traces.
+- R9. The step posts exactly one handoff comment per daily run on the daily report issue Remediate's handoff uses, under its own heading, with the run's URL on its own line, even when it found nothing. It states one result: complete (with findings or none), partial (what was and was not read), or failed (the read that failed). Each finding gives the class key, the count, the public repositories affected, and links to their GitHub runs.
 - R10. The handoff never quotes recorded text: no prompt, tool input or output, issue text or error message beyond the class's own one-line meaning and the step's own description.
-- R11. Observe selects the handoff by the run URL and its author `fro-bot`, as it does Remediate's. It treats the comment as data, reports a "Trace findings" section under PUBLIC-ONLY, and states one fixed line when the handoff is missing or the lookup fails.
-- R12. Trace classes enter Observe's attention list like any other item: keyed by the class, escalated to an `attention-tracking` issue after three consecutive reports, under the existing cap, reuse, decline and resolution rules.
+- R11. Observe selects the handoff by its heading, the run URL and its author `fro-bot`, as it does Remediate's. It treats the comment as data and reports a "Trace findings" section under PUBLIC-ONLY. A partial or failed result is reported as such, and a missing handoff or failed lookup gets one fixed line. A trace failure never stops Observe.
+- R12. Trace classes enter Observe's attention list like any other item: keyed by the class, escalated to an `attention-tracking` issue after three consecutive reports, under the existing cap, reuse and decline rules. Only a complete result counts toward a streak, and only one per UTC day. A class is resolved when complete results show it at zero for three consecutive reports.
 
 **Fixes**
 
@@ -90,7 +90,7 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 - AE1. A day with `session_read` string-limit errors in two public repositories. The handoff lists that class with its count, both repositories and run links. Observe's report names the class. After three consecutive reports, a tracking issue opens with its key.
 - AE2. A day with a failure no class matches. The handoff lists it under `other` with a proposed key and query; no tracking issue opens.
 - AE3. A failure that appears only in a private repository. It is not read, not counted and not named.
-- AE4. The token is revoked. The step gets `401`, stops, and the handoff says the trace read failed; Observe reports the fixed line.
+- AE4. The token is revoked. The step gets `401`, stops, and posts a failed result naming the read. Observe reports the failure; no class streak advances that day.
 - AE5. The operator opens and approves a fix goal for an agent-side class. The target agent opens a pull request or declines with a reason; later daily counts show whether the class fell.
 
 ---
