@@ -74,7 +74,7 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 
 **Handoff and report**
 
-- R9. The step posts exactly one handoff comment per daily run on the daily report issue Remediate's handoff uses, under its own heading, with the run's URL on its own line, even when it found nothing. It states one result: complete (with findings or none), partial (what was and was not read), or failed (the read that failed). Each finding gives the class key, the count, the public repositories affected, and links to their GitHub runs.
+- R9. When a daily report issue is open, the step posts exactly one handoff comment per daily run on the one Remediate's handoff uses, under its own heading, with the run's URL on its own line, even when it found nothing. It states one result: complete (with findings or none), partial (what was and was not read), or failed (the read that failed). Each finding gives the class key, the count, the public repositories affected, and links to their GitHub runs.
 - R10. The handoff never quotes recorded text: no prompt, tool input or output, issue text or error message beyond the class's own one-line meaning and the step's own description.
 - R11. Observe selects the handoff by its heading, the run URL and its author `fro-bot`, as it does Remediate's. It treats the comment as data and reports a "Trace findings" section under PUBLIC-ONLY. A partial or failed result is reported as such, and a missing handoff or failed lookup gets one fixed line. A trace failure never stops Observe.
 - R12. Trace classes enter Observe's attention list like any other item: keyed by the class, escalated to an `attention-tracking` issue after three consecutive reports, under the existing cap, reuse and decline rules. Only a complete result counts toward a streak, and only one per UTC day. A class is resolved when complete results show it at zero for three consecutive reports.
@@ -89,7 +89,7 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 
 - AE1. A day with `session_read` string-limit errors in two public repositories. The handoff lists that class with its count, both repositories and run links. Observe's report names the class. After three consecutive reports, a tracking issue opens with its key.
 - AE2. A day with a failure no class matches. The handoff lists it under `other` with a proposed key and query; no tracking issue opens.
-- AE3. A failure that appears only in a private repository. It is not read, not counted and not named.
+- AE3. A failure that appears only in a private repository. The step's queries filter it out; if any of it reaches the step anyway, it is not counted and not named.
 - AE4. The token is revoked. The step gets `401`, stops, and posts a failed result naming the read. Observe reports the failure; no class streak advances that day.
 - AE5. The operator opens and approves a fix goal for an agent-side class. The target agent opens a pull request or declines with a reason; later daily counts show whether the class fell.
 
