@@ -47,7 +47,7 @@ A domain is chosen only from repositories the operator works in. Structural repo
 **Brief**
 
 - R3. The brief carries the nine `harness-tools` standards word for word, in the same three groups. A test fails if any of the nine differs from the `harness-tools` text.
-- R4. The brief adds one privacy standard: the pages a repository serves load no third-party analytics, trackers or embeds that set cookies or collect data without consent; any analytics meets the operator's self-hosted, cookieless exception; and a privacy policy is linked wherever any data is collected. It is checked from the repository's own source and deploy configuration.
+- R4. The brief adds one privacy standard: analytics and telemetry on the pages a repository serves are opt-in, except self-hosted, cookieless aggregate analytics that meets the operator's exception; no third-party tracker or embed sets cookies or collects data without consent; and a privacy policy is linked wherever any data is collected. The agent inventories the integrations its source and deploy configuration show and fixes the violations they evidence. Behavior the repository does not control (what a third-party frame collects, a hosting provider's settings) is reported as unknown for the operator to verify, never as met.
 - R5. The brief carries no exceptions at first. An exception is added only from a repository's counter, as in the pilot.
 
 **Proposal path**
@@ -58,14 +58,14 @@ A domain is chosen only from repositories the operator works in. Structural repo
 
 **Part 0**
 
-- R9. Every member needs Part 0 before its parity ask: dispatched prompts routed to a branch and pull request. These edit `.github/workflows/`, so the operator authors them. The program start names all six as Part 0 repositories.
+- R9. A member that does not route a dispatched prompt to a branch and pull request needs Part 0 before its parity ask. Today that is all six. Part 0 edits `.github/workflows/`, so the operator authors it. A start from an approved proposal reads each member's routing itself and lists every member that needs Part 0 in the start PR, where the operator checks it. The list never comes from the proposal's text.
 
 ---
 
 ## Acceptance Examples
 
 - AE1. The domain change merges. No issue, Project or dispatch appears. The next daily report lists `web-apps` gaps (for example, the six repositories that route no dispatched prompt to a pull request).
-- AE2. Three consecutive daily reports name the same `web-apps` gap. Observe files one `program-proposal` issue naming the domain and the gap. The operator applies `program-approved`; `program-approved.yaml` dispatches the start; the start run opens the tracker and closes the proposal as started.
+- AE2. Three consecutive daily reports name the same `web-apps` gap with the affected repositories and evidence, its first-seen date is at least two days old, and no other proposal is open. Observe files one `program-proposal` issue naming the domain and the gap. The operator applies `program-approved`; `program-approved.yaml` dispatches the start; the start run opens the tracker and closes the proposal as started.
 - AE3. Seven days pass with no proposal. The operator dispatches the start. Unit results record the missing proposal and the reports' content.
 - AE4. A member's agent finds a third-party analytics script on its site. It accepts and removes it in a pull request, or counters with the reason; a counter leads to a revised ask or a brief exception.
 
@@ -114,7 +114,6 @@ A domain is chosen only from repositories the operator works in. Structural repo
 
 ### Deferred to Planning
 
-- Whether Part 0 is listed in Observe's proposal, or added by the start run from the inventory.
 - How the plan measures "the proposal path fired" without counting an operator-prompted proposal.
 
 ---
