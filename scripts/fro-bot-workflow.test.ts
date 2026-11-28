@@ -3084,8 +3084,11 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       "The job filter drops this job's own traces, and the service filters drop the excluded services",
     )
     expect(trace).toContain(
-      'The repository filter is `<repository_attribute> = "<repo>"` for each confirmed repository, joined with `||` inside parentheses; where the store rejects the combined query, run one query per confirmed repository and add the counts',
+      'The repository filter is `<repository_attribute> = "<repo>"` for each confirmed repository, joined with `||` inside parentheses, where `<repo>` is the full `owner/name` that the attribute holds, for example `fro-bot/.github`; where the store rejects the combined query, run one query per confirmed repository and add the counts',
     )
+    // Tempo has no environment attribute: the canary exclusion is the service filter alone.
+    expect(trace).not.toContain('canary')
+    expect(trace).not.toMatch(/environment/iu)
     // The file the prompt points at really does carry the self job and the canary service.
     expect(classes.self_job).toBe('fro-bot-trace-audit')
     expect(classes.exclude_services).toContain('health-reporter-canary')

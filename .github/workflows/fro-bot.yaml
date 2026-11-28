@@ -492,8 +492,9 @@ env:
     `|` stage) add `&&` and the repository filter, then `&& <job_attribute> != "<self_job>"`, then one
     `&& resource.service.name != "<excluded>"` for each entry of `exclude_services`. The job filter drops this
     job's own traces, and the service filters drop the excluded services. The repository filter is
-    `<repository_attribute> = "<repo>"` for each confirmed repository, joined with `||` inside parentheses;
-    where the store rejects the combined query, run one query per confirmed repository and add the counts. Then
+    `<repository_attribute> = "<repo>"` for each confirmed repository, joined with `||` inside parentheses,
+    where `<repo>` is the full `owner/name` that the attribute holds, for example `fro-bot/.github`; where
+    the store rejects the combined query, run one query per confirmed repository and add the counts. Then
     count by the class's `count`: `span-count` appends `| count_over_time()` to the composed query, runs it
     through `query_tempo_metrics` and sums the series, and `trace-search` runs the composed query as a search
     through `search_tempo_traces` and counts the traces it returns.

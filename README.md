@@ -429,7 +429,7 @@ Each agent step reads its model from the [`agent-model`](.github/actions/agent-m
 | Variable | Kind of work | Read by |
 | --- | --- | --- |
 | `FRO_BOT_MODEL_REVIEW` | Review | The **Fro Bot** content job on a pull request: a `pull_request` run, a `pull_request_review_comment` and an `issue_comment` on a pull request |
-| `FRO_BOT_MODEL_ACT` | Act | The daily Remediate and Observe passes, every **Survey Repo** attempt, and a dispatched run with a custom prompt, including the rollout tracker's and the branding apply's, which run in Remediate or Observe |
+| `FRO_BOT_MODEL_ACT` | Act | The daily Remediate, Observe and trace-audit passes, every **Survey Repo** attempt, and a dispatched run with a custom prompt, including the rollout tracker's and the branding apply's, which run in Remediate or Observe |
 | `FRO_BOT_MODEL_LIGHT` | Light | The **Fro Bot** content job on an issue, an `issue_comment` on an issue and a `discussion_comment`; **Capture Learnings**; **Capture Patterns**; **Draft Solutions** |
 | `FRO_BOT_MODEL` | Fallback | Every kind of work whose own variable is empty |
 
@@ -564,6 +564,15 @@ Any single key missing produces zero PR actions; eligible findings fall back to 
 - Before any push, the corrected content is re-verified against the live base-branch file, not just the report snapshot — stale drift never gets force-corrected.
 - If a fingerprint's drift clears on a complete scan while its correction PR is still open, the bot closes its own PR with a brief comment and deletes the branch. If the linked proposal later gets a terminal label (`status-truth:rejected` or `status-truth:false-positive`), the same closure happens regardless of drift state. Merged PRs are never touched.
 - The bot never merges, approves, enables automerge, force-pushes, or retargets a correction PR (the PRs it does approve are the `data → main` promotion whose diff touches only `knowledge/` and `metadata/`, which the **Merge Data Branch** run also merges, and the Renovate PRs that carry `automerge`, which the **Renovate Approve** sweep approves and GitHub's auto-merge merges) — closing its own stale PRs and deleting its own branches are the only PR-state mutations it can make. A human always merges.
+
+### Daily Trace Audit
+
+The `fro-bot-trace-audit` job of [`fro-bot.yaml`](.github/workflows/fro-bot.yaml) reads the last 24 hours of Fro Bot's traces and posts one handoff comment. It runs beside Remediate on `schedule` and on a `workflow_dispatch` with an empty prompt, never for a custom prompt. Observe waits for it and runs whether it succeeds, fails or is skipped. It is the only job that holds `TRACES_READER_TOKEN`, a read-only token: the [`traces-mcp-config`](.github/actions/traces-mcp-config/action.yaml) composite replaces every MCP server in its config with the two remote servers `traces-grafana` (Tempo) and `traces-langfuse`, and puts the token in a header the isolated agent's key proxy brokers.
+
+- **Classes.** [`trace-classes.json`](trace-classes.json) is the closed list. The agent composes each class query with a repository filter, a drop of its own job's traces and a drop of every service in `exclude_services`, then counts it by the class's `count` (`span-count` through Tempo metrics, `trace-search` as a trace search). A failure no class matches goes under `other` with a generic key and a templated query. Only the operator adds a class.
+- **Public only.** The candidates are the non-archived rows of `metadata/repos.yaml` on `main` that are not stored `private: true`. Each is confirmed with `gh repo view`, and only a repository that returns `PUBLIC` is queried or named. A failed check gives a partial result, and an empty confirmed list a failed one, never a zero.
+- **Handoff.** One comment on the open daily report, headed `Trace audit handoff — YYYY-MM-DD (UTC)`, with the run URL, an `Attempt:` line, one `Result:` line (`complete`, `partial` or `failed`) and a count per class. A class whose read did not run to the end is `unknown`, never zero. The comment quotes no recorded text.
+- **Observe.** Observe is handed the trace job's result and its `attempt` output. It reads a comment only when the result is `success` and the comment's `Attempt:` line equals the output, then reports one of eight `Trace findings:` lines under `### Trace Findings`. A class is tracked as a `trace:<class key> — <problem tag>` attention key: the newest complete report of each UTC day counts, a partial, failed or missing day is skipped, a class escalates after three counting reports above zero and resolves after three at zero. The operator opens any fix goal.
 
 ### Drafted Solution Docs
 
