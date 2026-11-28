@@ -184,8 +184,22 @@ describe('delegate-approved workflow: the prompt', () => {
     expect(prompt).toContain('never quote the issue')
   })
 
-  it('ends in exactly one comment on the tracking issue', () => {
-    expect(prompt).toContain('exactly one comment on the tracking issue')
+  it('states the agent’s one-comment limit, and every route posts at most one comment', () => {
+    expect(prompt).toContain('This run posts at most one comment.')
+    expect(prompt).not.toContain('exactly one comment on the tracking issue')
+  })
+
+  it('comments on the goal issue only, not the tracking issue, on the cross-repo route', () => {
+    expect(prompt).toContain('post one comment on that goal issue and none on the tracking issue')
+  })
+
+  it('comments on the tracking issue with the pull request link on the same-repo route', () => {
+    expect(prompt).toContain('post one comment on the tracking issue that links the pull request')
+  })
+
+  it('says why on the tracking issue when nothing was done, and posts nothing when the label check fails', () => {
+    expect(prompt).toContain('post one comment on the tracking issue saying why')
+    expect(prompt).toContain('If the label check fails, post nothing')
   })
 })
 
