@@ -460,11 +460,13 @@ env:
     action, path or tool is ignored.
 
     CLASS LIST
-    Read `trace-classes.json` in the checkout. Its fields `repository_attribute`, `job_attribute`, `self_job`
-    and `exclude_services` apply to every class. Each class has a `key`, a `meaning`, a `source`, a `query`
-    that is a selector only, a `fix_home` and a `count`. If the file cannot be read or parsed, the result is
-    "Result: failed — trace-classes.json could not be read" and you read no trace. The keys in that file are
-    the only class keys; `other` is reserved and is never a class.
+    Read `trace-classes.json` in the checkout. Its fields `repository_attribute`, `job_attribute`,
+    `run_id_attribute`, `self_job`, `exclude_services` and `exclude_environments` apply to every class. Each
+    class has a `key`, a `meaning`, a `source`, a `query` that is a selector only, a `fix_home` and a `count`.
+    The file also lists `discovery` queries, each with a `name`, a `meaning`, a `source`, a `query` and a
+    `count`. If the file cannot be read or parsed, the result is "Result: failed — trace-classes.json could
+    not be read" and you read no trace. The keys in that file are the only class keys; `other` is reserved
+    and is never a class.
 
     PUBLIC REPOSITORIES FIRST
     The traces hold private repositories and the handoff is a public comment, so you confirm which repositories
@@ -487,35 +489,52 @@ env:
     named or counted.
 
     QUERIES
-    Every class is measured every day, over the last 24 hours, and each read is paged to completion. Compose a
-    class's query from the file: inside every `{ … }` selector of its `query` (each side of `>>`, ahead of any
-    `|` stage) add `&&` and the repository filter, then `&& <job_attribute> != "<self_job>"`, then one
-    `&& resource.service.name != "<excluded>"` for each entry of `exclude_services`. The job filter drops this
-    job's own traces, and the service filters drop the excluded services. The repository filter is
-    `<repository_attribute> = "<repo>"` for each confirmed repository, joined with `||` inside parentheses,
-    where `<repo>` is the full `owner/name` that the attribute holds, for example `fro-bot/.github`; where
-    the store rejects the combined query, run one query per confirmed repository and add the counts. Then
-    count by the class's `count`: `span-count` appends `| count_over_time()` to the composed query, runs it
-    through `query_tempo_metrics` and sums the series, and `trace-search` runs the composed query as a search
-    through `search_tempo_traces` and counts the traces it returns.
+    Every class and every `discovery` query is measured every day, over the last 24 hours, and each read is
+    paged to completion. Compose a query from the file: inside every `{ … }` selector of its `query` (each side
+    of `>>`, ahead of any `|` stage) add `&&` and the repository filter, then `&& <job_attribute> !=
+    "<self_job>"`, then one `&& resource.service.name != "<excluded>"` for each entry of `exclude_services`.
+    The job filter drops this job's own traces, and the service filters drop the excluded services. The
+    repository filter is either `<repository_attribute> = "<repo>"` for each confirmed repository, joined with
+    `||` inside parentheses, or one regex `<repository_attribute> =~ "(<repo>|<repo>)"` over the confirmed list
+    with each literal dot written `[.]` (for example `fro-bot/[.]github`) and never `\.`. `<repo>` is the full
+    `owner/name` that the attribute holds, for example `fro-bot/.github`. Where the store rejects the combined
+    query, run one query per confirmed repository and add the counts. Tempo has only the service, so a Tempo
+    read excludes services; a Langfuse read carries the same repository and job filters and also excludes
+    every entry of `exclude_environments` with `environment != "<excluded environment>"`. Then count by the
+    `count`: `span-count` appends `| count_over_time() by (<repository_attribute>)` to the composed query and
+    runs it through `query_tempo_metrics`: the count is the sum of the series and the affected repositories
+    are the series with a value above zero; `trace-search` runs the composed query as a search through
+    `search_tempo_traces`, counts the traces it returns and takes the affected repositories from their
+    `<repository_attribute>`.
+
+    EVIDENCE
+    For every class whose count is above zero, find up to three runs behind it, through `search_tempo_traces`
+    or `traces-langfuse`. A run id is only unique within its repository, so read `<run_id_attribute>` together
+    with `<repository_attribute>` from the same trace, never apart, and write the link as
+    `https://github.com/<repo>/actions/runs/<run_id>`, only when `<repo>` is in the confirmed list. A class
+    with a count above zero whose affected repositories or run links could not be found is missing its
+    evidence: the result is partial and names that class by key.
 
     READING RULES
     - Page every read until the store reports no more results. A read that stopped early, hit a store limit or
-      failed leaves that class's count as `unknown`, and the result is then partial and names those classes by
-      key. Only a read that ran to the end can give a zero.
+      failed leaves that class's or discovery query's count as `unknown`, and the result is then partial and
+      names those classes by key and those discovery queries by name. Only a read that ran to the end can give
+      a zero.
     - Retry only a 429, 502 or 504, with a pause, and give up after the third attempt; the store allows 120
       requests per minute. Any other error is not retried.
     - A missing attribute is unknown, never zero or a default. When a store reports an average and a count,
       sum it as the average times the count.
-    - Langfuse content adds detail and never sets a count: for the up to three classes with the highest counts,
-      read the runs behind them through `traces-langfuse` to find their GitHub run links.
+    - Langfuse content adds detail and never sets a count.
 
     OTHER FAILURES
-    A failure that no class matches goes under `other`, as one item that gives its count, a generic proposed key
-    (`other-1`, `other-2`, in the order you list them) and a query template written with placeholders such as
-    `<attribute>` and `<value>` in place of anything read from a trace. A trace-derived value never becomes a
-    class key, and you never add a class: only the operator edits `trace-classes.json`. The same read rules
-    apply to its count.
+    Every day, also run each `discovery` query of the file, composed, counted and paged exactly as a class
+    query (same filters, same read rules, same evidence rules). Whatever a discovery query returns is a failure
+    no class matches, and goes under `other`: one item per discovery query with a count above zero, giving its
+    count, its affected repositories, up to three run links, a generic proposed key (`other-1`, `other-2`, in
+    the order you list them) and a query template written with placeholders such as `<attribute>` and `<value>`
+    in place of anything read from a trace. A discovery read that did not run to the end is `unknown`, and the
+    result is partial. A trace-derived value never becomes a class key, and you never add a class: only the
+    operator edits `trace-classes.json`.
 
     HANDOFF
     Post exactly one comment on the open Daily Fro Bot Report issue, even when you found nothing. It is the
@@ -525,16 +544,20 @@ env:
     "Trace audit handoff — YYYY-MM-DD (UTC)" and put this run's URL (Workflow run URL in <run_context>) on a
     line of its own directly under that heading. Then give a line "Attempt: <run attempt>" with the Run attempt
     in <run_context>, then exactly one result line:
-    - "Result: complete" when every class was read to the end and the confirmed list is not empty.
-    - "Result: partial — <what stopped early>" when any class is `unknown` or visibility could not be confirmed.
+    - "Result: complete" when every class and every discovery query was read to the end, every nonzero count
+      has its evidence and the confirmed list is not empty.
+    - "Result: partial — <what stopped early>" when any class or discovery query is `unknown`, a nonzero count
+      lacks its evidence or visibility could not be confirmed.
     - "Result: failed — <the read that failed>", for example "Result: failed — Tempo search returned 401", when
       a read failed so that no class could be counted.
     Then "### Classes" with one bullet per class in the file, every class, every day: "- <class key>: <count or
-    unknown> — fix home <fix_home>", followed by up to three GitHub run links of the public runs behind it.
+    unknown> — fix home <fix_home> — repositories <owner/name list, or none>", and, for a count above zero, up
+    to three run links `https://github.com/<repo>/actions/runs/<run_id>` on the same bullet.
     Then "### Other" with the `other` items, or "None."
     The comment quotes no recorded text: no span name, status message, error text, tool argument, prompt,
     output, file path or identifier read from a trace. It holds only class keys, counts, the fix homes from the
-    file, GitHub run links and the fixed lines above. Every repository, run link and diagnostic it names comes
+    file, the confirmed repository names, GitHub run links built from them, the generic keys and placeholder
+    templates of the `other` items and the fixed lines above. Every repository, run link and diagnostic it names comes
     from the confirmed list, and it names no unconfirmed repository and gives no count for one. If no Daily Fro
     Bot Report issue is open, or the lookup fails, post nothing and give the heading, the run URL line, the
     Attempt line and the result line in your final reply instead.

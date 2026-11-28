@@ -1,8 +1,10 @@
 {
   "repository_attribute": "span.langfuse.trace.metadata.repository",
   "job_attribute": "span.langfuse.trace.metadata.job",
+  "run_id_attribute": "span.langfuse.trace.metadata.run_id",
   "self_job": "fro-bot-trace-audit",
   "exclude_services": ["health-reporter-canary"],
+  "exclude_environments": ["canary"],
   "classes": [
     {
       "key": "tool-permission-refused",
@@ -54,7 +56,7 @@
     },
     {
       "key": "repeated-identical-call",
-      "meaning": "Three or more identical failing tool calls inside one trace, a loop the run did not break out of.",
+      "meaning": "Three or more failing tool calls with the same error message inside one trace, a loop the run did not break out of.",
       "source": "tempo",
       "query": "{ span.error.type = \"tool.execution\" } | by(span:statusMessage) | count() >= 3",
       "fix_home": "fro-bot/agent",
@@ -66,6 +68,22 @@
       "source": "tempo",
       "query": "{ span.gen_ai.usage.input_tokens > 200000 }",
       "fix_home": "unknown",
+      "count": "span-count"
+    }
+  ],
+  "discovery": [
+    {
+      "name": "error-type-complement",
+      "meaning": "A span with an error type that no class names.",
+      "source": "tempo",
+      "query": "{ span.error.type != nil && span.error.type != \"permission.rejected\" && span.error.type != \"plugin.reuse-guard\" && span.error.type != \"tool.execution\" }",
+      "count": "span-count"
+    },
+    {
+      "name": "tool-message-complement",
+      "meaning": "A failed tool call whose error message matches no class.",
+      "source": "tempo",
+      "query": "{ span.error.type = \"tool.execution\" && !(span:statusMessage =~ \"No tool named.*\" || span:statusMessage =~ \"Invalid arguments for tool.*\" || span:statusMessage =~ \"(Search path does not exist|File not found).*\") }",
       "count": "span-count"
     }
   ]

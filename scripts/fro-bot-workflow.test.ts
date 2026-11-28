@@ -2824,8 +2824,11 @@ describe('fro-bot.yaml observe prompt: domain gaps become one program proposal, 
 interface TraceClassesFile {
   repository_attribute: string
   job_attribute: string
+  run_id_attribute: string
   self_job: string
   exclude_services: string[]
+  exclude_environments: string[]
+  discovery: {name: string; query: string; count: string}[]
   classes: {key: string; count: string; query: string}[]
 }
 
@@ -3012,7 +3015,10 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
 
   it('reads the class list by field name, with the closed key set and the reserved other', () => {
     expect(trace).toContain(
-      'Read `trace-classes.json` in the checkout. Its fields `repository_attribute`, `job_attribute`, `self_job` and `exclude_services` apply to every class',
+      'Read `trace-classes.json` in the checkout. Its fields `repository_attribute`, `job_attribute`, `run_id_attribute`, `self_job`, `exclude_services` and `exclude_environments` apply to every class',
+    )
+    expect(trace).toContain(
+      'The file also lists `discovery` queries, each with a `name`, a `meaning`, a `source`, a `query` and a `count`',
     )
     expect(trace).toContain(
       'Each class has a `key`, a `meaning`, a `source`, a `query` that is a selector only, a `fix_home` and a `count`',
@@ -3020,7 +3026,15 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     expect(trace).toContain('"Result: failed — trace-classes.json could not be read" and you read no trace')
     expect(trace).toContain('The keys in that file are the only class keys; `other` is reserved and is never a class')
     // The prompt names the file's real field names, so a renamed field fails here.
-    for (const field of ['repository_attribute', 'job_attribute', 'self_job', 'exclude_services']) {
+    for (const field of [
+      'repository_attribute',
+      'job_attribute',
+      'run_id_attribute',
+      'self_job',
+      'exclude_services',
+      'exclude_environments',
+      'discovery',
+    ]) {
       expect(classes, field).toHaveProperty(field)
     }
     expect([...new Set(classes.classes.map(entry => entry.count))].toSorted()).toStrictEqual([
@@ -3046,7 +3060,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     )
     expect(trace).toContain('A repository Fro Bot runs in that is not in the registry is not audited')
     expect(trace.indexOf('so you confirm which repositories are public')).toBeLessThan(
-      trace.indexOf('Every class is measured'),
+      trace.indexOf('Every class and every `discovery` query is measured'),
     )
   })
 
@@ -3073,9 +3087,9 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     )
   })
 
-  it('composes each class query from the file: selector, repository filter, self job, excluded services, 24 hours, paged', () => {
+  it('composes each query from the file: selector, repository filter, self job, excluded services, 24 hours, paged', () => {
     expect(trace).toContain(
-      'Every class is measured every day, over the last 24 hours, and each read is paged to completion',
+      'Every class and every `discovery` query is measured every day, over the last 24 hours, and each read is paged to completion',
     )
     expect(trace).toContain(
       'inside every `{ … }` selector of its `query` (each side of `>>`, ahead of any `|` stage) add `&&` and the repository filter, then `&& <job_attribute> != "<self_job>"`, then one `&& resource.service.name != "<excluded>"` for each entry of `exclude_services`',
@@ -3083,30 +3097,58 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     expect(trace).toContain(
       "The job filter drops this job's own traces, and the service filters drop the excluded services",
     )
-    expect(trace).toContain(
-      'The repository filter is `<repository_attribute> = "<repo>"` for each confirmed repository, joined with `||` inside parentheses, where `<repo>` is the full `owner/name` that the attribute holds, for example `fro-bot/.github`; where the store rejects the combined query, run one query per confirmed repository and add the counts',
-    )
-    // Tempo has no environment attribute: the canary exclusion is the service filter alone.
-    expect(trace).not.toContain('canary')
-    expect(trace).not.toMatch(/environment/iu)
-    // The file the prompt points at really does carry the self job and the canary service.
+    // The file the prompt points at really does carry the self job.
     expect(classes.self_job).toBe('fro-bot-trace-audit')
-    expect(classes.exclude_services).toContain('health-reporter-canary')
   })
 
-  it('counts span-count classes through query_tempo_metrics and trace-search classes as a trace search', () => {
+  it('builds the repository filter from owner/name values, as joined equalities or one regex with [.] and never a backslash dot', () => {
     expect(trace).toContain(
-      '`span-count` appends `| count_over_time()` to the composed query, runs it through `query_tempo_metrics` and sums the series',
+      'The repository filter is either `<repository_attribute> = "<repo>"` for each confirmed repository, joined with `||` inside parentheses, or one regex `<repository_attribute> =~ "(<repo>|<repo>)"` over the confirmed list with each literal dot written `[.]` (for example `fro-bot/[.]github`) and never `\\.`',
+    )
+    expect(trace).toContain('`<repo>` is the full `owner/name` that the attribute holds, for example `fro-bot/.github`')
+    expect(trace).toContain(
+      'Where the store rejects the combined query, run one query per confirmed repository and add the counts',
+    )
+  })
+
+  it('drops the canary by service in Tempo and by environment in Langfuse, from the two fields of the file', () => {
+    expect(trace).toContain(
+      'Tempo has only the service, so a Tempo read excludes services; a Langfuse read carries the same repository and job filters and also excludes every entry of `exclude_environments` with `environment != "<excluded environment>"`',
+    )
+    expect(trace).not.toContain('canary')
+    expect(classes.exclude_services).toStrictEqual(['health-reporter-canary'])
+    expect(classes.exclude_environments).toStrictEqual(['canary'])
+  })
+
+  it('counts span-count classes by repository through query_tempo_metrics and trace-search classes as a trace search', () => {
+    expect(trace).toContain(
+      '`span-count` appends `| count_over_time() by (<repository_attribute>)` to the composed query and runs it through `query_tempo_metrics`: the count is the sum of the series and the affected repositories are the series with a value above zero',
     )
     expect(trace).toContain(
-      '`trace-search` runs the composed query as a search through `search_tempo_traces` and counts the traces it returns',
+      '`trace-search` runs the composed query as a search through `search_tempo_traces`, counts the traces it returns and takes the affected repositories from their `<repository_attribute>`',
     )
+  })
+
+  it('gives every nonzero class its repositories and up to three paired run links, or the result is partial', () => {
+    expect(trace).toContain(
+      'For every class whose count is above zero, find up to three runs behind it, through `search_tempo_traces` or `traces-langfuse`',
+    )
+    expect(trace).toContain(
+      'A run id is only unique within its repository, so read `<run_id_attribute>` together with `<repository_attribute>` from the same trace, never apart',
+    )
+    expect(trace).toContain(
+      'write the link as `https://github.com/<repo>/actions/runs/<run_id>`, only when `<repo>` is in the confirmed list',
+    )
+    expect(trace).toContain(
+      'A class with a count above zero whose affected repositories or run links could not be found is missing its evidence: the result is partial and names that class by key',
+    )
+    expect(classes.run_id_attribute).toBe('span.langfuse.trace.metadata.run_id')
   })
 
   it('follows the consumer contract: page to the end, retry only 429/502/504, unknown for a missing attribute', () => {
     expect(trace).toContain('Page every read until the store reports no more results')
     expect(trace).toContain(
-      "A read that stopped early, hit a store limit or failed leaves that class's count as `unknown`, and the result is then partial and names those classes by key",
+      "A read that stopped early, hit a store limit or failed leaves that class's or discovery query's count as `unknown`, and the result is then partial and names those classes by key and those discovery queries by name",
     )
     expect(trace).toContain('Only a read that ran to the end can give a zero')
     expect(trace).toContain(
@@ -3116,21 +3158,36 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     expect(trace).toContain('sum it as the average times the count')
   })
 
-  it('lets Langfuse content add run links and never set a count', () => {
-    expect(trace).toContain(
-      'Langfuse content adds detail and never sets a count: for the up to three classes with the highest counts, read the runs behind them through `traces-langfuse` to find their GitHub run links',
-    )
+  it('lets Langfuse content add detail and never set a count', () => {
+    expect(trace).toContain('Langfuse content adds detail and never sets a count')
   })
 
-  it('reports an unmatched failure under other with a generic key and a templated query, and never adds a class', () => {
-    expect(trace).toContain('A failure that no class matches goes under `other`')
+  it('runs the discovery queries daily and reports what they return under other, with a generic key and a template', () => {
+    expect(trace).toContain(
+      'Every day, also run each `discovery` query of the file, composed, counted and paged exactly as a class query (same filters, same read rules, same evidence rules)',
+    )
+    expect(trace).toContain(
+      'Whatever a discovery query returns is a failure no class matches, and goes under `other`: one item per discovery query with a count above zero',
+    )
     expect(trace).toContain('a generic proposed key (`other-1`, `other-2`, in the order you list them)')
     expect(trace).toContain(
       'a query template written with placeholders such as `<attribute>` and `<value>` in place of anything read from a trace',
     )
+    expect(trace).toContain('A discovery read that did not run to the end is `unknown`, and the result is partial')
     expect(trace).toContain(
       'A trace-derived value never becomes a class key, and you never add a class: only the operator edits `trace-classes.json`',
     )
+  })
+
+  it('has discovery queries in the file for the prompt to run, composed like a class query', () => {
+    expect(classes.discovery.map(entry => entry.name)).toStrictEqual([
+      'error-type-complement',
+      'tool-message-complement',
+    ])
+    for (const entry of classes.discovery) {
+      expect(entry.query, entry.name).not.toContain(classes.self_job)
+      expect(['span-count', 'trace-search'], entry.name).toContain(entry.count)
+    }
   })
 
   it('posts exactly one comment on the open daily report, headed, with the run URL and the attempt', () => {
@@ -3151,10 +3208,10 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
 
   it('defines the three result lines, with a failed example', () => {
     expect(trace).toContain(
-      '"Result: complete" when every class was read to the end and the confirmed list is not empty',
+      '"Result: complete" when every class and every discovery query was read to the end, every nonzero count has its evidence and the confirmed list is not empty',
     )
     expect(trace).toContain(
-      '"Result: partial — <what stopped early>" when any class is `unknown` or visibility could not be confirmed',
+      '"Result: partial — <what stopped early>" when any class or discovery query is `unknown`, a nonzero count lacks its evidence or visibility could not be confirmed',
     )
     expect(trace).toContain(
       '"Result: failed — <the read that failed>", for example "Result: failed — Tempo search returned 401", when a read failed so that no class could be counted',
@@ -3163,7 +3220,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
 
   it('lists every class every day, then the other items or None.', () => {
     expect(trace).toContain(
-      'Then "### Classes" with one bullet per class in the file, every class, every day: "- <class key>: <count or unknown> — fix home <fix_home>", followed by up to three GitHub run links of the public runs behind it',
+      'Then "### Classes" with one bullet per class in the file, every class, every day: "- <class key>: <count or unknown> — fix home <fix_home> — repositories <owner/name list, or none>", and, for a count above zero, up to three run links `https://github.com/<repo>/actions/runs/<run_id>` on the same bullet',
     )
     expect(trace).toContain('Then "### Other" with the `other` items, or "None."')
   })
@@ -3173,7 +3230,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       'The comment quotes no recorded text: no span name, status message, error text, tool argument, prompt, output, file path or identifier read from a trace',
     )
     expect(trace).toContain(
-      'It holds only class keys, counts, the fix homes from the file, GitHub run links and the fixed lines above',
+      'It holds only class keys, counts, the fix homes from the file, the confirmed repository names, GitHub run links built from them, the generic keys and placeholder templates of the `other` items and the fixed lines above',
     )
     expect(trace).toContain(
       'Every repository, run link and diagnostic it names comes from the confirmed list, and it names no unconfirmed repository and gives no count for one',
