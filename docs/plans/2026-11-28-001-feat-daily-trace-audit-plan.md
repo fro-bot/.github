@@ -158,14 +158,19 @@ Every Fro Bot run exports traces, and nothing reads them. A one-week probe found
   - Every Tempo and Langfuse query carries a repository filter built from the confirmed list. Where a store cannot filter by repository in one query, the job queries once per confirmed repository.
   - Any result whose repository is outside the list is discarded before it is classified.
   - A repository Fro Bot runs in that is not in the registry is not audited.
-  - An unreadable registry, or a failed visibility check on any candidate, gives `Result: partial` naming the repositories not checked. An empty confirmed list gives `Result: failed — no public repository confirmed`, never a clean zero.
-- **The handoff heading is `Trace audit handoff — YYYY-MM-DD (UTC)`,** with the run URL on its own line under it and one result line: `Result: complete`, `Result: partial — …` or `Result: failed — …`. When no daily report issue is open, the job states its result in its final reply only, as Remediate does for a custom prompt.
+  - An unreadable registry, or a failed visibility check on any candidate, gives the fixed line `Result: partial — repository visibility could not be confirmed for every registry repository`, which names none of them and gives no count. An empty confirmed list gives `Result: failed — no public repository confirmed`, never a clean zero.
+  - PUBLIC-ONLY applies to the whole handoff before it is posted: every repository, run link and diagnostic it names comes from the confirmed list.
+- **Every class is measured every day.** Each class's own query runs over the full 24-hour window for the confirmed list and is paged until the store reports no more results. Its count is that exhausted read. A read that stops early, hits a store limit, or fails leaves that class's count as `unknown`, and any `unknown` makes the result partial. The Langfuse content reads for the day's top classes add detail to the handoff and never set a count. Only an exhausted read can give a zero.
+- **The handoff heading is `Trace audit handoff — YYYY-MM-DD (UTC)`,** with the run URL on its own line under it, an `Attempt: <run attempt>` line, and one result line: `Result: complete`, `Result: partial — …` or `Result: failed — …`. When no daily report issue is open, the job states its result in its final reply only, as Remediate does for a custom prompt.
+- **The handoff is bound to the attempt that ran.** The run URL stays the same across reruns, so Observe also receives the trace job's result (`needs.fro-bot-trace-audit.result`).
+  - When that result is not `success`, Observe reports `Trace findings: audit job did not succeed; nothing reported.` and reads no comment. An older attempt's `complete` handoff is therefore never credited after a failed rerun.
+  - When it is `success`, Observe takes the comment with the highest attempt for this run URL. A rerun of Observe alone keeps the trace job's earlier success and reads that attempt's comment.
 - **Trace attention keys are `trace:<class key> — <problem tag>`.** They are an explicit exception to the re-check, walk-back, escalation and closure rules, as `domain:` is. Every other key keeps today's rules.
   - **The object is the class.** Its re-check is the day's trace result, not a GitHub read.
   - **One report counts per UTC day:** the newest report that day whose Trace Findings line reads complete.
   - **The first-seen walk and the escalation streak** traverse earlier reports and skip any report that is not that day's counting report. A day whose result was partial or failed, or with no handoff, is skipped. Skipped days neither advance nor break the streak.
   - **The live condition** is a count above zero for the class on a counting report.
-  - **Resolution** needs three consecutive counting reports that list the class at zero. Each counting report records, in its Trace Findings section, every class that was tracked or open with its count, including a count of zero, so the zero is written down rather than absent. Today's rule that an absent finding is not resolution still holds: an unlisted class is not a zero.
+  - **Resolution** needs three consecutive counting reports that list the class at zero. Each counting report records, in its Trace Findings section, every class that was tracked or open with its count, including a count of zero, so the zero is written down rather than absent. Today's rule that an absent finding is not resolution still holds: an unlisted class is not a zero, and neither is `unknown`.
   - An `other` finding is never a key.
 - **The operator opens fix goals.** The tracking issue names the fix repository and the suggested fix in Fro Bot's words (R13). Neither Observe nor the trace job drafts a goal.
 - **Model tier is `act`,** like Remediate and Observe, since the job is multi-step tool use. Repo skills stay off because the job needs none.
@@ -254,7 +259,7 @@ flowchart LR
 
 **Approach:**
 - Inputs are `opencode-config` and `traces-token`, both read only through `env:`. The output is `opencode-config`.
-- Use the knowledge composite's validation order, layout detection, collision refusal for both names, fixed messages and masking order.
+- Use the knowledge composite's validation order, layout detection, fixed messages and masking order. An existing server with either trace name is replaced, like every other server.
 - An empty token is a fixed `::error::`, and the job fails before the agent runs.
 
 **Execution note:** Test-first, running the real `run:` text with a token sentinel.
@@ -290,14 +295,20 @@ flowchart LR
 
 **Approach:**
 - **Steps:** checkout with `persist-credentials: false`, then `agent-model` with tier `act`, then `traces-mcp-config`, then the agent.
-- **Agent inputs:** `github-token` is `FRO_BOT_PAT`, `isolate-agent: 'true'`, `output-mode: working-dir`, and no `repo-skills`. It uses the same `trace-endpoint` and `trace-headers` as the other agent steps.
+- **Agent inputs:**
+  - `github-token` is `FRO_BOT_PAT`, and `auth-json` is the same secret the other agent steps use.
+  - `model` is `${{ steps.agent-model.outputs.model }}`.
+  - `opencode-config` is the `traces-mcp-config` step's output.
+  - `isolate-agent: 'true'`, `output-mode: working-dir`, and no `repo-skills`.
+  - It uses the same `trace-endpoint` and `trace-headers` as the other agent steps.
 - **The prompt:**
   - Read `trace-classes.json`.
   - Build the confirmed public list from the registry before any trace read, and filter every query by it.
   - Drop the job's own traces, the canary service and the canary environment.
   - Query Tempo for 24 hours, then read Langfuse content for the top classes' runs.
   - Follow the contract rules.
-  - Count per class with public repositories and GitHub run links.
+  - Run every class's own query over the full window, paged to exhaustion, and count per class with public repositories and GitHub run links. A class whose read did not exhaust is `unknown`.
+  - Post the `Attempt:` line with the run attempt.
   - Report unmatched failures under `other`, with a generic key and a templated query.
   - Post exactly one comment on the open Daily Fro Bot Report issue with the fixed heading, the run URL line and one result line, even with no findings.
   - Never quote recorded text.
@@ -316,6 +327,11 @@ flowchart LR
 - Edge case: the prompt pins the `other` rule. The key is generic, the query has placeholders, and no trace-derived value becomes a key.
 - Edge case: the prompt pins the no-open-report case. The result goes in the final reply and nothing is posted.
 - Happy path: the prompt pins that visibility is confirmed before any trace read, that every query carries the repository filter, and the partial and failed lines for an unreadable registry or an empty list.
+- Edge case: a failed visibility check gives the fixed partial line, and the prompt forbids naming or counting the unconfirmed repositories anywhere in the handoff.
+- Edge case: a trace result for a repository outside the confirmed list is discarded and never named.
+- Edge case: a class read that stops early is `unknown`, the result is partial, and the prompt says only an exhausted read gives a zero.
+- Happy path: the handoff carries the `Attempt:` line.
+- Integration: the `auth-json`, `model` and `opencode-config` inputs are wired to the secret, the resolver output and the composite output respectively.
 - Integration: each of the four caller tests classifies the new step, and the step counts go from nine to ten. The post-step guard's agent-job count goes from seven to eight.
 
 **Verification:** The workflow and caller suites pass, actionlint is clean, and the prompt renders through the test renderer.
@@ -342,6 +358,8 @@ flowchart LR
   - `Trace findings: no handoff comment found for this run.`
   - `Trace findings: handoff comment not by fro-bot; ignored.`
   - `Trace findings: handoff lookup incomplete; nothing reported.`
+  - `Trace findings: audit job did not succeed; nothing reported.`
+- **Attempt binding.** Observe's env gains the trace job's result. The lookup reads no comment unless that result is `success`, and otherwise takes the highest `Attempt:` for this run URL.
 - **Attention clauses for `trace:` keys,** following the `domain:` pattern and stated as exceptions in the re-check, walk-back, escalation and closure rules (see Key Technical Decisions). A complete section lists every tracked or open class with its count, zero included. `other` findings are never keys. A tracking issue names the class's fix home and the suggested fix, and leaves the goal to the operator.
 
 **Execution note:** Test-first.
@@ -349,7 +367,10 @@ flowchart LR
 **Patterns to follow:** The REMEDIATION LEARNINGS block and its tests, and the `domain:` key clauses and their describe block.
 
 **Test scenarios:**
-- Happy path: each of the seven fixed lines appears exactly once in the Observe prompt.
+- Happy path: each of the eight fixed lines appears exactly once in the Observe prompt.
+- Edge case: a trace job result other than `success` gives the did-not-succeed line and no comment is read, so a failed rerun after a complete handoff credits nothing.
+- Happy path: with `success`, the lookup takes the highest attempt for the run URL.
+- Edge case: a class listed as `unknown` is pinned as not a zero and does not advance closure.
 - Happy path: the lookup names the heading, the run URL and the author check, and comes before the daily-report rule.
 - Edge case: a partial or failed line, or a day with no handoff, is pinned as skipped by the walk, neither advancing nor breaking a streak.
 - Edge case: only the newest complete report per UTC day counts.
@@ -378,7 +399,8 @@ flowchart LR
   - the trace job's log for `brokered: 2` and `mcpRoutes: 2`;
   - the handoff comment and its author;
   - Observe's Trace Findings line;
-  - that no private repository is named.
+  - that no private repository is named;
+  - one reported class count checked against the same query run by hand through the trace MCPs, since the broker counters only prove routing.
 - Record the results here. After the first week, record each probe finding's class and its tracking issue, or the reason it needs none.
 
 **Test expectation:** none for the docs. The proof is the live run.
@@ -393,8 +415,8 @@ flowchart LR
   - A read failure posts a failed result.
   - Observe runs either way and reports the line that fits.
 - **State lifecycle risks:**
-  - A re-run of the trace job could post a second handoff on the same issue. Observe takes the newest comment carrying its run URL, as it does for Remediate.
-  - A re-run of Observe alone reads the same comment.
+  - A rerun of the trace job posts a new handoff with a higher `Attempt:`, and Observe credits it only when the trace job's result in Observe's run is `success`.
+  - A rerun of Observe alone reads the comment from the trace job's last successful attempt.
 - **Unchanged invariants:** Remediate's handoff, the five Remediation fixed lines, every other agent job, and the event jobs' configs. The reader token reaches no job but the trace job.
 
 ## Risks & Dependencies
@@ -405,7 +427,7 @@ flowchart LR
 | Queries miss attributes, or return private repositories | Visibility is checked per repository, and any unverified result is discarded before classifying. Queries are written and recorded against the live stores in Unit 1. |
 | Trace-derived text leaks into a public comment | No recorded text is quoted, enforced by pinned sentences. Observe re-applies PUBLIC-ONLY when it reports. |
 | Rate limit of 120 requests per minute | Retry only `429`, `502` and `504`, and stop with a partial result. |
-| The agent can call the trace servers through the proxy for anything the token allows | Accepted. The token is read-only, and the operator wants the agent to hold it. |
+| The agent can call the trace servers through the proxy for anything the token allows, including private repositories' traces | Accepted. The operator wants the agent to hold the token and read the traces itself. R3 is met by visibility before any read, a repository filter on every query, discarding anything outside the confirmed list, and PUBLIC-ONLY on everything published. The token is read-only. |
 | Observe's turn grows | Only a short section and clauses are added. The reading stays in the separate job. |
 
 ## Documentation / Operational Notes
