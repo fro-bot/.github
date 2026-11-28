@@ -1,6 +1,7 @@
 ---
 title: When a platform gives no reliable correlation handle, invert poll to a worker-authored hash-bound receipt
 date: 2026-07-06
+last_updated: 2026-11-28
 category: best-practices
 module: packages/dispatch/src/dispatch-receipts.ts
 problem_type: best_practice
@@ -111,6 +112,33 @@ whether to nudge a stuck item, but neither ever completes one. Only an accepted,
 receipt resolves state. Prompt wording and target-workflow rewrites do not enforce compliance; they
 cannot, because the coordinator has no authority over a target's local policy.
 
+## Update (2026-11-28): a dispatched protocol must fit the worker's output limit
+
+Design a dispatched protocol to fit the worker runtime's output limit. The first domain-program goal
+(the issue that coordinates one batch of repository asks),
+[#4359](https://github.com/fro-bot/.github/issues/4359), asked each
+repository agent for three things: a label on its part issue (the issue filed in the target repository
+for that repository's part of the program), a reason comment on that issue, and the receipt on the
+goal issue. The agent's Response Protocol allows one comment per run
+([`fro-bot/agent` `prompt.ts:929`](https://github.com/fro-bot/agent/blob/61388f23e4c0bd864b5f6dc05f460597c83a8093/packages/runtime/src/agent/prompt.ts#L929)).
+
+- Two agents read that rule as binding and refused. `systematic` declined and `metacogs` countered,
+  each applying only its label.
+- The four that accepted posted two comments in one run, the part-issue comment and then the receipt.
+  The protocol worked for them only because they broke a rule.
+
+[#4363](https://github.com/fro-bot/.github/pull/4363) made the protocol fit the limit: the label is the
+whole answer, and the run's one comment is the receipt, whose summary carries the reason for a decline
+or counter. The tracker already read an accept from the label event and a decline or counter from the
+receipt, so the part-issue comment had done no work. The next revision goal,
+[#4366](https://github.com/fro-bot/.github/issues/4366), got a label and one receipt from `metacogs`.
+
+Before writing a dispatched protocol, count the outputs it demands against the outputs the worker's
+runtime allows, and design to the smaller number. Put the
+answer in an artifact that needs no comment (a label), and the reason in the comment the run already
+has. A protocol that exceeds the limit splits the workers into those that refuse, which costs a full
+approval and dispatch per repository, and those that comply by breaking their own rules.
+
 ## Related
 
 - Source PR (merge commit): `e406ff157a5dbfecdd298942ab83a165ad42ea2f`
@@ -120,6 +148,8 @@ cannot, because the coordinator has no authority over a target's local policy.
   topology the dispatch half depends on
 - `docs/plans/2026-07-07-001-fix-a3-receipt-contract-state-plan.md` — the metadata-declared
   receipt-accountability fix and the #3652 production finding
+- `docs/solutions/best-practices/self-review-needs-the-patch-and-the-verdict-contract-2026-11-28.md`
+  — the same rule for a review prompt: an instruction the runtime cannot carry out posts nothing
 - Known residual: worker receipt authorship is a shared-trust boundary. GitHub does not provide an
   issue-scoped receipt token, and passing a separate token through the prompt would only move the
   secret. Further hardening requires target-side policy or a receipt broker, not coordinator-only

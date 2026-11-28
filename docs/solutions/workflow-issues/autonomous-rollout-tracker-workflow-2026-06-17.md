@@ -2,7 +2,7 @@
 title: Autonomous rollout tracker workflows
 module: gateway-rollout-tracker
 date: 2026-06-17
-last_updated: 2026-11-09
+last_updated: 2026-11-28
 problem_type: workflow_issue
 component: development_workflow
 severity: medium
@@ -275,6 +275,30 @@ Bad split:
 - a marker assembled by the model instead of the preflight script
 - a test that matches `-->` with a regular expression (CodeQL reports it as bad HTML filtering);
   count occurrences with `split('-->')`
+
+### Re-asking a domain-program part (2026-11-28)
+
+Before re-asking a repository for its part of a domain program, make sure its last answer is
+recorded. The tracker does not read receipts itself. It reads the dispatch marker, the state comment
+on the goal issue that coordinates the batch, and only Cross-Repo Dispatch's track job writes receipts
+into it. That job runs every
+6 hours or on `workflow_dispatch`. A tracker run between a decline or counter receipt and the next track
+run therefore still sees the part as `awaiting-answer`.
+
+In the pilot this happened twice. Tracker runs
+[46082513881](https://github.com/fro-bot/.github/actions/runs/46082513881) and
+[46088250903](https://github.com/fro-bot/.github/actions/runs/46088250903) logged
+`revision-not-eligible` for a `revise marcusrbrown/systematic` request posted 56 and 40 minutes after
+the counter receipts. Each request was honored once a dispatched track run recorded the counter, and the
+next tracker run opened the revision goal from that same comment.
+
+`revision-not-eligible` has two causes (`packages/status-truth/src/rollout-tracker-goals.ts`): the
+marker has not recorded the receipt yet, or the request was posted at or before the attempt ended (or
+either time cannot be read). Only
+the first clears by waiting. Run the track job before posting `revise <owner/repo>`, or dispatch it and
+the tracker afterwards. Before you repost, read the marker (`status`, `blockedReason`) and compare the
+request's time with the receipt's. A request posted before the attempt ended is ignored for good
+([#4364](https://github.com/fro-bot/.github/pull/4364)), so it needs a new comment.
 
 ## Related
 
