@@ -1,0 +1,72 @@
+{
+  "repository_attribute": "span.langfuse.trace.metadata.repository",
+  "job_attribute": "span.langfuse.trace.metadata.job",
+  "self_job": "fro-bot-trace-audit",
+  "exclude_services": ["health-reporter-canary"],
+  "classes": [
+    {
+      "key": "tool-permission-refused",
+      "meaning": "A tool call the sandbox refused because its path or action is outside what the run is allowed.",
+      "source": "tempo",
+      "query": "{ span.error.type = \"permission.rejected\" }",
+      "fix_home": "fro-bot/agent",
+      "count": "span-count"
+    },
+    {
+      "key": "tool-invalid-arguments",
+      "meaning": "A tool call whose arguments failed the tool's own schema, such as a string where a number is required.",
+      "source": "tempo",
+      "query": "{ span.error.type = \"tool.execution\" && span:statusMessage =~ \"Invalid arguments for tool.*\" }",
+      "fix_home": "fro-bot/agent",
+      "count": "span-count"
+    },
+    {
+      "key": "unknown-tool",
+      "meaning": "A tool call to a name the run does not offer, one the model made up.",
+      "source": "tempo",
+      "query": "{ span.error.type = \"tool.execution\" && span:statusMessage =~ \"No tool named.*\" }",
+      "fix_home": "fro-bot/agent",
+      "count": "span-count"
+    },
+    {
+      "key": "subagent-reuse-refused",
+      "meaning": "An attempt to resume a subagent session that the environment refuses to reopen.",
+      "source": "tempo",
+      "query": "{ span.error.type = \"plugin.reuse-guard\" }",
+      "fix_home": "fro-bot/agent",
+      "count": "span-count"
+    },
+    {
+      "key": "phase-failed-on-success",
+      "meaning": "A lifecycle phase that failed inside a run whose main action did not fail.",
+      "source": "tempo",
+      "query": "{ span:name = \"action.main\" && span.fro_bot.outcome != \"failed\" && span.fro_bot.outcome != \"error\" } >> { span.fro_bot.outcome = \"failed\" }",
+      "fix_home": "fro-bot/agent",
+      "count": "span-count"
+    },
+    {
+      "key": "missing-path",
+      "meaning": "A search or read aimed at a path that does not exist in the run's workspace.",
+      "source": "tempo",
+      "query": "{ span.error.type = \"tool.execution\" && span:statusMessage =~ \"(Search path does not exist|File not found).*\" }",
+      "fix_home": "unknown",
+      "count": "span-count"
+    },
+    {
+      "key": "repeated-identical-call",
+      "meaning": "Three or more identical failing tool calls inside one trace, a loop the run did not break out of.",
+      "source": "tempo",
+      "query": "{ span.error.type = \"tool.execution\" } | by(span:statusMessage) | count() >= 3",
+      "fix_home": "fro-bot/agent",
+      "count": "trace-search"
+    },
+    {
+      "key": "token-outlier",
+      "meaning": "A single model call whose input exceeds 200,000 tokens.",
+      "source": "tempo",
+      "query": "{ span.gen_ai.usage.input_tokens > 200000 }",
+      "fix_home": "unknown",
+      "count": "span-count"
+    }
+  ]
+}
