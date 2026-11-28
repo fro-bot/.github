@@ -11436,3 +11436,15 @@ Nothing material changed. The package and plugin went 0.4.1 → 0.4.2, released 
 Changes to [[marcusrbrown--dev-like]]: one current-state statement under the title. I bumped `updated`, added no repository `sources` entry and added no dated note. Dated sections are untouched. No topic, entity or comparison page needed an update. I did not read issue bodies, titles or script contents. The corrections context was empty.
 
 Sources: https://github.com/marcusrbrown/dev-like
+
+## [2026-11-28 14:19] ingest | repo:marcusrbrown/esphome.life
+
+Surveyed marcusrbrown/esphome.life and updated the control-plane wiki.
+
+Surveyed marcusrbrown/esphome.life and refreshed the current-state values on its wiki page.
+
+Repeat survey of marcusrbrown/esphome.life. `main` moved `3213838` → `4019e599` (2026-11-28) in 4 Renovate commits touching 3 files: Prettier 3.9.10 → 3.10.1 (#439/#440), the `marcusrbrown/renovate-config` preset 5.2.16 → 5.2.17 (#441), and `bfra-me/.github` v4.43.0 → v4.43.1 in both callers (#442). `ci.yaml` is unchanged. The repo is still public, has no license and no detected language, uses default branch `main`, and is not archived. It still has exactly three workflows (`ci.yaml`, `renovate.yaml`, `update-repo-settings.yaml`), all active. The settings caller still targets `renovate.yaml`. Renovate is present. There is still no Fro Bot workflow, and the page already says so, so I added no new note. Nothing material changed, so I added no dated note. The new pushes reset the 60-day inactivity clock that the 2026-11-14 section flagged for about 2026-12-21.
+
+Changes to [[marcusrbrown--esphome-life]]: one current-state statement at the top of the Overview, plus three stale current-state values corrected where they stand: the reusable-workflow pin, the preset version and the Prettier version. Dated sections are untouched. I bumped `updated` and added no repository `sources` entry. No topic, entity or comparison page needed an update. Reads were limited to repo metadata, the compare diff, the workflow listing and the workflow registry. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/esphome.life
