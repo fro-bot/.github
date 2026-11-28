@@ -490,7 +490,7 @@ env:
 
     QUERIES
     Every class and every `discovery` query is measured every day, over the last 24 hours, and each read is
-    paged to completion. Compose a query from the file: inside every `{ … }` selector of its `query` (each side
+    run to completion, as the reading rules below say. Compose a query from the file: inside every `{ … }` selector of its `query` (each side
     of `>>`, ahead of any `|` stage) add `&&` and the repository filter, then `&& <job_attribute> !=
     "<self_job>"`, then one `&& resource.service.name != "<excluded>"` for each entry of `exclude_services`.
     The job filter drops this job's own traces, and the service filters drop the excluded services. The
@@ -516,10 +516,21 @@ env:
     evidence: the result is partial and names that class by key.
 
     READING RULES
-    - Page every read until the store reports no more results. A read that stopped early, hit a store limit or
+    - Page every read that offers a next page until the store reports no more results;
+      `search_tempo_traces` offers none, and the rule for it below applies instead. A read that stopped early, hit a store limit or
       failed leaves that class's or discovery query's count as `unknown`, and the result is then partial and
       names those classes by key and those discovery queries by name. Only a read that ran to the end can give
       a zero.
+    - `search_tempo_traces` has a result limit and no cursor, so a search is never paged: every search read
+      states its limit, which is 50. A search that returns fewer traces than the limit ran to the end. A search
+      that returns exactly the limit may have been cut off: split its time window into two halves and re-run
+      each half, recursively, until every slice returns fewer traces than the limit. Deduplicate the traces of
+      all slices by trace ID, and count the distinct trace IDs. If a slice that is only 15 minutes long still
+      returns the limit, that class's count is `unknown`, and the result is partial. The same split applies to
+      every `trace-search` read.
+      `query_tempo_metrics` reads, which compute `count_over_time`, are aggregates: they return one value per
+      series, are never cut off by the search limit and need no splitting. A search that only finds run links
+      for a class may stop at its limit and needs no splitting, because the links are capped at three.
     - Retry only a 429, 502 or 504, with a pause, and give up after the third attempt; the store allows 120
       requests per minute. Any other error is not retried.
     - A missing attribute is unknown, never zero or a default. When a store reports an average and a count,
@@ -532,8 +543,14 @@ env:
     no class matches, and goes under `other`: one item per discovery query with a count above zero, giving its
     count, its affected repositories, up to three run links, a generic proposed key (`other-1`, `other-2`, in
     the order you list them) and a query template written with placeholders such as `<attribute>` and `<value>`
-    in place of anything read from a trace. A discovery read that did not run to the end is `unknown`, and the
-    result is partial. A trace-derived value never becomes a class key, and you never add a class: only the
+    in place of anything read from a trace. Reconcile a discovery against the class matches at the span level
+    before you count `other`: a discovery span that belongs to a trace and status-message group that
+    `repeated-identical-call` counts (three or more spans of one trace with the same message) is already
+    classified and is subtracted; a one-off unmatched error in the same trace stays eligible. To subtract, read
+    the spans of a discovery that can return `tool.execution` spans through `search_tempo_traces` under the
+    search rules above, group them by trace ID and status message, and count what remains. A read that cannot
+    be completed is `unknown`. A discovery read that did not run to the end is `unknown`, and the result is
+    partial. A trace-derived value never becomes a class key, and you never add a class: only the
     operator edits `trace-classes.json`.
 
     HANDOFF

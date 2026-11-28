@@ -81,7 +81,7 @@
     },
     {
       "name": "tool-message-complement",
-      "meaning": "A failed tool call whose error message matches no class.",
+      "meaning": "A failed tool call whose error message matches no class and that is not part of a repeated-identical-call group.",
       "source": "tempo",
       "query": "{ span.error.type = \"tool.execution\" && !(span:statusMessage =~ \"No tool named.*\" || span:statusMessage =~ \"Invalid arguments for tool.*\" || span:statusMessage =~ \"(Search path does not exist|File not found).*\") }",
       "count": "span-count"

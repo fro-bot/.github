@@ -3089,7 +3089,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
 
   it('composes each query from the file: selector, repository filter, self job, excluded services, 24 hours, paged', () => {
     expect(trace).toContain(
-      'Every class and every `discovery` query is measured every day, over the last 24 hours, and each read is paged to completion',
+      'Every class and every `discovery` query is measured every day, over the last 24 hours, and each read is run to completion, as the reading rules below say',
     )
     expect(trace).toContain(
       'inside every `{ … }` selector of its `query` (each side of `>>`, ahead of any `|` stage) add `&&` and the repository filter, then `&& <job_attribute> != "<self_job>"`, then one `&& resource.service.name != "<excluded>"` for each entry of `exclude_services`',
@@ -3146,7 +3146,9 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
   })
 
   it('follows the consumer contract: page to the end, retry only 429/502/504, unknown for a missing attribute', () => {
-    expect(trace).toContain('Page every read until the store reports no more results')
+    expect(trace).toContain(
+      'Page every read that offers a next page until the store reports no more results; `search_tempo_traces` offers none, and the rule for it below applies instead',
+    )
     expect(trace).toContain(
       "A read that stopped early, hit a store limit or failed leaves that class's or discovery query's count as `unknown`, and the result is then partial and names those classes by key and those discovery queries by name",
     )
@@ -3156,6 +3158,77 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     )
     expect(trace).toContain('A missing attribute is unknown, never zero or a default')
     expect(trace).toContain('sum it as the average times the count')
+  })
+
+  describe('a Tempo trace search has a limit and no cursor, so it is split in time instead of paged', () => {
+    it('states a limit on every search and reads fewer traces than the limit as having run to the end', () => {
+      expect(trace).toContain(
+        '`search_tempo_traces` has a result limit and no cursor, so a search is never paged: every search read states its limit, which is 50',
+      )
+      expect(trace).toContain('A search that returns fewer traces than the limit ran to the end')
+    })
+
+    it('splits a window that returns exactly the limit into halves, recursively, until every slice is under it', () => {
+      expect(trace).toContain(
+        'A search that returns exactly the limit may have been cut off: split its time window into two halves and re-run each half, recursively, until every slice returns fewer traces than the limit',
+      )
+    })
+
+    it('deduplicates the traces of all slices by trace ID before it counts them', () => {
+      expect(trace).toContain('Deduplicate the traces of all slices by trace ID, and count the distinct trace IDs')
+    })
+
+    it('makes the class unknown when a slice of the minimum size still hits the limit', () => {
+      expect(trace).toContain(
+        "If a slice that is only 15 minutes long still returns the limit, that class's count is `unknown`, and the result is partial",
+      )
+    })
+
+    it('needs no splitting for a metrics read, which is an aggregate', () => {
+      expect(trace).toContain(
+        '`query_tempo_metrics` reads, which compute `count_over_time`, are aggregates: they return one value per series, are never cut off by the search limit and need no splitting',
+      )
+    })
+
+    it('lets the evidence search stop at the limit, because the links are capped at three', () => {
+      expect(trace).toContain(
+        'A search that only finds run links for a class may stop at its limit and needs no splitting, because the links are capped at three',
+      )
+    })
+
+    it('applies the split to the search-counted class and keeps its count a distinct-trace count', () => {
+      const counted = classes.classes.filter(entry => entry.count === 'trace-search').map(entry => entry.key)
+
+      expect(counted).toStrictEqual(['repeated-identical-call'])
+      expect(trace).toContain('The same split applies to every `trace-search` read')
+    })
+  })
+
+  describe('a discovery span that a class already counts is not an other failure', () => {
+    it('subtracts the spans of every trace and message group that repeated-identical-call counts', () => {
+      expect(trace).toContain(
+        'Reconcile a discovery against the class matches at the span level before you count `other`: a discovery span that belongs to a trace and status-message group that `repeated-identical-call` counts (three or more spans of one trace with the same message) is already classified and is subtracted',
+      )
+    })
+
+    it('keeps a one-off unmatched error in the same trace eligible', () => {
+      expect(trace).toContain('a one-off unmatched error in the same trace stays eligible')
+    })
+
+    it('reads the spans of a discovery that can hold tool execution spans, under the search rules, and counts the remainder', () => {
+      expect(trace).toContain(
+        'To subtract, read the spans of a discovery that can return `tool.execution` spans through `search_tempo_traces` under the search rules above, group them by trace ID and status message, and count what remains',
+      )
+      expect(trace).toContain('A read that cannot be completed is `unknown`')
+    })
+
+    it('has a message complement in the file that is the one discovery that can return those spans', () => {
+      const returning = classes.discovery
+        .filter(entry => entry.query.includes('span.error.type = "tool.execution"'))
+        .map(entry => entry.name)
+
+      expect(returning).toStrictEqual(['tool-message-complement'])
+    })
   })
 
   it('lets Langfuse content add detail and never set a count', () => {

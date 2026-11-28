@@ -394,7 +394,7 @@ describe('the committed trace-classes.json', () => {
 describe('the committed discovery queries', () => {
   const parsed = JSON.parse(readFileSync(fileURLToPath(new URL('../trace-classes.json', import.meta.url)), 'utf8')) as {
     classes: {key: string; query: string}[]
-    discovery: {name: string; source: string; query: string; count: string}[]
+    discovery: {name: string; meaning: string; source: string; query: string; count: string}[]
   }
   const discovery = Object.fromEntries(parsed.discovery.map(entry => [entry.name, entry]))
   const classQueries = parsed.classes.map(entry => entry.query)
@@ -425,6 +425,12 @@ describe('the committed discovery queries', () => {
   it('writes the message complement exactly', () => {
     expect(discovery['tool-message-complement']?.query).toBe(
       '{ span.error.type = "tool.execution" && !(span:statusMessage =~ "No tool named.*" || span:statusMessage =~ "Invalid arguments for tool.*" || span:statusMessage =~ "(Search path does not exist|File not found).*") }',
+    )
+  })
+
+  it('describes the message complement as what no class matches and no repeated group already counts', () => {
+    expect(parsed.discovery.find(entry => entry.name === 'tool-message-complement')?.meaning).toBe(
+      'A failed tool call whose error message matches no class and that is not part of a repeated-identical-call group.',
     )
   })
 
