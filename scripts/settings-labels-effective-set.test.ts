@@ -126,6 +126,7 @@ describe('.github/settings.yml labels: effective set after the v4.32.0 by-name _
     'program-tracker',
     'program-proposal',
     'program-approved',
+    'delegate-approved',
     'hold-merge',
     'protection-drift',
   ])('declares %s with a color and description in the effective merged label set', name => {
