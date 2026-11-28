@@ -73,4 +73,9 @@ jobs:
             exit 0
           fi
 
-          gh workflow run fro-bot.yaml --repo "$REPOSITORY" --ref "$DEFAULT_BRANCH" -f prompt="$PROMPT"
+          # Every worker for one issue shares one fro-bot.yaml concurrency group, so a launcher rerun queues behind
+          # the first worker instead of racing it, while other issues and the daily pass keep their own groups.
+          # The number is the validated tail of the URL above, nothing else.
+          ISSUE_NUMBER="${ISSUE_URL##*/}"
+
+          gh workflow run fro-bot.yaml --repo "$REPOSITORY" --ref "$DEFAULT_BRANCH" -f concurrency-key="delegate-$ISSUE_NUMBER" -f prompt="$PROMPT"

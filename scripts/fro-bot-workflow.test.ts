@@ -2077,6 +2077,12 @@ describe('fro-bot.yaml concurrency group', () => {
     expect(inputs['concurrency-key']).toMatchObject({required: false, type: 'string', default: ''})
   })
 
+  it('declares concurrency-key on workflow_dispatch too, optional and empty by default', () => {
+    const inputs = (froBotParsed.on.workflow_dispatch as {inputs?: Record<string, WorkflowInput>}).inputs ?? {}
+
+    expect(inputs['concurrency-key']).toMatchObject({required: false, default: ''})
+  })
+
   it("puts a caller that passes the key in that key's group, ahead of the daily group", () => {
     const tracker = {
       github: {event_name: 'workflow_dispatch', run_id: 55, event: {}},
@@ -2092,36 +2098,20 @@ describe('fro-bot.yaml concurrency group', () => {
   it.each([
     ['a scheduled run', {github: {event_name: 'schedule', run_id: 55, event: {}}, inputs: {}}, 'fro-bot-daily'],
     [
-      'a manual dispatch with no prompt (the daily pass)',
-      {
-        github: {event_name: 'workflow_dispatch', run_id: 55, event: {}},
-        inputs: {prompt: '', 'output-mode': 'branch-pr'},
-      },
-      'fro-bot-daily',
-    ],
-    [
-      'a manual dispatch of a prompt that delivers in working-dir (Observe writes the wiki and the report)',
-      {
-        github: {event_name: 'workflow_dispatch', run_id: 55, event: {}},
-        inputs: {prompt: 'x', 'output-mode': 'working-dir'},
-      },
-      'fro-bot-daily',
-    ],
-    [
-      'a manual dispatch of a prompt that delivers in branch-pr (its own group, keyed by the run)',
+      'a manual dispatch',
       {
         github: {event_name: 'workflow_dispatch', run_id: 55, event: {}},
         inputs: {prompt: 'x', 'output-mode': 'branch-pr'},
       },
-      'fro-bot-55',
+      'fro-bot-daily',
     ],
     [
-      'a reusable caller that requests branch-pr and passes no key, from a dispatch',
+      'a manual dispatch that sets concurrency-key',
       {
-        github: {event_name: 'workflow_dispatch', run_id: 56, event: {}},
-        inputs: {prompt: 'x', 'output-mode': 'branch-pr', 'concurrency-key': ''},
+        github: {event_name: 'workflow_dispatch', run_id: 55, event: {}},
+        inputs: {prompt: 'x', 'output-mode': 'branch-pr', 'concurrency-key': 'delegate-9'},
       },
-      'fro-bot-56',
+      'fro-bot-delegate-9',
     ],
     [
       'a reusable caller that passes no key, from a dispatch',
@@ -2150,16 +2140,6 @@ describe('fro-bot.yaml concurrency group', () => {
 
   it('never cancels a run in progress', () => {
     expect(concurrency?.['cancel-in-progress']).toBe(false)
-  })
-
-  it('gives two branch-pr prompt dispatches their own groups, so neither evicts the other or the daily pass', () => {
-    const dispatchFor = (runId: number): unknown => ({
-      github: {event_name: 'workflow_dispatch', run_id: runId, event: {}},
-      inputs: {prompt: 'x', 'output-mode': 'branch-pr'},
-    })
-    const groups = new Set([groupFor(dispatchFor(1)), groupFor(dispatchFor(2)), 'fro-bot-daily'])
-
-    expect(groups.size).toBe(3)
   })
 })
 

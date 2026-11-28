@@ -52,6 +52,14 @@ on:
         description: Optional opaque correlation id echoed into run-name (used by cross-repo-dispatch to identify this run)
         required: false
         default: ''
+      concurrency-key:
+        description: >-
+          Concurrency group suffix this dispatch needs, used ahead of the event-based
+          group. A dispatch that passes none keeps the group of its triggering event,
+          so schedule and workflow_dispatch runs share fro-bot-daily. delegate-approved.yaml
+          passes one per delegated issue so two workers for one issue never run at once.
+        required: false
+        default: ''
   workflow_call:
     inputs:
       prompt:
@@ -70,8 +78,7 @@ on:
         description: >-
           Concurrency group suffix this caller needs, used ahead of the event-based
           group. A caller that passes none keeps the group of its triggering event,
-          so schedule and workflow_dispatch callers share fro-bot-daily, except a prompt that delivers
-          in branch-pr, which takes a group of its own (see the concurrency block below). The program
+          so schedule and workflow_dispatch callers share fro-bot-daily. The program
           tracker passes one per program so its runs do not queue behind the daily pass.
         required: false
         type: string
@@ -108,12 +115,6 @@ permissions:
 # FRO_BOT_PAT carries cross-repo write-tier authority for the agent. It must
 # include repo access, read:org for organization queries, and project scope for
 # tracker Project updates when called by Gateway Rollout Tracker.
-#
-# Group: the daily pass, an empty-prompt dispatch and a prompt that delivers in working-dir share fro-bot-daily,
-# because the Observe job writes the wiki handoff and the daily report. GitHub keeps one pending run per group
-# and replaces it with the next, so a prompt that delivers in branch-pr (Remediate only: it never writes
-# knowledge/** or metadata/**) takes the group of its own run instead, and approving issue A then issue B
-# through delegate-approved.yaml never drops A's run behind a daily pass.
 concurrency:
   group: >-
     fro-bot-${{
@@ -121,11 +122,7 @@ concurrency:
       github.event.issue.number ||
       github.event.pull_request.number ||
       github.event.discussion.number ||
-      (
-        (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
-        (!inputs.prompt || inputs.output-mode != 'branch-pr') &&
-        'daily'
-      )
+      ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'daily')
       || github.run_id
     }}
   cancel-in-progress: false

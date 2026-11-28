@@ -141,35 +141,52 @@ describe('delegate-approved workflow: shape', () => {
   it('dispatches fro-bot.yaml, once, on the default branch', () => {
     expect(runScript.match(/gh workflow run/g)).toHaveLength(1)
     expect(runScript).toContain('gh workflow run fro-bot.yaml --repo "$REPOSITORY" --ref "$DEFAULT_BRANCH"')
-    expect(runScript).toContain('-f prompt="$PROMPT"')
+    expect(runScript).toContain('-f concurrency-key="delegate-$ISSUE_NUMBER" -f prompt="$PROMPT"')
   })
 
   describe('downstream, with the inputs a dispatch of this prompt really carries', () => {
-    // A dispatch supplies `prompt` only; every other input takes the default fro-bot.yaml declares for it.
-    const dispatchInputs = (): Record<string, unknown> => {
+    // A dispatch supplies only the inputs its `-f` flags name; every other input takes the default fro-bot.yaml declares.
+    const defaults = (): Record<string, unknown> => {
       const declared = froBot.on.workflow_dispatch?.inputs ?? {}
-      const defaults = Object.fromEntries(Object.entries(declared).map(([name, input]) => [name, input.default]))
-      return {...defaults, prompt: resolveExpressions(String(step?.env?.PROMPT ?? ''), ISSUE_URL)}
+      return Object.fromEntries(Object.entries(declared).map(([name, input]) => [name, input.default]))
     }
-    const dispatchContext = (runId: number): unknown => ({
+    const concurrencyKeyOf = (dispatch: string): string | undefined => /-f concurrency-key=(\S+)/.exec(dispatch)?.[1]
+    // What the launcher dispatches for an issue: its prompt and key, taken from the real step run.
+    const delegation = (issueNumber: number): Record<string, unknown> => {
+      const issueUrl = `https://github.com/${REPOSITORY}/issues/${issueNumber}`
+      const dispatch = runStart({issueUrl}).dispatches[0] ?? ''
+      const key = concurrencyKeyOf(dispatch)
+
+      return {
+        ...defaults(),
+        prompt: resolveExpressions(String(step?.env?.PROMPT ?? ''), issueUrl),
+        ...(key === undefined ? {} : {'concurrency-key': key}),
+      }
+    }
+    const dispatchContext = (inputs: Record<string, unknown>, runId = 1): unknown => ({
       github: {event_name: 'workflow_dispatch', run_id: runId, event: {}},
-      inputs: dispatchInputs(),
+      inputs,
     })
     const group = (context: unknown): string => {
       const template = froBot.concurrency.group
       const inner = /\$\{\{([\s\S]*)\}\}/.exec(template)?.[1] ?? ''
       return `${template.slice(0, template.indexOf('$'))}${String(evaluateExpressionValue(inner, context))}`
     }
+    const daily = group({github: {event_name: 'schedule', run_id: 103, event: {}}, inputs: {}})
+
+    it('declares concurrency-key as an optional dispatch input, empty by default, so the dispatch may set it', () => {
+      expect(froBot.on.workflow_dispatch?.inputs?.['concurrency-key']).toMatchObject({required: false, default: ''})
+    })
 
     it('defaults output-mode to branch-pr, so the dispatch needs no output-mode of its own', () => {
-      expect(dispatchInputs()['output-mode']).toBe('branch-pr')
+      expect(defaults()['output-mode']).toBe('branch-pr')
     })
 
     // The expression evaluator has no index syntax; `inputs.output-mode` reads the same value in Actions.
     const dotted = (condition: string): string => condition.replaceAll("inputs['output-mode']", 'inputs.output-mode')
 
     it('starts the Remediate job (branch-pr) and not the Observe job (working-dir)', () => {
-      const context = dispatchContext(1)
+      const context = dispatchContext(delegation(4401))
       const observe = dotted(String(froBot.jobs['fro-bot-observe']?.if))
       const modeClause = /\(inputs\.prompt == '' \|\| inputs\.output-mode == 'working-dir'\)/.exec(observe)?.[0]
 
@@ -178,13 +195,33 @@ describe('delegate-approved workflow: shape', () => {
       expect(evaluateExpression(String(modeClause), context)).toBe(false)
     })
 
-    it('puts two approvals in groups of their own, so neither evicts the other or the daily pass', () => {
-      const first = group(dispatchContext(101))
-      const second = group(dispatchContext(102))
-      const daily = group({github: {event_name: 'schedule', run_id: 103, event: {}}, inputs: {}})
+    it('keys the dispatch by the validated issue number alone', () => {
+      expect(runScript).toContain('-f concurrency-key="delegate-$ISSUE_NUMBER"')
+      expect(concurrencyKeyOf(runStart().dispatches[0] ?? '')).toBe('delegate-4401')
+      expect(
+        concurrencyKeyOf(runStart({issueUrl: `https://github.com/${REPOSITORY}/issues/77`}).dispatches[0] ?? ''),
+      ).toBe('delegate-77')
+    })
+
+    it('puts every worker for one issue in one group, whatever its run id, so a launcher rerun queues behind it', () => {
+      const inputs = delegation(4401)
+
+      expect(group(dispatchContext(inputs, 101))).toBe('fro-bot-delegate-4401')
+      expect(group(dispatchContext(inputs, 102))).toBe('fro-bot-delegate-4401')
+    })
+
+    it('keeps different issues, and the daily pass, in separate groups', () => {
+      const first = group(dispatchContext(delegation(4401), 101))
+      const second = group(dispatchContext(delegation(4402), 102))
 
       expect(daily).toBe('fro-bot-daily')
       expect(new Set([first, second, daily]).size).toBe(3)
+    })
+
+    it('leaves other prompt dispatches where they are: an empty prompt and a keyless prompt stay in the daily group', () => {
+      expect(group(dispatchContext({...defaults(), prompt: ''}))).toBe(daily)
+      // program-approved.yaml dispatches a prompt and nothing else.
+      expect(group(dispatchContext({...defaults(), prompt: 'Start a cross-repo program in the domain x'}))).toBe(daily)
     })
   })
 })
@@ -346,7 +383,9 @@ describe('delegate-approved workflow: the step', () => {
     expect(result.status).toBe(0)
     expect(result.trace).toHaveLength(1)
     expect(result.dispatches).toHaveLength(1)
-    expect(result.dispatches[0]).toContain(`gh workflow run fro-bot.yaml --repo ${REPOSITORY} --ref main -f prompt=`)
+    expect(result.dispatches[0]).toContain(
+      `gh workflow run fro-bot.yaml --repo ${REPOSITORY} --ref main -f concurrency-key=delegate-4401 -f prompt=`,
+    )
     expect(result.dispatches[0]).toContain(ISSUE_URL)
     expect(result.stdout).not.toContain(NOTICE)
   })
