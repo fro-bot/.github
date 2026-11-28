@@ -7,7 +7,8 @@
 
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
-import {evaluateExpression} from '@fro-bot/test-kit/workflow-expression'
+import {gateTarget} from '@fro-bot/dispatch/dispatch-plan'
+import {evaluateExpression, evaluateExpressionValue} from '@fro-bot/test-kit/workflow-expression'
 import {runStepWithStubs} from '@fro-bot/test-kit/workflow-step'
 import {describe, expect, it} from 'vitest'
 import {parse} from 'yaml'
@@ -46,8 +47,9 @@ const expressionStart = '$' + '{{'
 const issueUrlExpression = `${expressionStart} github.event.issue.html_url }}`
 
 const froBot = parse(readFileSync(resolve(import.meta.dirname, '../.github/workflows/fro-bot.yaml'), 'utf8')) as {
-  on: Record<string, {types?: string[]}>
+  on: Record<string, {types?: string[]; inputs?: Record<string, {default?: string}>}>
   jobs: Record<string, {if?: string}>
+  concurrency: {group: string}
 }
 
 const REPOSITORY = 'fro-bot/.github'
@@ -142,9 +144,48 @@ describe('delegate-approved workflow: shape', () => {
     expect(runScript).toContain('-f prompt="$PROMPT"')
   })
 
-  it('routes the dispatch to the branch-pr job: output-mode is left to its default, and no job needs it set', () => {
-    expect(runScript).not.toContain('output-mode')
-    expect(froBot.jobs['fro-bot-remediate']?.if).toContain("inputs['output-mode'] == 'branch-pr'")
+  describe('downstream, with the inputs a dispatch of this prompt really carries', () => {
+    // A dispatch supplies `prompt` only; every other input takes the default fro-bot.yaml declares for it.
+    const dispatchInputs = (): Record<string, unknown> => {
+      const declared = froBot.on.workflow_dispatch?.inputs ?? {}
+      const defaults = Object.fromEntries(Object.entries(declared).map(([name, input]) => [name, input.default]))
+      return {...defaults, prompt: resolveExpressions(String(step?.env?.PROMPT ?? ''), ISSUE_URL)}
+    }
+    const dispatchContext = (runId: number): unknown => ({
+      github: {event_name: 'workflow_dispatch', run_id: runId, event: {}},
+      inputs: dispatchInputs(),
+    })
+    const group = (context: unknown): string => {
+      const template = froBot.concurrency.group
+      const inner = /\$\{\{([\s\S]*)\}\}/.exec(template)?.[1] ?? ''
+      return `${template.slice(0, template.indexOf('$'))}${String(evaluateExpressionValue(inner, context))}`
+    }
+
+    it('defaults output-mode to branch-pr, so the dispatch needs no output-mode of its own', () => {
+      expect(dispatchInputs()['output-mode']).toBe('branch-pr')
+    })
+
+    // The expression evaluator has no index syntax; `inputs.output-mode` reads the same value in Actions.
+    const dotted = (condition: string): string => condition.replaceAll("inputs['output-mode']", 'inputs.output-mode')
+
+    it('starts the Remediate job (branch-pr) and not the Observe job (working-dir)', () => {
+      const context = dispatchContext(1)
+      const observe = dotted(String(froBot.jobs['fro-bot-observe']?.if))
+      const modeClause = /\(inputs\.prompt == '' \|\| inputs\.output-mode == 'working-dir'\)/.exec(observe)?.[0]
+
+      expect(evaluateExpression(dotted(String(froBot.jobs['fro-bot-remediate']?.if)), context)).toBe(true)
+      expect(modeClause).toBeDefined()
+      expect(evaluateExpression(String(modeClause), context)).toBe(false)
+    })
+
+    it('puts two approvals in groups of their own, so neither evicts the other or the daily pass', () => {
+      const first = group(dispatchContext(101))
+      const second = group(dispatchContext(102))
+      const daily = group({github: {event_name: 'schedule', run_id: 103, event: {}}, inputs: {}})
+
+      expect(daily).toBe('fro-bot-daily')
+      expect(new Set([first, second, daily]).size).toBe(3)
+    })
   })
 })
 
@@ -167,6 +208,50 @@ describe('delegate-approved workflow: the prompt', () => {
     expect(prompt).toContain('`marcusrbrown`')
     expect(prompt).toContain('/events --paginate')
     expect(prompt).toContain('stop and do nothing')
+  })
+
+  it('stops, before anything is created or written, when the approval is revoked, superseded or unreadable', () => {
+    const check = prompt.indexOf('First confirm')
+    const firstWrite = Math.min(
+      ...['Before you create anything', 'open a pull request', 'Open one new issue'].map(marker =>
+        prompt.indexOf(marker),
+      ),
+    )
+
+    expect(check).toBeGreaterThanOrEqual(0)
+    expect(firstWrite).toBeGreaterThan(check)
+    const approval = prompt.slice(check, prompt.indexOf('stop and do nothing', check))
+
+    expect(approval).toContain('newest `labeled` event')
+    expect(approval).toContain('no later `unlabeled` event')
+    expect(approval).toContain('cannot be read')
+  })
+
+  it('looks for work an earlier run left before it creates anything, and reuses it', () => {
+    expect(prompt).toContain('Before you create anything, look for work an earlier run already started')
+    expect(prompt).toContain('open pull request or an open `cross-repo-goal` issue, created by `fro-bot`')
+    expect(prompt).toContain('`Refs #<number>` or the issue URL')
+    expect(prompt).toContain('Reuse a match and create nothing new')
+    expect(prompt).toContain('no checklist comment from `fro-bot`, post the checklist there as your one comment')
+    expect(prompt).toContain('already has one, post nothing')
+  })
+
+  it('names every field the dispatcher’s target gate reads, and each one makes the gate reject', () => {
+    const eligible = {owner: 'fro-bot', name: 'x', private: false, has_fro_bot_workflow: true}
+
+    expect(gateTarget(eligible)).toBe('ok')
+    expect(gateTarget({...eligible, owner: 'marcusrbrown'})).toBe('ok')
+    expect(prompt).toContain('owner `fro-bot` or `marcusrbrown`')
+    for (const [rejected, phrase] of [
+      [{...eligible, owner: 'someone-else'}, 'owner `fro-bot` or `marcusrbrown`'],
+      [{...eligible, private: true}, '`private: false`'],
+      [{...eligible, private: undefined}, '`private: false`'],
+      [{...eligible, has_fro_bot_workflow: false}, '`has_fro_bot_workflow: true`'],
+      [{...eligible, onboarding_status: 'archived'}, '`onboarding_status: onboarded`'],
+    ] as const) {
+      expect(gateTarget(rejected), phrase).not.toBe('ok')
+      expect(prompt, phrase).toContain(phrase)
+    }
   })
 
   it('links the tracking issue without a closing keyword', () => {
