@@ -1964,6 +1964,49 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
     expect(createWorkflowDispatch).not.toHaveBeenCalled()
   })
 
+  it('is a clean no-op when dispatch-approved lands on an issue with no comments at all (an attention-tracking issue the operator delegates): no write of any kind', async () => {
+    const createComment = vi.fn()
+    const updateComment = vi.fn()
+    const update = vi.fn()
+    const removeLabel = vi.fn()
+    const createWorkflowDispatch = vi.fn()
+    const {octokit} = mockOctokit({createComment, updateComment, update, removeLabel, createWorkflowDispatch})
+    const loadRegistry = vi.fn(async () => [])
+
+    const result = await runDispatch({
+      octokit,
+      event: makeLabeledEvent(),
+      repo: REPO,
+      approveLabel: 'dispatch-approved',
+      loadRegistry,
+      loadOtherOpenGoalMarkers: async () => [],
+      findRunByCorrelationId: async () => false,
+      createWorkflowDispatch: async params => {
+        await createWorkflowDispatch(params)
+      },
+      nonceSource: () => 'nonce-1',
+    })
+
+    expect(result.counts).toStrictEqual({
+      refused: 0,
+      dispatched: 0,
+      deferred: 0,
+      blocked: 0,
+      reconciled: 0,
+      skippedUnsafePrompt: 0,
+      casDeferred: 0,
+      seedRejected: 0,
+      dispatchError: 0,
+      held: 0,
+    })
+    expect(createComment).not.toHaveBeenCalled()
+    expect(updateComment).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+    expect(removeLabel).not.toHaveBeenCalled()
+    expect(createWorkflowDispatch).not.toHaveBeenCalled()
+    expect(loadRegistry).not.toHaveBeenCalled()
+  })
+
   it('bails with seedRejected:1 when the latest checklist exceeds the item cap', async () => {
     const targets = Array.from({length: MAX_ITEMS_PER_GOAL + 1}, (_, i) => ({
       owner: 'fro-bot',

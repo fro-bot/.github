@@ -129,9 +129,6 @@ labels:
   - name: program-approved
     color: '#0e8a16'
     description: Operator-applied approval that starts the proposed program
-  - name: delegate-approved
-    color: '#0e8a16'
-    description: Operator-applied delegation of an attention issue to Fro Bot
 
 # `data` is a persistent branch. A deletion-only ruleset with no bypass actors protects it.
 # To delete `data` on purpose, remove that ruleset from this file first.

@@ -126,7 +126,7 @@ describe('.github/settings.yml labels: effective set after the v4.32.0 by-name _
     'program-tracker',
     'program-proposal',
     'program-approved',
-    'delegate-approved',
+    'dispatch-approved',
     'hold-merge',
     'protection-drift',
   ])('declares %s with a color and description in the effective merged label set', name => {
@@ -135,6 +135,10 @@ describe('.github/settings.yml labels: effective set after the v4.32.0 by-name _
     expect(label, `${name}: missing from the effective merged label set`).toBeDefined()
     expect(label?.color).toMatch(/^#?[\da-f]{6}$/i)
     expect(label?.description?.trim()).toBeTruthy()
+  })
+
+  it('does not declare the retired delegate-approved label: the label sync deletes a label the effective set lacks', () => {
+    expect(effectiveLabelsByName.has('delegate-approved')).toBe(false)
   })
 
   it('keeps every code-declared label descriptor in sync with the effective merged label set (base + .github/settings.yml, merged by name)', () => {
