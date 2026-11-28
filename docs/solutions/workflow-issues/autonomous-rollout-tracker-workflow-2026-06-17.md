@@ -296,11 +296,32 @@ state track would write, through the same `resolveReceipts` checks and outcome m
 writes nothing, and a closed goal is left to its recorded state. It also made dispatch read every page
 of a goal's comments: track had read only the first 30, so a later receipt was never resolved.
 
-Two cases still need track first. A part with no receipt becomes `needs-attention` only when track
-marks the 24-hour receipt deadline as missed, so run track after the deadline before posting
-`revise <owner/repo>`. And a request posted at or before the attempt ended, or one whose time cannot be
-read, is `revision-not-eligible` for good
-([#4364](https://github.com/fro-bot/.github/pull/4364)): post a new comment.
+[#4379](https://github.com/fro-bot/.github/pull/4379) closed the second gap, a part that never
+answers. Track marked it `needs-attention` only when a run noticed that the 24-hour receipt deadline had
+passed. The tracker now reads the same fact: for an item the marker still holds `dispatched` on an open
+goal with no authentic receipt, the part reads `needs-attention` (`no-receipt`) once its dispatch time
+plus 24 hours is strictly before the preflight's clock. The rule is `withReceiptDeadline`, which
+`runTrack` calls to write the marker, so the two cannot disagree. The approval reads the same way:
+dispatch's same-target guard settles an earlier goal's item through `settleItem` (the earliest authentic
+receipt, else the deadline), so a revision the operator approves while the old marker still says
+`dispatched` is sent, and is deferred only while the earlier item is genuinely in flight. Running track
+before posting `revise <owner/repo>` is no longer needed.
+
+One case is a time rule, not a lag: a request posted at or before the attempt ended, or one whose time
+cannot be read, is `revision-not-eligible` for good
+([#4364](https://github.com/fro-bot/.github/pull/4364)). Post a new comment. The attempt ends at the
+receipt comment's creation time for a decline or counter, and at the dispatch time plus 24 hours for a
+part with no receipt.
+
+One accepted gap: a late authentic `success` from the original worker, posted after the deadline made a
+revision eligible and before the operator approves the revision goal, still lets the revision go out.
+The worst case is one redundant run on a repository that already finished, whose agent answers `noop`.
+
+The pilot's last revision (`fro-bot/dashboard`, no receipt on its first attempt, dispatched
+2026-11-27T12:06Z) was requested at 2026-11-28T15:44Z, 40 minutes after #4379 merged. The tracker's reply
+names the dispatch marker as already holding the item at `needs-attention`, so the pilot did not exercise
+the overlay itself; the unit tests do, by running `runTrack` over the same comments at three clocks and
+showing the tracker's part, hand-over and batches equal those of the marker track wrote.
 
 ## Related
 
