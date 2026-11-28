@@ -56,7 +56,7 @@ on:
         description: >-
           Concurrency group suffix this dispatch needs, used ahead of the event-based
           group. A dispatch that passes none keeps the group of its triggering event,
-          so schedule and workflow_dispatch runs share fro-bot-daily. delegate-approved.yaml
+          so schedule and workflow_dispatch runs share fro-bot-daily. delegate-attention.yaml
           passes one per delegated issue so two workers for one issue never run at once.
         required: false
         default: ''
