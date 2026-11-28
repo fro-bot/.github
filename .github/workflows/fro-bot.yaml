@@ -52,6 +52,14 @@ on:
         description: Optional opaque correlation id echoed into run-name (used by cross-repo-dispatch to identify this run)
         required: false
         default: ''
+      concurrency-key:
+        description: >-
+          Concurrency group suffix this dispatch needs, used ahead of the event-based
+          group. A dispatch that passes none keeps the group of its triggering event,
+          so schedule and workflow_dispatch runs share fro-bot-daily. delegate-approved.yaml
+          passes one per delegated issue so two workers for one issue never run at once.
+        required: false
+        default: ''
   workflow_call:
     inputs:
       prompt:

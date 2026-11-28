@@ -2077,6 +2077,12 @@ describe('fro-bot.yaml concurrency group', () => {
     expect(inputs['concurrency-key']).toMatchObject({required: false, type: 'string', default: ''})
   })
 
+  it('declares concurrency-key on workflow_dispatch too, optional and empty by default', () => {
+    const inputs = (froBotParsed.on.workflow_dispatch as {inputs?: Record<string, WorkflowInput>}).inputs ?? {}
+
+    expect(inputs['concurrency-key']).toMatchObject({required: false, default: ''})
+  })
+
   it("puts a caller that passes the key in that key's group, ahead of the daily group", () => {
     const tracker = {
       github: {event_name: 'workflow_dispatch', run_id: 55, event: {}},
@@ -2098,6 +2104,14 @@ describe('fro-bot.yaml concurrency group', () => {
         inputs: {prompt: 'x', 'output-mode': 'branch-pr'},
       },
       'fro-bot-daily',
+    ],
+    [
+      'a manual dispatch that sets concurrency-key',
+      {
+        github: {event_name: 'workflow_dispatch', run_id: 55, event: {}},
+        inputs: {prompt: 'x', 'output-mode': 'branch-pr', 'concurrency-key': 'delegate-9'},
+      },
+      'fro-bot-delegate-9',
     ],
     [
       'a reusable caller that passes no key, from a dispatch',
