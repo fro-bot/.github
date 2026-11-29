@@ -834,20 +834,14 @@ describe('the committed program-domains.json', () => {
     expect([...web.security, ...web.automation, ...web.developerExperience].filter(isPrivacy)).toHaveLength(1)
   })
 
-  it('states the privacy standard: opt-in analytics, no unconsented third-party data, a linked policy, unknown never met', () => {
+  it('states the full privacy standard word for word: the aggregate-analytics exception with its raw-IP and fingerprint bans, and the inventory-and-fix obligation', () => {
     const privacy = selectDomain(committed, 'web-apps').brief.security.filter(standard =>
       standard.includes('privacy policy'),
     )
 
-    expect(privacy).toHaveLength(1)
-    expect(privacy[0]).toMatch(/opt-in/)
-    expect(privacy[0]).toMatch(/self-hosted, cookieless aggregate analytics/)
-    expect(privacy[0]).toMatch(/honor Do Not Track/)
-    expect(privacy[0]).toMatch(/share nothing with third parties/)
-    expect(privacy[0]).toMatch(/third-party tracker or embed/)
-    expect(privacy[0]).toMatch(/without consent/)
-    expect(privacy[0]).toMatch(/privacy policy is linked wherever data is collected/)
-    expect(privacy[0]).toMatch(/reported as unknown for the operator to verify, never as met/)
+    expect(privacy).toStrictEqual([
+      "Analytics and telemetry on the pages this repository serves are opt-in, except self-hosted, cookieless aggregate analytics that honor Do Not Track, store no raw IP addresses or directly identifying data, collect no fingerprints, cross-site data, query strings or URL hashes, limit custom events to non-user-authored categorical data, publish their processing and retention in a privacy policy and share nothing with third parties; no third-party tracker or embed sets cookies or collects data without consent, and a privacy policy is linked wherever data is collected. Inventory the integrations the source and deploy configuration show and fix the violations they evidence; behavior the repository does not control, such as what a third-party frame collects or a hosting provider's settings, is reported as unknown for the operator to verify, never as met.",
+    ])
   })
 
   it('records no exception for web-apps', () => {

@@ -47,6 +47,9 @@ const froBot = parse(readFileSync(resolve(import.meta.dirname, '../.github/workf
   on: Record<string, {types?: string[]}>
 }
 const committedDomains = readFileSync(resolve(import.meta.dirname, '../program-domains.json'), 'utf8')
+const committedDomainKeys = (JSON.parse(committedDomains) as {domains: {key: string}[]}).domains.map(
+  domain => domain.key,
+)
 
 const REPOSITORY = 'fro-bot/.github'
 const ISSUE_NUMBER = '4400'
@@ -230,6 +233,18 @@ describe('program-approved workflow: the step', () => {
     expect(result.status).toBe(0)
     expect(result.dispatches).toHaveLength(1)
   })
+
+  it.each(committedDomainKeys)(
+    'dispatches for the committed domain %s with its own key line, so a first-domain-only regression fails',
+    key => {
+      const result = runStart({body: `key: domain:${key} — gap\n\nBody.`, domains: committedDomains})
+
+      expect(result.status).toBe(0)
+      expect(result.dispatches).toHaveLength(1)
+      expect(result.dispatches[0]).toContain(`in the domain ${key} from the program proposal ${PROPOSAL_URL}`)
+      expect(result.stdout).not.toContain(NOTICE)
+    },
+  )
 
   it('reads the key from a first line that ends in a carriage return', () => {
     const result = runStart({body: `${KEY_LINE}\r\nBody.\r\n`})
