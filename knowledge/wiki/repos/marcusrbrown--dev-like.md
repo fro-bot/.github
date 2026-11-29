@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/dev-like
 created: 2026-07-12
-updated: 2026-11-13
+updated: 2026-11-28
 sources:
   - url: https://github.com/marcusrbrown/dev-like
     sha: 7f1f05b68ed45b3ad55a11053a5d23f39a4df8a8
@@ -58,6 +58,8 @@ node_id: R_kgDOTVrJ0w
 ---
 
 # marcusrbrown/dev-like
+
+**Current state (verified 2026-11-28, `main` at `a5ffa65`):** root `dev-like` and the Claude plugin manifest are at **0.4.2** (GitHub release `v0.4.2`, 2026-11-27). The Fro Bot caller (agent v0.153.0) now sets an explicit `output-mode`: `branch-pr` for the scheduled autoheal pass and for autoheal or custom-prompt dispatches, and `auto` for everything else. It also sets `isolate-agent: true`, exports run traces, and picks the model per event tier (review, act, light). This closes the caller-delivery gap recorded on 2026-10-12 and 2026-11-13. `link-check.yaml` is unchanged, so the dated-title link-rot finding still stands. The tree has 140 blobs.
 
 ## Limited re-survey — 2026-11-13
 

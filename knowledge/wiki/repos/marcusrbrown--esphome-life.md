@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/esphome.life
 created: 2026-04-18
-updated: 2026-11-14
+updated: 2026-11-28
 sources:
   - url: https://github.com/marcusrbrown/esphome.life
     sha: 32138381e60aff308ebba61b3702068fa72bd753
@@ -90,6 +90,8 @@ node_id: R_kgDOIZmGgg
 ESPHome device configuration repository for Marcus R. Brown's IoT devices. Forked from the [esphome-project-template](https://github.com/esphome/esphome-project-template), it builds firmware via CI and publishes a GitHub Pages site with [ESP Web Tools](https://esphome.github.io/esp-web-tools/) for browser-based flashing.
 
 ## Overview
+
+**Current state:** `main` is at `4019e599a7b2618f22e87a49b959909c2516a35b` (#442, 2026-11-28), four Renovate bumps past `3213838`. Both callers pin `bfra-me/.github` v4.43.1, the preset is `#5.2.17`, and the post-upgrade Prettier is 3.10.1. `ci.yaml` is unchanged, the settings caller still targets `renovate.yaml`, and there is still no Fro Bot workflow. Pushes on 2026-11-14 through 2026-11-28 reset the 60-day inactivity clock described below.
 
 ### Current source observations (2026-11-14)
 
@@ -371,7 +373,7 @@ Combined with the `versioning: loose` / `separateMajorMinor: false` package rule
 
 ### Reusable Workflow Pins
 
-Both `renovate.yaml` and `update-repo-settings.yaml` delegate to `bfra-me/.github` reusable workflows at **v4.29.0** (SHA `0e881c3`, 2026-09-14 via #418). Chain: v4.16.20 (2026-05-25) → v4.16.23 (2026-06-07) → v4.16.27 (2026-06-18) → v4.16.32 (2026-06-29) → v4.16.35 (2026-07-09) → v4.16.44 (2026-07-31) → v4.16.47 (2026-08-16) → v4.17.0 (08-17) → v4.17.1 → v4.18.0 → v4.19.0 → v4.20.0 → v4.21.0 → v4.22.0 (08-27) → **v4.23.0 (08-31) → v4.24.0 (09-03) → v4.25.0 (09-04) → v4.25.1 (09-04, manual) → v4.26.0 (09-07) → v4.27.0 (09-10) → v4.28.0 (09-14) → v4.29.0 (09-14)**.
+Both `renovate.yaml` and `update-repo-settings.yaml` delegate to `bfra-me/.github` reusable workflows at **v4.43.1** (SHA `1cee6b9`, 2026-11-28 via #442). Chain: v4.16.20 (2026-05-25) → v4.16.23 (2026-06-07) → v4.16.27 (2026-06-18) → v4.16.32 (2026-06-29) → v4.16.35 (2026-07-09) → v4.16.44 (2026-07-31) → v4.16.47 (2026-08-16) → v4.17.0 (08-17) → v4.17.1 → v4.18.0 → v4.19.0 → v4.20.0 → v4.21.0 → v4.22.0 (08-27) → **v4.23.0 (08-31) → v4.24.0 (09-03) → v4.25.0 (09-04) → v4.25.1 (09-04, manual) → v4.26.0 (09-07) → v4.27.0 (09-10) → v4.28.0 (09-14) → v4.29.0 (09-14)**.
 
 Two observations on the tail of that chain. **v4.25.0 is the poisoned link** — see [The `tar` outage](#the-tar-outage-2026-09-04--the-second-repo-in-the-same-incident) below. And **v4.28.0 and v4.29.0 landed the same day** (upstream tagged them 2026-09-13T22:01 and 2026-09-14T07:01; this repo merged #417 at 01:15 and #418 at 08:48), so the ~3-day cadence the prior surveys recorded is not a floor.
 
@@ -457,7 +459,7 @@ Four things this repo adds that the first observation could not:
 
 ## Developer Tooling
 
-- **Renovate:** Config lives in `.github/renovate.json5` (JSON5 with comments; surveys before 2026-08-01 observed a `renovate.json`). Extends [[marcusrbrown--renovate-config]] at **`#5.2.13`** (2026-09-05, #414; was `#5.2.12` at the prior survey). Custom package rule tracks ESPHome across Docker images (`ptr727/esphome-nonroot`, `esphome/esphome`, `ghcr.io/esphome/esphome`) with `versioning: loose`, `separateMajorMinor: false`, `separateMinorPatch: false`, `pinDigests: false`, and semantic commit types (`feat` for major/minor, `build` for patch). Post-upgrade runs `npx prettier@3.9.6` (advanced 3.9.4 → 3.9.6 via #381/#392).
+- **Renovate:** Config lives in `.github/renovate.json5` (JSON5 with comments; surveys before 2026-08-01 observed a `renovate.json`). Extends [[marcusrbrown--renovate-config]] at **`#5.2.17`** (2026-11-16, #441). Custom package rule tracks ESPHome across Docker images (`ptr727/esphome-nonroot`, `esphome/esphome`, `ghcr.io/esphome/esphome`) with `versioning: loose`, `separateMajorMinor: false`, `separateMinorPatch: false`, `pinDigests: false`, and semantic commit types (`feat` for major/minor, `build` for patch). Post-upgrade runs `npx prettier@3.10.1` (#440).
 - **Devcontainer:** Uses `docker.io/ptr727/esphome-nonroot:2025.12.7` with ESPHome dashboard, verbose logging, `America/Phoenix` timezone. Forwards port 6052 (ESPHome native API). VS Code extensions include ESPHome, PlatformIO, Python, YAML, EditorConfig, Markdown lint, serial monitor, and spell checker. File associations map `*.yaml`/`*.yml` to ESPHome language mode (with exceptions for workflow/settings files).
 - **Probot Settings:** `.github/settings.yml` uses `_extends: .github:common-settings.yaml`. Overrides description and branch protection.
   - **Contradiction (noted 2026-07-12):** The bare `.github` short-form resolves to the **owner's** org/user `.github` repo — i.e. `marcusrbrown/.github:common-settings.yaml` (see [[marcusrbrown--github]]), not `fro-bot/.github`. Prior surveys (2026-04-21 → 2026-06-29) recorded this as extending `fro-bot/.github:common-settings.yaml`; the file itself has always written the un-prefixed `.github`, so the earlier attribution to `fro-bot/.github` was an over-read. The [[probot-settings]] inheritance chain for this repo runs through `marcusrbrown/.github`. This repo is still part of the Fro Bot-managed ecosystem by other signals (see Fro Bot Integration), but its settings-template ancestor is Marcus's personal `.github`, not the `fro-bot` org one.

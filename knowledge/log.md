@@ -11400,3 +11400,51 @@ Nothing material changed. The new `connect.yaml` (#2317) runs Systematic's daily
 Changes to [[fro-bot--agent]]: one current-state statement under the title, and the `model` and `skip-cache` rows of the Key Inputs table corrected where they stand. Dated sections are untouched. I bumped `updated` and added no repository `sources` entry. The " and gateway" correction span is preserved. [[github-actions-ci]] gets a dated 2026-11-26 section on cross-owner reusable workflows needing named secrets, plus one commit-pinned source.
 
 Sources: https://github.com/fro-bot/agent
+
+## [2026-11-27 15:12] ingest | repo:marcusrbrown/renovate-config
+
+Surveyed marcusrbrown/renovate-config and updated the control-plane wiki.
+
+Surveyed marcusrbrown/renovate-config and refreshed the current-state values on its wiki page.
+
+Repeat survey of marcusrbrown/renovate-config. `main` is at `5a9aa942`, 36 commits past the last recorded source `18cebf2b`. All 36 are Renovate bumps plus two CI commits. I read the repo metadata, the workflow listing, the compare commit list, and the compare patches for `package.json`, `pnpm-workspace.yaml` and the four changed workflows. I also read `renovate.yaml` and `fro-bot.yaml` at the new SHA. The repo is still public, MIT, JavaScript, default branch `main`, not archived, with six workflow files. Fro Bot and Renovate are both present, so no missing-workflow note is needed.
+
+Nothing material changed. Fro Bot went v0.139.1 → v0.150.0 and now sets `isolate-agent: true` (#1722) and exports run traces (#1750). It still declares no `output-mode`. pnpm went 11.28.11 → 11.29.0, and there are lint toolchain bumps and action pin bumps. The bfra-me base preset bump to v5.3.2 (#1725) touches `default.json`, which I did not read. The dry-run override in `main.yaml` is unchanged.
+
+Changes to [[marcusrbrown--renovate-config]]: one current-state statement under the intro, and three stale current-state values corrected where they stand: the Fro Bot pin, the `renovate.yaml` reusable pin and the Dev Tooling versions. Dated sections are untouched. I bumped `updated`, added no repository `sources` entry and added no dated note. No topic, entity or comparison page needed an update. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/renovate-config
+
+## [2026-11-27 15:14] ingest | repo:bfra-me/ha-addon-repository
+
+Surveyed bfra-me/ha-addon-repository and updated the control-plane wiki.
+
+Repeat survey of bfra-me/ha-addon-repository. `main` moved `8fcd4acc` → `5e97c0c8` (2026-11-19) in 3 commits touching 4 workflow files: `fro-bot/agent` v0.136.5 → v0.144.2 plus `isolate-agent: true` (#607), `bfra-me/.github` reusable Renovate and settings callers v4.29.0 → v4.43.0 (#604), `frenck/action-addon-linter` v2.21.2 (#606). The repo is still public, an Apache-2.0 template, Dockerfile, default branch `main`, not archived, with the same 7 workflows. Fro Bot and Renovate are both present, so no missing-workflow note is needed. The Fro Bot job is still two steps with no `output-mode` and no persistence step, so the delivery-break finding stands. Nothing material changed, so I added no dated note.
+
+Changes to [[bfra-me--ha-addon-repository]]: one current-state line under the intro, the Identity HEAD and `open_issues_count` (8 = 5 Renovate PRs + 3 issues) corrected where they stand, and the Drift Watch staleness count for the `SCHEDULE_PROMPT` v4.16.6 literal brought up to date against v4.43.0. I bumped `updated` and added no repository `sources` entry. Dated sections are untouched. No topic, entity or comparison page needed an update. Reads were limited to repo metadata, the compare diff, the workflow listing and `fro-bot.yaml`. The corrections context was empty.
+
+Sources: https://github.com/bfra-me/ha-addon-repository
+
+## [2026-11-28 14:18] ingest | repo:marcusrbrown/dev-like
+
+Surveyed marcusrbrown/dev-like and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/dev-like. `main` is at `a5ffa65`, 30 commits past the last recorded source `7f1f05b`. 24 of them are Renovate bumps and one is a Changesets version PR. The other five are CI and fix commits, four from the operator and one from Fro Bot. I read the repo metadata, the recursive tree, the latest release, the compare commit list, and the compare patches for the root and docs manifests, `.claude-plugin/plugin.json` and the five changed workflows. The repo is still public, MIT, JavaScript, default branch `main`, not archived, with the same seven workflows and five registry directories. Fro Bot and Renovate are both present, so no missing-workflow note is needed.
+
+Nothing material changed. The package and plugin went 0.4.1 → 0.4.2, released as `v0.4.2` on 2026-11-27. Fro Bot went v0.140.3 → v0.153.0. The caller now sets an explicit `output-mode` (`branch-pr` for scheduled autoheal and for autoheal or prompt dispatches, `auto` otherwise), sets `isolate-agent: true`, exports traces, and picks the model per event tier. This closes the caller-delivery gap the page recorded earlier. CI checkout now uses `persist-credentials: false`. Pin bumps: `bfra-me/.github` v4.43.1, npm 11.21.3, `create-github-app-token` v3.4.0, Playwright 1.65.1. `link-check.yaml` is unchanged.
+
+Changes to [[marcusrbrown--dev-like]]: one current-state statement under the title. I bumped `updated`, added no repository `sources` entry and added no dated note. Dated sections are untouched. No topic, entity or comparison page needed an update. I did not read issue bodies, titles or script contents. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/dev-like
+
+## [2026-11-28 14:19] ingest | repo:marcusrbrown/esphome.life
+
+Surveyed marcusrbrown/esphome.life and updated the control-plane wiki.
+
+Surveyed marcusrbrown/esphome.life and refreshed the current-state values on its wiki page.
+
+Repeat survey of marcusrbrown/esphome.life. `main` moved `3213838` → `4019e599` (2026-11-28) in 4 Renovate commits touching 3 files: Prettier 3.9.10 → 3.10.1 (#439/#440), the `marcusrbrown/renovate-config` preset 5.2.16 → 5.2.17 (#441), and `bfra-me/.github` v4.43.0 → v4.43.1 in both callers (#442). `ci.yaml` is unchanged. The repo is still public, has no license and no detected language, uses default branch `main`, and is not archived. It still has exactly three workflows (`ci.yaml`, `renovate.yaml`, `update-repo-settings.yaml`), all active. The settings caller still targets `renovate.yaml`. Renovate is present. There is still no Fro Bot workflow, and the page already says so, so I added no new note. Nothing material changed, so I added no dated note. The new pushes reset the 60-day inactivity clock that the 2026-11-14 section flagged for about 2026-12-21.
+
+Changes to [[marcusrbrown--esphome-life]]: one current-state statement at the top of the Overview, plus three stale current-state values corrected where they stand: the reusable-workflow pin, the preset version and the Prettier version. Dated sections are untouched. I bumped `updated` and added no repository `sources` entry. No topic, entity or comparison page needed an update. Reads were limited to repo metadata, the compare diff, the workflow listing and the workflow registry. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/esphome.life
