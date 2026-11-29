@@ -36,6 +36,7 @@ interface WorkflowJob {
   needs?: string | string[]
   if?: string
   outputs?: Record<string, string>
+  permissions?: Record<string, string>
   with?: Record<string, unknown>
   'timeout-minutes'?: number
 }
