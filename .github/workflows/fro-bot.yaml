@@ -686,24 +686,34 @@ env:
     `state=open`, and once with `state=all` and `since` set to 24 hours before the step start, as a UTC time. A
     goal found by both is one goal, and an entry that is a pull request is not a goal. For each goal, read its
     comments with `gh api --paginate`; your token is read-only and public issues need no more. A goal's marker is
-    the last comment, in the order the API returns them, that is authored by `fro-bot` or `fro-bot[bot]` and holds
-    `<!-- cross-repo-dispatch:{...} -->`; the last such marker in that body is the goal's state, a JSON object
-    whose `state.items` lists its items. An item has an `id`, a `target` with an `owner` and a `name`, a `status`,
+    the last valid marker comment, as `selectStateMarker` in `packages/dispatch/src/dispatch-marker.ts` picks it: the
+    last comment, in the order the API returns them, that is authored by `fro-bot` or `fro-bot[bot]` and whose last
+    `<!-- cross-repo-dispatch:{...} -->` in its body is valid, meaning its JSON parses to an object with a string
+    `hash` and a `state` that has a string `goal` and an `items` array whose entries each have a string `id`, a
+    `target` with a string `owner` and `name`, a string `promptHash` and a `status`. A comment whose marker does not
+    parse or lacks any of that is skipped and is never the goal's state; a goal with no valid marker has no rows.
+    The marker's `state.items` lists the goal's items. An item has an `id`, a `target` with an `owner` and a `name`, a `status`,
     a `correlationId` and a `nonceHash`; once its dispatch is confirmed it has an `epoch`, in milliseconds since
     the Unix epoch, and, when GitHub returned one, a `runId`; an item whose dispatch was never confirmed has no
     `epoch`, and one in `intent` has an `intentAt`, in milliseconds like `epoch`, when it has one.
     Rows. An item is a row when its target is in the confirmed list, its `id` is `item-` and digits, and either
     its `status` is `intent`, or it has an `epoch` and its `status` is dispatched, completed, failed, blocked or
     needs-attention. Every other item, and every item whose target is not in the confirmed list, is left out
-    entirely, with no placeholder and no count. At most 40 rows are read, those with the newest `epoch` or
-    `intentAt` first; when more qualify, the section is partial and its status line says the rest were not read.
+    entirely, with no placeholder and no count. A closed goal keeps an item only when its `epoch`, or its
+    `intentAt` when it has no `epoch`, is within the 24 hours before the step start (an item with neither is left
+    out); an open goal keeps all its items. That window applies before the cap. At most 40 rows are read, those
+    with the newest `epoch` or `intentAt` first; when more qualify, the section is partial and its status line says
+    the rest were not read.
     Rows are listed by goal number, then by item number.
     Settling. Settle each row the way `settleItem` does in `packages/dispatch/src/dispatch-receipts.ts`, the one
     rule: read that file in the checkout where this paragraph leaves a case open, and never settle against it. A
     marker status of completed, failed or blocked stands. Any other item is settled by its receipts: a receipt is
     a comment authored by `fro-bot` or `fro-bot[bot]` whose body holds `<!-- fro-bot:cross-repo-result {...} -->`
-    with a `correlation_id` equal to the item's `correlationId` and a `nonce` whose sha256 hex digest, computed
-    with `sha256sum` on standard input and never by evaluating the text, equals the item's `nonceHash`. The
+    whose JSON parses to an object with a non-empty string `correlation_id` and `nonce`, a `status` of `success`,
+    `noop`, `failed`, `declined` or `countered`, and a string `summary` (the parser `settleItem` uses requires all
+    four), with a `correlation_id` equal to the item's `correlationId` and a `nonce` whose sha256 hex digest,
+    computed with `sha256sum` on standard input and never by evaluating the text, equals the item's `nonceHash`. A
+    receipt that fails any of this is ignored: it settles nothing and never makes a row `answered`. The
     earliest such receipt in the order the API returns the comments settles an item that has an `epoch`: status
     `success` or `noop` is completed, `failed` is failed, `declined` or `countered` is blocked. With no such
     receipt, an item whose marker status is dispatched and whose `epoch` is more than 24 hours before the step
@@ -728,13 +738,18 @@ env:
     - `no-run-found`: the item has no recorded run, and either the time match found none or the item has an
       `intentAt` and so gets no time match.
     - `ambiguous`: the time match found two or more runs.
-    - `no-model-call`: the run's traces hold no GENERATION observation.
-    - `delivered`: the run's own traces show a pull request creation that succeeded (a `gh pr create` or a
-      GitHub API create call whose result names the new pull request), and the number of that pull request is
-      read with `gh api repos/<target>/pulls/<number>` as a pull request of the target. A pull request found
-      only by repository, author or time (an unrelated `fro-bot` pull request opened in the target during the
-      run, for one) never counts, whatever else the run did; a creation whose number cannot be read from the
-      run's own traces, or that is not a pull request of the target, does not count.
+    - `no-model-call`: the run's own telemetry is readable (its action trace exists), the generation check ran to
+      the end, and the run's traces hold no GENERATION observation; with no action trace, or a generation check
+      that did not finish, the row is `unknown`, never `no-model-call`.
+    - `delivered`: the run's own traces show both (a) a `gh pr create` that succeeded with `--repo` the target,
+      or a `gh api` POST to `/repos/<target>/pulls` that succeeded, and (b) the number of the pull request that
+      call created: printed in that call's output or, when the output does not hold it (a pipe such as `| tail -1`
+      can drop the URL), read back in the same run by `gh pr view` or `gh pr list --repo <target>` filtered on the
+      head branch that same create used. The pull request is then read with `gh api repos/<target>/pulls/<number>`,
+      and its `html_url` must be `https://github.com/<target>/pull/<number>`. A pull request found only by
+      repository, author or time (an unrelated `fro-bot` pull request opened in the target during the run, for
+      one), and a receipt or comment URL, never count, whatever else the run did; a creation whose number cannot be
+      found in the run's own traces as above, or that is not a pull request of the target, does not count.
     - `credential-refused`: the run tried to push or to create a pull request or a comment and was refused,
       including Git's remote rejections such as a missing `workflow` scope, and `delivered` does not fit.
     - `edited-not-delivered`: the run made successful edit, patch or write tool calls to paths in the repository,

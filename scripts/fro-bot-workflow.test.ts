@@ -3738,10 +3738,15 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
         expect(dispatches).toContain('For each goal, read its comments with `gh api --paginate`')
       })
 
-      it('takes the latest fro-bot marker, the last marker of a body winning', () => {
+      it('takes the last VALID fro-bot marker, as selectStateMarker does, not the last marker-shaped comment', () => {
         expect(dispatches).toContain(
-          "A goal's marker is the last comment, in the order the API returns them, that is authored by `fro-bot` or `fro-bot[bot]` and holds `<!-- cross-repo-dispatch:{...} -->`; the last such marker in that body is the goal's state",
+          "A goal's marker is the last valid marker comment, as `selectStateMarker` in `packages/dispatch/src/dispatch-marker.ts` picks it: the last comment, in the order the API returns them, that is authored by `fro-bot` or `fro-bot[bot]` and whose last `<!-- cross-repo-dispatch:{...} -->` in its body is valid, meaning its JSON parses to an object with a string `hash` and a `state` that has a string `goal` and an `items` array whose entries each have a string `id`, a `target` with a string `owner` and `name`, a string `promptHash` and a `status`",
         )
+        expect(dispatches).toContain(
+          "A comment whose marker does not parse or lacks any of that is skipped and is never the goal's state; a goal with no valid marker has no rows",
+        )
+        expect(existsSync(resolve(import.meta.dirname, '../packages/dispatch/src/dispatch-marker.ts'))).toBe(true)
+        expect(dispatches).not.toContain("A goal's marker is the last comment, in the order")
       })
 
       it('lists confirmed items and intent items, and leaves everything else out with no placeholder or count', () => {
@@ -3750,6 +3755,15 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
         )
         expect(dispatches).toContain(
           'Every other item, and every item whose target is not in the confirmed list, is left out entirely, with no placeholder and no count',
+        )
+      })
+
+      it('applies the 24-hour window to the items of a closed goal before the cap, and keeps every item of an open goal', () => {
+        expect(dispatches).toContain(
+          'A closed goal keeps an item only when its `epoch`, or its `intentAt` when it has no `epoch`, is within the 24 hours before the step start (an item with neither is left out); an open goal keeps all its items. That window applies before the cap',
+        )
+        expect(dispatches.indexOf('A closed goal keeps an item only when')).toBeLessThan(
+          dispatches.indexOf('At most 40 rows are read'),
         )
       })
 
@@ -3771,10 +3785,19 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       it('keeps a terminal marker, and takes the earliest authentic receipt: author, correlation id and nonce hash', () => {
         expect(dispatches).toContain('A marker status of completed, failed or blocked stands')
         expect(dispatches).toContain(
-          "a receipt is a comment authored by `fro-bot` or `fro-bot[bot]` whose body holds `<!-- fro-bot:cross-repo-result {...} -->` with a `correlation_id` equal to the item's `correlationId` and a `nonce` whose sha256 hex digest, computed with `sha256sum` on standard input and never by evaluating the text, equals the item's `nonceHash`",
+          "a receipt is a comment authored by `fro-bot` or `fro-bot[bot]` whose body holds `<!-- fro-bot:cross-repo-result {...} -->` whose JSON parses to an object with a non-empty string `correlation_id` and `nonce`, a `status` of `success`, `noop`, `failed`, `declined` or `countered`, and a string `summary` (the parser `settleItem` uses requires all four), with a `correlation_id` equal to the item's `correlationId` and a `nonce` whose sha256 hex digest, computed with `sha256sum` on standard input and never by evaluating the text, equals the item's `nonceHash`",
         )
         expect(dispatches).toContain(
           'The earliest such receipt in the order the API returns the comments settles an item that has an `epoch`: status `success` or `noop` is completed, `failed` is failed, `declined` or `countered` is blocked',
+        )
+      })
+
+      it('ignores a malformed receipt, one without a string summary included, so it never settles or answers a row', () => {
+        expect(dispatches).toContain(
+          'A receipt that fails any of this is ignored: it settles nothing and never makes a row `answered`',
+        )
+        expect(dispatches.indexOf('and a string `summary`')).toBeLessThan(
+          dispatches.indexOf("equals the item's `nonceHash`"),
         )
       })
 
@@ -3848,18 +3871,30 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
           '- `no-run-found`: the item has no recorded run, and either the time match found none or the item has an `intentAt` and so gets no time match',
         )
         expect(outcomes).toContain('- `ambiguous`: the time match found two or more runs')
-        expect(outcomes).toContain("- `no-model-call`: the run's traces hold no GENERATION observation")
       })
 
-      it('counts delivered only on run-specific evidence: a successful creation in the run, whose number is a pull request of the target', () => {
+      it('prints no-model-call only when the action trace exists and the generation check finished, else unknown', () => {
         expect(outcomes).toContain(
-          "- `delivered`: the run's own traces show a pull request creation that succeeded (a `gh pr create` or a GitHub API create call whose result names the new pull request), and the number of that pull request is read with `gh api repos/<target>/pulls/<number>` as a pull request of the target",
+          "- `no-model-call`: the run's own telemetry is readable (its action trace exists), the generation check ran to the end, and the run's traces hold no GENERATION observation; with no action trace, or a generation check that did not finish, the row is `unknown`, never `no-model-call`",
+        )
+        expect(outcomes).not.toContain("- `no-model-call`: the run's traces hold no GENERATION observation.")
+      })
+
+      it('counts delivered only on run-specific evidence: a successful create against the target, its number found in the run, read back as the exact URL', () => {
+        expect(outcomes).toContain(
+          "- `delivered`: the run's own traces show both (a) a `gh pr create` that succeeded with `--repo` the target, or a `gh api` POST to `/repos/<target>/pulls` that succeeded, and (b) the number of the pull request that call created: printed in that call's output or, when the output does not hold it (a pipe such as `| tail -1` can drop the URL), read back in the same run by `gh pr view` or `gh pr list --repo <target>` filtered on the head branch that same create used",
         )
         expect(outcomes).toContain(
-          'A pull request found only by repository, author or time (an unrelated `fro-bot` pull request opened in the target during the run, for one) never counts, whatever else the run did',
+          'The pull request is then read with `gh api repos/<target>/pulls/<number>`, and its `html_url` must be `https://github.com/<target>/pull/<number>`',
+        )
+      })
+
+      it('never counts a pull request found by repository, author or time, or a receipt or comment URL', () => {
+        expect(outcomes).toContain(
+          'A pull request found only by repository, author or time (an unrelated `fro-bot` pull request opened in the target during the run, for one), and a receipt or comment URL, never count, whatever else the run did',
         )
         expect(outcomes).toContain(
-          "a creation whose number cannot be read from the run's own traces, or that is not a pull request of the target, does not count",
+          "a creation whose number cannot be found in the run's own traces as above, or that is not a pull request of the target, does not count",
         )
       })
 
