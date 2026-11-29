@@ -2409,7 +2409,10 @@ describe('a revised ask after a decline or a missing receipt', () => {
               removeLabel: async () => ({}),
               listForRepo: async () => ({data: []}),
             },
-            actions: {createWorkflowDispatch: async () => ({}), listWorkflowRunsForRepo: async () => ({data: {}})},
+            actions: {
+              createWorkflowDispatch: async () => ({}),
+              getWorkflowRun: async () => ({data: {status: null, conclusion: null}}),
+            },
           },
         } as unknown as CrossRepoDispatchOctokitClient
         const marker = selectStateMarker(listed.map(comment => ({author: {login: comment.author}, body: comment.body})))
@@ -2418,7 +2421,7 @@ describe('a revised ask after a decline or a missing receipt', () => {
           repo: {owner: 'fro-bot', repo: '.github'},
           loadOpenGoalIssues: async () => [{issueNumber: 50, marker: marker as NonNullable<typeof marker>}],
           loadRegistry: async () => [{owner: 'fro-bot', name: 'dashboard', has_fro_bot_workflow: true, private: false}],
-          findRunConclusion: async () => undefined,
+          getRunConclusion: async () => undefined,
           now: () => NOW,
         })
         const written = selectStateMarker(
@@ -2625,7 +2628,10 @@ describe('a revised ask after a decline or a missing receipt', () => {
             removeLabel: async () => ({}),
             listForRepo: async () => ({data: []}),
           },
-          actions: {createWorkflowDispatch: async () => ({}), listWorkflowRunsForRepo: async () => ({data: {}})},
+          actions: {
+            createWorkflowDispatch: async () => ({}),
+            getWorkflowRun: async () => ({data: {status: null, conclusion: null}}),
+          },
         },
       } as unknown as CrossRepoDispatchOctokitClient
       const asComments = () => listed.map(comment => ({author: {login: comment.author}, body: comment.body}))
@@ -2635,7 +2641,7 @@ describe('a revised ask after a decline or a missing receipt', () => {
         repo: {owner: 'fro-bot', repo: '.github'},
         loadOpenGoalIssues: async () => [{issueNumber: 50, marker: marker as NonNullable<typeof marker>}],
         loadRegistry: async () => [{owner: 'fro-bot', name: 'dashboard', has_fro_bot_workflow: true, private: false}],
-        findRunConclusion: async () => undefined,
+        getRunConclusion: async () => undefined,
         now: () => now,
       })
       const written = selectStateMarker(asComments())?.state.items[0]

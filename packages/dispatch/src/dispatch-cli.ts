@@ -6,8 +6,8 @@ import {assertReposFile} from '@fro.bot/wiki-write-core/schemas'
 import {
   buildTargetClients,
   createTargetClientResolver,
-  findRunByCorrelationId,
-  findRunConclusion,
+  dispatchWorkflow,
+  getRunConclusion,
   loadBriefFile,
   loadLiveRepository,
   loadOpenGoalIssues,
@@ -99,11 +99,7 @@ export async function runDispatchCli(
     loadBriefFile: async (briefRepo, commit) => loadBriefFile(octokit, briefRepo, commit),
     loadLiveRepository: async target => loadLiveRepository(targetClientFor(target.owner), target),
     loadOtherOpenGoalMarkers: async () => loadOtherOpenGoalMarkers(octokit, repo, event.issue.number),
-    findRunByCorrelationId: async (target, correlationId) =>
-      findRunByCorrelationId(targetClientFor(target.owner))(target, correlationId),
-    createWorkflowDispatch: async params => {
-      await targetClientFor(params.owner).rest.actions.createWorkflowDispatch(params)
-    },
+    createWorkflowDispatch: async params => dispatchWorkflow(targetClientFor(params.owner))(params),
     nonceSource: mintNonce,
     resultPath,
     hasTargetToken,
@@ -133,8 +129,7 @@ export async function runTrackCli(
     repo,
     loadOpenGoalIssues: async () => loadOpenGoalIssues(octokit, repo),
     loadRegistry: loadRegistryFromDisk,
-    findRunConclusion: async (target, correlationId) =>
-      findRunConclusion(targetClientFor(target.owner))(target, correlationId),
+    getRunConclusion: async (target, runId) => getRunConclusion(targetClientFor(target.owner))(target, runId),
     resultPath,
     hasTargetToken,
   })

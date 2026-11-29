@@ -623,13 +623,15 @@ export function withReceiptDeadline(item: DispatchItem, now: number, slaMs: numb
 /**
  * The item as its goal's own comments and the clock say it stands, for a marker that lags them: the earliest authentic
  * receipt (`resolveReceipts`' gates: author, correlation id, nonce hash) gives the status and reason track would write
- * (`itemOutcomeForReceipt`); with none, `withReceiptDeadline`. A terminal item is never changed. Pure, and nothing is
+ * (`itemOutcomeForReceipt`); with none, `withReceiptDeadline`. A terminal item and an `intent` item are never changed. Pure, and nothing is
  * written: dispatch's approval job and its track job write the marker, and a reader of this function only reads it. It is the one reading the rollout tracker uses for
  * a part and `runDispatch`'s same-target guard uses for another goal's item, so the two cannot disagree about whether
  * an earlier attempt is still in flight.
  */
 export function settleItem(item: DispatchItem, comments: TrackerComment[], now: number): DispatchItem {
   if (TERMINAL_STATUSES.has(item.status)) return item
+  // An `intent` item is never moved by a receipt or by time (as `runTrack` leaves it): it keeps holding its target.
+  if (item.status === 'intent') return item
   const terminal = resolveReceipts([item], comments).get(item.id)?.terminal
   if (terminal === undefined) return withReceiptDeadline(item, now)
   const outcome = itemOutcomeForReceipt(terminal)
