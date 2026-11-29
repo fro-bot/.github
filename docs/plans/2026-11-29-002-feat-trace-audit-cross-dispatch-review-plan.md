@@ -105,7 +105,7 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 - **`intent` keeps its state and its hold.** The intent write records `intentAt`. A crash between the dispatch and the confirm leaves the item `intent`, which `planDispatch` keeps in flight, so the target stays held for other goals until the operator resolves it. The Dispatches section lists it with its age, which replaces the silent stuck state. Nothing reconciles it by time.
 - **The no-receipt diagnostic reads the recorded run.** `run-observed-no-receipt` becomes reachable: track reads the run by ID when the item has one.
 - **`findWorkflowRunByCorrelationId` is removed.** It cannot match, and a dead path that reads as a safety net misleads.
-- **The run is the recorded one, else a time match.** Items dispatched before this change have no `runId`. For them the trace step takes the target's `workflow_dispatch` runs of `fro-bot.yaml` created within a minute of the item's epoch: one run is used, two or more print `ambiguous`, none prints `no-run-found`.
+- **The run is the recorded one; the time match is for legacy items only.** An item with `intentAt` was written by the new dispatcher: without a returned `runId` it prints `no-run-found`, with no time lookup. A legacy item (an epoch and no `intentAt`) has no `runId`, and for it the trace step takes the target's `workflow_dispatch` runs of `fro-bot.yaml` created within a minute of the item's epoch: one run is used, two or more print `ambiguous`, none prints `no-run-found`.
 - **Agent outcome is a closed list, decided in this order:** `answered` (settled `blocked` with an authentic decline or counter receipt, whatever the run lookup found), `no-run-found`, `ambiguous`, `no-model-call` (the run's traces hold no generation), `delivered` (the run's own traces show a successful pull request creation, whose number is a public pull request in the target), `credential-refused` (a push or a pull request or comment creation the run attempted was refused, including Git's remote rejections such as a missing `workflow` scope, and the run delivered nothing), `edited-not-delivered` (successful edit, patch or write tool calls to paths in the repository, outside `.git` and scratch directories, and no such pull request), `no-edit-calls` (none of those; shell edits are not seen), `unknown` (any read failed or the run's traces are not readable).
 - **The trace step classifies text but never quotes it.** It may read a tool output to decide `credential-refused`; the handoff carries only the outcome word.
 - **Items read are open goals plus items dispatched in the last 24 hours.** Older closed goals are history and stay out.
@@ -140,6 +140,7 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 **Approach:**
 - Optional `runId` and `intentAt` on the item; markers without them parse unchanged.
 - `createWorkflowDispatch` sends `return_run_details: true` and returns the run ID or none. Confirm writes `runId` when present.
+- Track never moves an `intent` item: a malformed or authentic receipt that matches an `intent` item's correlation ID leaves its marker state `intent`, so the same-target guard keeps holding the target.
 - A `getRunConclusion(target, runId)` collaborator replaces the correlation-ID lookups; track's diagnostic uses it. The resume pass no longer looks up runs, and an `intent` item stays `intent`.
 
 **Execution note:** Add characterization tests for today's dispatch, confirm and track paths before changing them.
@@ -152,6 +153,7 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 - Edge case: a 204 response or a response with no ID leaves the item `dispatched` with no `runId` and an epoch.
 - Edge case: a marker written before this change (no `runId`, no `intentAt`) parses and settles as before.
 - Integration: an item left in `intent` stays `intent` after track at any age, and a second goal for the same target is still deferred by the same-target guard.
+- Integration: an `intent` item that receives a malformed matching receipt stays `intent` after track, and a second goal for the target stays deferred.
 - Integration: a `dispatched` item past 24 hours with a recorded, completed run gets `run-observed-no-receipt`.
 
 **Verification:** the dispatch tests pass, and no caller of `findWorkflowRunByCorrelationId` remains.
@@ -179,7 +181,8 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 **Test scenarios:**
 - Happy path: the prompt names the section, its columns, the outcome list and its order.
 - Edge case: a private or unconfirmed target is left out entirely, with no placeholder.
-- Edge case: an item with no run ID uses the time match; one run is used, two print `ambiguous`, none prints `no-run-found`.
+- Edge case: a legacy item (no `intentAt`, no `runId`) uses the time match; one run is used, two print `ambiguous`, none prints `no-run-found`.
+- Edge case: a new item (with `intentAt`) whose dispatch returned no ID prints `no-run-found` with no run link, even with exactly one unrelated run in the minute.
 - Edge case: a declined or countered item prints `answered` even when no run is found.
 - Edge case: edits under `.git` or a scratch directory do not count toward `edited-not-delivered`.
 - Edge case: a push rejected for a missing `workflow` scope, with nothing delivered, prints `credential-refused`.
