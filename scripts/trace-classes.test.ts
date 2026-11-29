@@ -22,6 +22,13 @@ const CLASS_FIELDS = ['key', 'meaning', 'source', 'query', 'fix_home', 'count'] 
 const DISCOVERY_FIELDS = ['name', 'meaning', 'source', 'query', 'count'] as const
 const KEBAB_KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const RESERVED_KEY = 'other'
+/** The fixed fold row of the Context and Cost table; a job kind cannot take its name. */
+const FOLD_ROW = 'other jobs'
+const USAGE_ATTRIBUTE_FIELDS = [
+  'input_tokens_attribute',
+  'cache_read_tokens_attribute',
+  'output_tokens_attribute',
+] as const
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -56,6 +63,8 @@ function validateTraceClasses(text: string): string[] {
   }
   const services = parsed.exclude_services
   const environments = parsed.exclude_environments
+
+  problems.push(...validateContextCost(parsed.context_cost))
 
   const classes = parsed.classes
   if (!Array.isArray(classes)) return [...problems, 'classes is not an array']
@@ -96,6 +105,23 @@ function validateTraceClasses(text: string): string[] {
     }
   }
   problems.push(...validateDiscovery(parsed.discovery, filterTokens, seen))
+  return problems
+}
+
+/** The context-cost block names the job kinds the Context and Cost table reports and the usage attributes it sums. */
+function validateContextCost(contextCost: unknown): string[] {
+  if (!isRecord(contextCost)) return ['context_cost is not an object']
+  const problems: string[] = []
+  const kinds = contextCost.job_kinds
+  if (!Array.isArray(kinds) || kinds.length === 0 || !kinds.every(isNonEmptyString)) {
+    problems.push('context_cost.job_kinds is not a non-empty array of non-empty strings')
+  } else {
+    if (new Set(kinds).size !== kinds.length) problems.push('context_cost.job_kinds holds a duplicate')
+    if (kinds.includes(FOLD_ROW)) problems.push(`context_cost.job_kinds lists the fixed row ${FOLD_ROW}`)
+  }
+  for (const field of USAGE_ATTRIBUTE_FIELDS) {
+    if (!isNonEmptyString(contextCost[field])) problems.push(`context_cost.${field} is not a non-empty string`)
+  }
   return problems
 }
 
@@ -142,6 +168,7 @@ function validFile(): {
   self_job: string
   exclude_services: string[]
   exclude_environments: string[]
+  context_cost: Record<string, unknown>
   classes: Record<string, unknown>[]
   discovery: Record<string, unknown>[]
 } {
@@ -152,6 +179,12 @@ function validFile(): {
     self_job: 'example-audit',
     exclude_services: ['example-canary'],
     exclude_environments: ['example-env'],
+    context_cost: {
+      job_kinds: ['example-job', 'example-audit'],
+      input_tokens_attribute: 'span.example.input',
+      cache_read_tokens_attribute: 'span.example.cache_read',
+      output_tokens_attribute: 'span.example.output',
+    },
     discovery: [
       {
         name: 'one-discovery',
@@ -271,6 +304,48 @@ describe('validateTraceClasses: fault fixtures', () => {
     )
   })
 
+  describe('the context_cost block', () => {
+    const withContextCost = (overrides: Record<string, unknown>): string => {
+      const file = validFile()
+      file.context_cost = {...file.context_cost, ...overrides}
+      return JSON.stringify(file)
+    }
+    const listProblem = 'context_cost.job_kinds is not a non-empty array of non-empty strings'
+
+    it('accepts a self job among the job kinds', () => {
+      expect(validateTraceClasses(withContextCost({job_kinds: ['example-audit']}))).toEqual([])
+    })
+
+    it.each([[[]], [['']], [['  ']], ['example-job'], [[1]], [undefined]])('rejects the job kinds %j', kinds => {
+      expect(validateTraceClasses(withContextCost({job_kinds: kinds}))).toContain(listProblem)
+    })
+
+    it('rejects a duplicate job kind', () => {
+      expect(validateTraceClasses(withContextCost({job_kinds: ['example-job', 'example-job']}))).toContain(
+        'context_cost.job_kinds holds a duplicate',
+      )
+    })
+
+    it('rejects the fixed other jobs row as a job kind', () => {
+      expect(validateTraceClasses(withContextCost({job_kinds: ['example-job', 'other jobs']}))).toContain(
+        'context_cost.job_kinds lists the fixed row other jobs',
+      )
+    })
+
+    it.each(USAGE_ATTRIBUTE_FIELDS)('rejects a missing, blank or non-string %s', field => {
+      for (const value of [undefined, '', '  ', 3]) {
+        expect(validateTraceClasses(withContextCost({[field]: value}))).toContain(
+          `context_cost.${field} is not a non-empty string`,
+        )
+      }
+    })
+
+    it.each([[undefined], [null], [[]], ['x']])('rejects a context_cost of %j', contextCost => {
+      const file: Record<string, unknown> = {...validFile(), context_cost: contextCost}
+      expect(validateTraceClasses(JSON.stringify(file))).toContain('context_cost is not an object')
+    })
+  })
+
   it.each([[[]], [{}], ['x'], [undefined]])('rejects discovery %j', discovery => {
     const file: Record<string, unknown> = {...validFile(), discovery}
     expect(validateTraceClasses(JSON.stringify(file))).toContain('discovery is not a non-empty array')
@@ -351,6 +426,27 @@ describe('the committed trace-classes.json', () => {
     expect(parsed.job_attribute).toBe('span.langfuse.trace.metadata.job')
     expect(parsed.run_id_attribute).toBe('span.langfuse.trace.metadata.run_id')
     expect(parsed.self_job).toBe('fro-bot-trace-audit')
+  })
+
+  it('names the ten job kinds the Context and Cost table reports and the three Tempo usage attributes', () => {
+    const parsed = JSON.parse(text) as {context_cost: Record<string, unknown>}
+    expect(parsed.context_cost).toEqual({
+      job_kinds: [
+        'fro-bot',
+        'fro-bot-observe',
+        'fro-bot-remediate',
+        'fro-bot-trace-audit',
+        'survey-repo',
+        'test-action',
+        'run',
+        'fro-bot-content',
+        'fro-bot-scheduled',
+        'fro-bot-storage',
+      ],
+      input_tokens_attribute: 'span.gen_ai.usage.input_tokens',
+      cache_read_tokens_attribute: 'span.gen_ai.usage.cache_read.input_tokens',
+      output_tokens_attribute: 'span.gen_ai.usage.output_tokens',
+    })
   })
 
   it('excludes the canary service from Tempo reads and the canary environment from Langfuse reads', () => {
