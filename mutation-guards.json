@@ -254,7 +254,7 @@
     },
     {
       "path": "packages/registry/src/commit-metadata.ts",
-      "reason": "The App-token writer for metadata/*.yaml on data, with the 409 and transient-5xx retry and the branch-protection guard. Its rejection paths (CommitMetadataError codes, CONFLICT_EXHAUSTED) are pinned by commit-metadata.test.ts and every writer's tests exercise it, but it writes only to data, which the repository rulesets and the reconcile integrity check protect, and nothing it returns reaches main without the merge-data privacy gates. It is not in the mutate list because its mutants would score Octokit transport glue and the retry wiring, which core's retry tests already cover. Re-evaluate if it gains a caller outside the data-branch writers."
+      "reason": "The App-token writer for metadata/*.yaml on data, with the 409 retry, transient-5xx retry on reads before the write, and the branch-protection guard. Its rejection paths (CommitMetadataError codes, CONFLICT_EXHAUSTED, SERVER_ERROR_UNCONFIRMED) are pinned by commit-metadata.test.ts and every writer's tests exercise it, but it writes only to data, which the repository rulesets and the reconcile integrity check protect, and nothing it returns reaches main without the merge-data privacy gates. It is not in the mutate list because its mutants would score Octokit transport glue and the retry wiring, which core's retry tests already cover. Re-evaluate if it gains a caller outside the data-branch writers."
     },
     {
       "path": "packages/registry/src/handle-invitation.ts",

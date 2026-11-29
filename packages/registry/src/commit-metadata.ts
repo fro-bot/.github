@@ -25,8 +25,9 @@ const DEFAULT_MAX_RETRIES = 3
 const METADATA_PATH_PATTERN = /^metadata\/[a-z][a-z0-9-]*\.yaml$/
 
 /**
- * Update a metadata file on the data branch, retrying a 409 conflict or a transient GitHub 5xx
- * (500, 502, 503, 504).
+ * Update a metadata file on the data branch, retrying a 409 conflict, and a transient GitHub 5xx
+ * (500, 502, 503, 504) on the reads before the write. A 5xx from the write itself is not retried and
+ * throws `SERVER_ERROR_UNCONFIRMED`, because the write may have landed.
  *
  * The helper enforces three guards by default:
  * 1. Path must match `metadata/<name>.yaml` (no arbitrary file writes).
@@ -137,6 +138,7 @@ export type CommitMetadataErrorCode =
   | 'MISSING_FILE'
   | 'INVALID_FILE'
   | 'CONFLICT_EXHAUSTED'
+  | 'SERVER_ERROR_UNCONFIRMED'
   | 'OCTOKIT_LOAD_FAILED'
 
 export async function commitMetadata(params: CommitMetadataParams): Promise<CommitMetadataResult> {
@@ -209,15 +211,28 @@ export async function commitMetadata(params: CommitMetadataParams): Promise<Comm
           return {committed: false, attempts: attempt}
         }
 
-        const response = await octokit.rest.repos.createOrUpdateFileContents({
-          owner,
-          repo,
-          branch,
-          path: params.path,
-          message: params.message,
-          sha: current.sha,
-          content: Buffer.from(nextSerialized, 'utf8').toString('base64'),
-        })
+        // The PUT is the call that publishes. A server error from it leaves unknown whether the
+        // commit landed, and a replay would re-run the mutator against already-published state, so
+        // it is never retried (see docs/solutions/best-practices/retry-server-errors-only-before-the-write-that-publishes-2026-11-25.md).
+        let response: Awaited<ReturnType<typeof octokit.rest.repos.createOrUpdateFileContents>>
+        try {
+          response = await octokit.rest.repos.createOrUpdateFileContents({
+            owner,
+            repo,
+            branch,
+            path: params.path,
+            message: params.message,
+            sha: current.sha,
+            content: Buffer.from(nextSerialized, 'utf8').toString('base64'),
+          })
+        } catch (writeError: unknown) {
+          if (!isTransientServerError(writeError)) throw writeError
+          throw new CommitMetadataError({
+            code: 'SERVER_ERROR_UNCONFIRMED',
+            message: `commitMetadata could not confirm the write to ${params.path} on ${owner}/${repo}@${branch}: GitHub returned a server error, so the write may have landed`,
+            remediation: `Check the ${branch} branch history for the commit before re-running; do not re-run blindly, because the mutator would run again on already-published state.`,
+          })
+        }
 
         return {
           committed: true,
@@ -443,9 +458,10 @@ function isConflictError(error: unknown): boolean {
 const TRANSIENT_SERVER_STATUSES: ReadonlySet<number> = new Set([500, 502, 503, 504])
 
 /**
- * A GitHub 5xx that may clear on its own. Retrying is safe: each attempt re-reads the file and
- * sends its sha, so a write that landed despite the error turns the retry into a 409 or an
- * unchanged-content no-op instead of a second commit.
+ * A GitHub 5xx that may clear on its own. Retried only on reads before the Contents API PUT, where
+ * nothing has been published. A 5xx from the PUT itself is ambiguous and ends in
+ * `SERVER_ERROR_UNCONFIRMED`; the sha does not make a replay safe, because the retry would read the
+ * landed content and re-run the mutator against it.
  */
 function isTransientServerError(error: unknown): boolean {
   return isRecord(error) && typeof error.status === 'number' && TRANSIENT_SERVER_STATUSES.has(error.status)
