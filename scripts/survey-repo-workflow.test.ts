@@ -1171,6 +1171,7 @@ describe('survey-repo.yaml Unit 4: success gate in survey-persist (KTD2)', () =>
     'steps.wiki-commit.conclusion': '',
     'needs.survey-resolve.outputs.resolve-outcome': '',
     'steps.record-result.outcome': '',
+    'steps.record-result.outputs.unconfirmed': '',
   } as const satisfies Record<string, string>
 
   interface Row {
@@ -1365,6 +1366,48 @@ describe('survey-repo.yaml Unit 4: success gate in survey-persist (KTD2)', () =>
       fallback: true,
     },
     {
+      // The primary recorder's PUT returned a 5xx and may have landed: it fails the step and reports
+      // `unconfirmed`, so the fallback must not overwrite whatever was written with `failure`.
+      label: 'record-result step fails with an unconfirmed write (failure() true) — fallback is skipped',
+      context: {
+        'needs.survey-repo.outputs.agent-conclusion': 'success',
+        'needs.survey-repo.outputs.wiki-changed': 'true',
+        'needs.survey-repo.result': 'success',
+        'steps.recheck.conclusion': 'success',
+        'needs.survey-repo.outputs.onboarded': 'true',
+        'steps.wiki-commit.conclusion': 'success',
+        'needs.survey-resolve.outputs.resolve-outcome': 'success',
+        'steps.record-result.outcome': 'failure',
+        'steps.record-result.outputs.unconfirmed': 'true',
+      },
+      status: {cancelled: false, failure: true},
+      expectedStatus: 'success',
+      record: true,
+      announce: true,
+      fallback: false,
+    },
+    {
+      // Contrast row: the same failed primary recorder with no `unconfirmed` output (an ordinary
+      // failure) still reaches the fallback.
+      label: 'record-result step fails without an unconfirmed write — fallback still fires',
+      context: {
+        'needs.survey-repo.outputs.agent-conclusion': 'success',
+        'needs.survey-repo.outputs.wiki-changed': 'true',
+        'needs.survey-repo.result': 'success',
+        'steps.recheck.conclusion': 'success',
+        'needs.survey-repo.outputs.onboarded': 'true',
+        'steps.wiki-commit.conclusion': 'success',
+        'needs.survey-resolve.outputs.resolve-outcome': 'success',
+        'steps.record-result.outcome': 'failure',
+        'steps.record-result.outputs.unconfirmed': '',
+      },
+      status: {cancelled: false, failure: true},
+      expectedStatus: 'success',
+      record: true,
+      announce: true,
+      fallback: true,
+    },
+    {
       // Contrast row: identical context to the row above, only failure() flips to false.
       // Isolates that failure() (not some other term) is what made the previous row's
       // fallback fire.
@@ -1479,6 +1522,10 @@ describe('survey-repo.yaml Unit 4: success gate in survey-persist (KTD2)', () =>
     expect(FALLBACK_IF).toContain("steps.record-result.outcome != 'success'")
     expect(FALLBACK_IF).toContain("needs.survey-resolve.outputs.resolve-outcome == 'success'")
     expect(FALLBACK_IF).toContain("steps.recheck.conclusion == 'success'")
+  })
+
+  it('the fallback if: skips when the primary recorder reported an unconfirmed write (the write may have landed)', () => {
+    expect(FALLBACK_IF).toContain("steps.record-result.outputs.unconfirmed != 'true'")
   })
 })
 

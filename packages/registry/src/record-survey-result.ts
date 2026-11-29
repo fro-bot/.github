@@ -4,7 +4,7 @@ import type {RegistryIo} from './registry-io.ts'
 
 import {appendFile} from 'node:fs/promises'
 
-import {commitMetadata} from './commit-metadata.ts'
+import {commitMetadata, CommitMetadataError} from './commit-metadata.ts'
 import {
   applySurveyResult,
   DuplicateRepoIdentityError,
@@ -73,10 +73,7 @@ async function recordSurveyResult(
 
   // The workflow reads this to skip the announce and the re-dispatch for an archived target.
   if (outcome === 'archived') {
-    const outputPath = env.GITHUB_OUTPUT
-    if (outputPath !== undefined && outputPath !== '') {
-      await appendFile(outputPath, 'archived=true\n')
-    }
+    await appendOutput(env, 'archived=true\n')
   }
 
   if (result.committed) {
@@ -88,6 +85,13 @@ async function recordSurveyResult(
 
   // No-op commit (mutator returned the same file) — valid when status + date already match.
   io.stdout(`${JSON.stringify({committed: false, attempts: result.attempts, target, status, ...outcomeField})}\n`)
+}
+
+async function appendOutput(env: NodeJS.ProcessEnv, line: string): Promise<void> {
+  const outputPath = env.GITHUB_OUTPUT
+  if (outputPath !== undefined && outputPath !== '') {
+    await appendFile(outputPath, line)
+  }
 }
 
 export interface SurveyWriteBack {
@@ -276,10 +280,15 @@ function parseOptionalBoolean(name: string, raw: string | undefined): boolean | 
   throw new Error(`${name} must be 'true' or 'false', got '${raw}'`)
 }
 
+const UNCONFIRMED_WRITE_ERROR_LINE =
+  '::error::record-survey-result: SERVER_ERROR_UNCONFIRMED: the write to metadata/repos.yaml may have landed; check the data branch before re-running\n'
+
 /**
  * The CLI body. Returns the exit code: 0 when the survey was recorded, when the survey target has no
  * entry in `metadata/repos.yaml` (a non-fatal skip, because reconcile owns adding entries) and for a
- * duplicate identity (reconcile owns the repair); 1 for every other failure.
+ * duplicate identity (reconcile owns the repair); 1 for every other failure. A write whose PUT got a
+ * 5xx (`SERVER_ERROR_UNCONFIRMED`) fails too, with a fixed `::error::` line and `unconfirmed=true` on
+ * `GITHUB_OUTPUT`: the survey result may have landed, so the workflow's fallback recorder is skipped.
  */
 export async function runRecordSurveyResult(
   env: NodeJS.ProcessEnv,
@@ -296,6 +305,14 @@ export async function runRecordSurveyResult(
     if (error instanceof RepoEntryNotFoundError) {
       io.stderr(`record-survey-result: ${formatRecordSurveyResultError(error, env)}; skipping (non-fatal)\n`)
       return 0
+    }
+    // The write's PUT returned a 5xx and may have landed. Say so on a step output, so the fallback
+    // recorder does not overwrite a landed result with `failure`, and fail with one fixed line:
+    // the error text carries no GitHub body.
+    if (error instanceof CommitMetadataError && error.code === 'SERVER_ERROR_UNCONFIRMED') {
+      await appendOutput(env, 'unconfirmed=true\n')
+      io.stderr(UNCONFIRMED_WRITE_ERROR_LINE)
+      return 1
     }
     const nonFatalOutcome = formatRecordSurveyResultNonFatalOutcome(error, env)
     if (nonFatalOutcome === undefined) {

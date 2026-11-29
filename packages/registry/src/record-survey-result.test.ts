@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {describe, expect, it, vi} from 'vitest'
 import YAML from 'yaml'
+import {CommitMetadataError} from './commit-metadata.ts'
 import {
   buildRecordSurveyResultInput,
   createSurveyWriteBack,
@@ -507,5 +508,85 @@ describe('runRecordSurveyResult for an archived row', () => {
     const warning = formatSurveyWriteBackWarning('archived')
 
     expect(warning).toBe('record-survey-result: survey target is archived; nothing was written\n')
+  })
+})
+
+async function withOutputFile<T>(run: (path: string) => Promise<T>): Promise<T> {
+  const directory = mkdtempSync(join(tmpdir(), 'record-survey-unconfirmed-'))
+  const path = join(directory, 'output')
+  writeFileSync(path, '')
+  return run(path).finally(() => {
+    rmSync(directory, {recursive: true, force: true})
+  })
+}
+
+describe('runRecordSurveyResult for an unconfirmed write', () => {
+  function unconfirmedError(): CommitMetadataError {
+    return new CommitMetadataError({
+      code: 'SERVER_ERROR_UNCONFIRMED',
+      message: 'commitMetadata could not confirm the write to metadata/repos.yaml on fro-bot/.github@data',
+      remediation: 'Check the data branch history before re-running.',
+    })
+  }
+
+  it('fails the step with one fixed ::error:: line that names the code and carries no body', async () => {
+    const commit = vi.fn<typeof commitMetadata>().mockRejectedValue(unconfirmedError())
+    const {io, out, err} = sinks()
+
+    expect(await runRecordSurveyResult(SURVEY_ENV, io, commit)).toBe(1)
+
+    expect(out).toEqual([])
+    expect(err).toEqual([
+      '::error::record-survey-result: SERVER_ERROR_UNCONFIRMED: the write to metadata/repos.yaml may have landed; check the data branch before re-running\n',
+    ])
+  })
+
+  it('appends unconfirmed=true to GITHUB_OUTPUT so the fallback recorder does not overwrite a landed write', async () => {
+    await withOutputFile(async path => {
+      const commit = vi.fn<typeof commitMetadata>().mockRejectedValue(unconfirmedError())
+      const {io} = sinks()
+
+      expect(await runRecordSurveyResult({...SURVEY_ENV, GITHUB_OUTPUT: path}, io, commit)).toBe(1)
+
+      expect(readFileSync(path, 'utf8')).toBe('unconfirmed=true\n')
+    })
+  })
+
+  it('still fails when GITHUB_OUTPUT is unset', async () => {
+    const commit = vi.fn<typeof commitMetadata>().mockRejectedValue(unconfirmedError())
+    const {io, err} = sinks()
+
+    expect(await runRecordSurveyResult({...SURVEY_ENV, GITHUB_OUTPUT: ''}, io, commit)).toBe(1)
+    expect(err[0]).toContain('SERVER_ERROR_UNCONFIRMED')
+  })
+
+  it.each([
+    [
+      'another commitMetadata code',
+      new CommitMetadataError({code: 'CONFLICT_EXHAUSTED', message: 'conflict', remediation: 'retry'}),
+    ],
+    ['a bare 502', messagelessHttpError(502)],
+    ['a plain error', new Error('boom')],
+  ])('writes no unconfirmed output for %s', async (_label, error) => {
+    await withOutputFile(async path => {
+      const commit = vi.fn<typeof commitMetadata>().mockRejectedValue(error)
+      const {io, err} = sinks()
+
+      expect(await runRecordSurveyResult({...SURVEY_ENV, GITHUB_OUTPUT: path}, io, commit)).toBe(1)
+
+      expect(readFileSync(path, 'utf8')).toBe('')
+      expect(err.join('')).not.toContain('SERVER_ERROR_UNCONFIRMED')
+    })
+  })
+
+  it('writes no unconfirmed output for a recorded survey', async () => {
+    await withOutputFile(async path => {
+      const commit = committing({version: 1, repos: [row()]})
+      const {io} = sinks()
+
+      expect(await runRecordSurveyResult({...SURVEY_ENV, GITHUB_OUTPUT: path}, io, commit)).toBe(0)
+
+      expect(readFileSync(path, 'utf8')).toBe('')
+    })
   })
 })
