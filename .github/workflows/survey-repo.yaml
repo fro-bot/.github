@@ -830,12 +830,17 @@ jobs:
       # The writer's `archived` output ends the survey: nothing was written, so neither recorder runs for it. The
       # primary recorder is skipped on it, which leaves its outcome `skipped`, and this step would then fire on any
       # failure() or cancelled() path, so it carries the same guard.
+      #
+      # The primary recorder's `unconfirmed` output ends the survey the same way: its write got a GitHub 5xx and may
+      # have landed, so this step must not overwrite it with `failure`. The primary step still fails; the operator
+      # checks the `data` branch history before re-running.
       - name: Record survey result (cancelled/timeout fallback)
         id: record-result-fallback
         if: >-
           ${{ (needs.survey-repo.result == 'cancelled' || needs.survey-repo.result == 'failure' || cancelled() || failure()) &&
-          steps.record-result.outcome != 'success' && needs.survey-resolve.outputs.resolve-outcome == 'success' &&
-          steps.recheck.conclusion == 'success' && steps.wiki-commit.outputs.archived != 'true' }}
+          steps.record-result.outcome != 'success' && steps.record-result.outputs.unconfirmed != 'true' &&
+          needs.survey-resolve.outputs.resolve-outcome == 'success' && steps.recheck.conclusion == 'success' &&
+          steps.wiki-commit.outputs.archived != 'true' }}
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO_OWNER: ${{ needs.survey-resolve.outputs.resolve-owner }}
