@@ -78,9 +78,18 @@ runs:
         # would read it as a block (not as a server named `timeout`, not as a stub) and every value is a
         # literal positive integer. A malformed one would fail the agent's parse, and a referenced one would
         # put `{env:}` in the output, so both are dropped.
+        #
+        # The block always ends up bounding tool calls. OpenCode 2.4.2 (the agent's pin) runs an MCP tool call
+        # for up to `timeout.execution`, which defaults to 12 hours (core/src/mcp/client.ts:59), and the agent's
+        # key proxy sets no first-byte or idle limit on the brokered MCP routes, so without this a hung read
+        # would run until the step's own deadline. The trace prompt's cutoff counts on this bound: it is the one
+        # call timeout it leaves room for. An operator `execution` below the bound is kept; a bare number is the
+        # V1 form, which OpenCode applies to every phase.
+        call_timeout_ms=120000
         merged=$(printf '%s' "$base" | jq -c \
           --arg token "$token" \
-          --argjson native "$native" '
+          --argjson native "$native" \
+          --argjson bound "$call_timeout_ms" '
           def enabledonly:
             type == "object" and (has("type") | not) and ((.enabled | type) == "boolean");
           def direct:
@@ -94,7 +103,9 @@ runs:
             "traces-grafana": server("https://traces.fro.bot/agent/grafana/mcp")}) as $servers
           | (if has("mcp") and (.mcp | has("timeout")) then .mcp.timeout else null end) as $timeout
           | (if ($timeout | (direct | not) and (enabledonly | not) and timeoutblock)
-             then {timeout: $timeout} else {} end) as $kept
+             then (if ($timeout | type) == "number" then {startup: $timeout, catalog: $timeout, execution: $timeout} else $timeout end)
+             else {} end) as $operator
+          | {timeout: ($operator + {execution: ([($operator.execution // $bound), $bound] | min)})} as $kept
           | .mcp = ((if $native then {servers: $servers} else $servers end) + $kept)' 2>/dev/null) ||
           fail 'could not add the trace servers'
 

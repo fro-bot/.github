@@ -3,7 +3,7 @@
  * (`traces-langfuse`, `traces-grafana`) are put into the trace-audit job's `opencode-config`. The shell cases
  * run the action's `run:` text under real bash and real `jq` (`@fro-bot/test-kit/workflow-step`), so they cost
  * no network. Each server entry is checked against a copy of the rules fro-bot/agent applies to a remote server
- * (`src/services/setup/mcp-servers-v2.ts` at 31f36006, the pinned v0.153.0): `parseServer`, then `planMcpBrokerV2`,
+ * (`src/services/setup/mcp-servers-v2.ts` at b0d35f18, the pinned v0.155.0; the file is unchanged since 31f36006, v0.153.0): `parseServer`, then `planMcpBrokerV2`,
  * which refuses a remote server whose headers it cannot broker and fails the whole run.
  */
 
@@ -66,6 +66,16 @@ const expectedServers = (token = TOKEN): Json => ({
   'traces-langfuse': {type: 'remote', url: LANGFUSE_URL, headers: {Authorization: `Bearer ${token}`}},
   'traces-grafana': {type: 'remote', url: GRAFANA_URL, headers: {Authorization: `Bearer ${token}`}},
 })
+
+/** The call bound the action puts in `mcp.timeout.execution`: OpenCode 2.4.2 would otherwise wait 12 hours. */
+const CALL_TIMEOUT_MS = 120_000
+const BOUND = {execution: CALL_TIMEOUT_MS}
+
+/** The `mcp` value in the legacy layout: both servers beside the timeout block. */
+const legacyMcp = (timeout: Json = BOUND, token = TOKEN): Json => ({...expectedServers(token), timeout})
+
+/** The `mcp` value in the native layout: the servers map beside the timeout block. */
+const nativeMcp = (timeout: Json = BOUND): Json => ({servers: expectedServers(), timeout})
 
 function isRecord(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -327,19 +337,21 @@ describe('traces-mcp-config action: the server entries', () => {
   it('writes the two remote servers under the legacy layout for an empty secret, as the knowledge composite does', () => {
     const {config} = merged()
 
-    expect(config).toStrictEqual({mcp: expectedServers()})
+    expect(config).toStrictEqual({mcp: legacyMcp()})
   })
 
   it('treats a whitespace-only secret as empty', () => {
     const {config} = merged({config: '  \n\t '})
 
-    expect(config).toStrictEqual({mcp: expectedServers()})
+    expect(config).toStrictEqual({mcp: legacyMcp()})
   })
 
   it('gives each server type remote, its own url and the bearer header, and no oauth, enabled or disabled key', () => {
     const {config} = merged()
 
-    const mcp = config.mcp as Record<string, Json>
+    const mcp = Object.fromEntries(
+      Object.entries(config.mcp as Record<string, Json>).filter(([key]) => key !== 'timeout'),
+    )
     expect(Object.keys(mcp)).toStrictEqual(SERVER_NAMES)
     expect(mcp['traces-langfuse']?.url).toBe(LANGFUSE_URL)
     expect(mcp['traces-grafana']?.url).toBe(GRAFANA_URL)
@@ -367,7 +379,7 @@ describe('traces-mcp-config action: the server entries', () => {
     expect(config.model).toBe(secret.model)
     expect(config.agent).toStrictEqual(secret.agent)
     expect(config.permission).toStrictEqual(secret.permission)
-    expect(config.mcp).toStrictEqual(expectedServers())
+    expect(config.mcp).toStrictEqual(legacyMcp())
   })
 
   it('keeps every non-MCP setting and replaces every server of a native mcp.servers map', () => {
@@ -384,13 +396,13 @@ describe('traces-mcp-config action: the server entries', () => {
     const {config} = merged({config: JSON.stringify(secret)})
 
     expect(config.model).toBe('m')
-    expect(config.mcp).toStrictEqual({servers: expectedServers()})
+    expect(config.mcp).toStrictEqual(nativeMcp())
   })
 
   it('writes the native layout for an empty servers map', () => {
     const {config} = merged({config: JSON.stringify({mcp: {servers: {}}})})
 
-    expect(config.mcp).toStrictEqual({servers: expectedServers()})
+    expect(config.mcp).toStrictEqual(nativeMcp())
   })
 
   it('replaces legacy servers that sit beside a native map, and writes the native layout', () => {
@@ -400,7 +412,7 @@ describe('traces-mcp-config action: the server entries', () => {
 
     const {config} = merged({config: JSON.stringify(secret)})
 
-    expect(config.mcp).toStrictEqual({servers: expectedServers()})
+    expect(config.mcp).toStrictEqual(nativeMcp())
   })
 
   it('replaces an operator entry that already carries one of the two names, with no collision error', () => {
@@ -408,7 +420,7 @@ describe('traces-mcp-config action: the server entries', () => {
 
     const {config} = merged({config: JSON.stringify(secret)})
 
-    expect(config.mcp).toStrictEqual(expectedServers())
+    expect(config.mcp).toStrictEqual(legacyMcp())
   })
 
   it('is idempotent: feeding the output back in gives the same output, for both layouts', () => {
@@ -432,7 +444,7 @@ describe('traces-mcp-config action: the server entries', () => {
     const {config} = merged({config: JSON.stringify({model: 'm', mcp})})
 
     expect(config.model).toBe('m')
-    expect(config.mcp).toStrictEqual(expectedServers())
+    expect(config.mcp).toStrictEqual(legacyMcp())
   })
 
   it('keeps no key under mcp but the two servers and a valid literal timeout', () => {
@@ -442,18 +454,72 @@ describe('traces-mcp-config action: the server entries', () => {
 
     const {config} = merged({config: JSON.stringify(secret)})
 
-    expect(config.mcp).toStrictEqual({...expectedServers(), timeout: secret.mcp.timeout})
+    expect(config.mcp).toStrictEqual(legacyMcp({...secret.mcp.timeout, ...BOUND}))
   })
 
   it.each([
-    ['a bare number', 5000],
-    ['an object of positive integers', {connect: 3000, request: 60_000}],
-  ])('keeps the operator mcp.timeout block, a non-server setting, as %s, in both layouts', (_label, timeout) => {
-    const legacy = merged({config: JSON.stringify({mcp: {timeout, a: {type: 'remote', url: 'https://x.test'}}})})
-    const native = merged({config: JSON.stringify({mcp: {timeout, servers: {a: {type: 'local', command: ['x']}}}})})
+    ['a bare number, applied to every phase', 5000, {startup: 5000, catalog: 5000, execution: 5000}],
+    [
+      'an object of positive integers, with the call bound added',
+      {connect: 3000, request: 60_000},
+      {connect: 3000, request: 60_000, execution: CALL_TIMEOUT_MS},
+    ],
+    [
+      'a phase block, whose startup and catalog stay',
+      {startup: 9000, catalog: 8000},
+      {startup: 9000, catalog: 8000, ...BOUND},
+    ],
+  ])(
+    'keeps the operator mcp.timeout block, a non-server setting, as %s, in both layouts',
+    (_label, timeout, expected) => {
+      const legacy = merged({config: JSON.stringify({mcp: {timeout, a: {type: 'remote', url: 'https://x.test'}}})})
+      const native = merged({config: JSON.stringify({mcp: {timeout, servers: {a: {type: 'local', command: ['x']}}}})})
 
-    expect(legacy.config.mcp).toStrictEqual({...expectedServers(), timeout})
-    expect(native.config.mcp).toStrictEqual({servers: expectedServers(), timeout})
+      expect(legacy.config.mcp).toStrictEqual(legacyMcp(expected))
+      expect(native.config.mcp).toStrictEqual(nativeMcp(expected))
+    },
+  )
+
+  describe('the call bound: OpenCode runs an MCP tool call for 12 hours unless mcp.timeout.execution says less', () => {
+    it('sets execution to 120000 when the operator sets no timeout, in both layouts', () => {
+      expect(merged().config.mcp).toStrictEqual(legacyMcp({execution: 120_000}))
+      expect(merged({config: JSON.stringify({mcp: {servers: {}}})}).config.mcp).toStrictEqual(
+        nativeMcp({execution: 120_000}),
+      )
+    })
+
+    it.each([
+      ['longer than the bound', {execution: 43_200_000}, 120_000],
+      ['equal to the bound', {execution: 120_000}, 120_000],
+      ['a bare number longer than the bound', 600_000, 120_000],
+    ])('never leaves an operator execution %s: it is capped at the bound', (_label, timeout, execution) => {
+      const mcp = merged({config: JSON.stringify({mcp: {timeout}})}).config.mcp as {timeout: {execution: number}}
+
+      expect(mcp.timeout.execution).toBe(execution)
+    })
+
+    it('keeps an operator execution that is shorter than the bound', () => {
+      const mcp = merged({config: JSON.stringify({mcp: {timeout: {execution: 30_000}}})}).config.mcp as {
+        timeout: {execution: number}
+      }
+
+      expect(mcp.timeout.execution).toBe(30_000)
+    })
+
+    it('is a block the agent accepts in both layouts, with a literal positive integer and no reference', () => {
+      for (const secret of ['', JSON.stringify({mcp: {servers: {}}})]) {
+        const {config, result} = merged({config: secret})
+
+        expect('fault' in agentAccepts(config.mcp)).toBe(false)
+        expect(result.outputs['opencode-config']).not.toContain('{env:')
+      }
+    })
+
+    it('says in the action why the bound exists, and states it in one place', () => {
+      expect(runScript).toContain('call_timeout_ms=120000')
+      expect(runScript.split('120000')).toHaveLength(2)
+      expect(runScript).toContain('core/src/mcp/client.ts:59')
+    })
   })
 
   it.each([
@@ -473,7 +539,7 @@ describe('traces-mcp-config action: the server entries', () => {
     (_label, timeout) => {
       const {result, config} = merged({config: JSON.stringify({mcp: {timeout}})})
 
-      expect(config.mcp).toStrictEqual(expectedServers())
+      expect(config.mcp).toStrictEqual(legacyMcp())
       expect(result.outputs['opencode-config']).not.toContain('{env:')
       expect(result.outputs['opencode-config']).not.toContain('{file:')
     },
@@ -548,7 +614,7 @@ describe('traces-mcp-config action: the server entries', () => {
     })
 
     expect(config.model).toBe('m')
-    expect(config.mcp).toStrictEqual(expectedServers())
+    expect(config.mcp).toStrictEqual(legacyMcp())
   })
 
   it('writes no {env:} or {file:} reference', () => {
@@ -563,7 +629,7 @@ describe('traces-mcp-config action: the server entries', () => {
 
     const {config} = merged({token})
 
-    expect(config).toStrictEqual({mcp: expectedServers(token)})
+    expect(config).toStrictEqual({mcp: legacyMcp(BOUND, token)})
   })
 })
 
