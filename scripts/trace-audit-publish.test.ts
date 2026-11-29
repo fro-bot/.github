@@ -1,15 +1,17 @@
 /**
- * Behavior of the two `run:` steps of `fro-bot-trace-audit-publish`, the only job that writes the trace handoff.
- * The text is taken from the workflow and run under real bash (`@fro-bot/test-kit/workflow-step`) with a stub `gh`
- * on PATH. The agent job writes a file and holds no write token; these steps decide whether that file is
- * accepted and where it is posted, so the cases pin what is rejected and that exactly one comment is posted.
+ * Behavior of the `publish` step of `fro-bot-trace-audit-publish`, the only job that writes the trace handoff. The
+ * text is taken from the workflow and run under real bash (`@fro-bot/test-kit/workflow-step`) with a stub `gh` on
+ * PATH. The step runs only after the validation step has accepted the file (that grammar is tested in
+ * `@fro-bot/reports`, and the order in `fro-bot-workflow.test.ts`), so every file posted here is one the real
+ * validator accepts, and the cases pin where it is posted and that exactly one comment is posted.
  */
 
-import {Buffer} from 'node:buffer'
+import type {Buffer} from 'node:buffer'
 import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import process from 'node:process'
+import {parseTraceClasses, validateHandoffGrammar} from '@fro-bot/reports/trace-audit-handoff'
 import {runStepWithStubs} from '@fro-bot/test-kit/workflow-step'
 import {afterEach, describe, expect, it} from 'vitest'
 import {parse} from 'yaml'
@@ -24,7 +26,6 @@ const workflow = parse(readFileSync(resolve(import.meta.dirname, '../.github/wor
 }
 const steps = workflow.jobs['fro-bot-trace-audit-publish']?.steps ?? []
 const stepText = (id: string): string => String(steps.find(step => step.id === id)?.run ?? '')
-const validateScript = stepText('validate')
 const publishScript = stepText('publish')
 
 const RUN_URL = 'https://github.com/fro-bot/.github/actions/runs/4242'
@@ -45,31 +46,29 @@ function scratch(): string {
   return dir
 }
 
-const body = (
-  overrides: {heading?: string; url?: string; attempt?: string; result?: string; extra?: string} = {},
-): string =>
-  [
-    overrides.heading ?? HEADING,
-    overrides.url ?? RUN_URL,
-    overrides.attempt ?? 'Attempt: 3',
-    overrides.result ?? 'Result: complete',
+/** A handoff the real validator accepts: this run's header and every class of the committed list at zero. */
+const classList = parseTraceClasses(readFileSync(resolve(import.meta.dirname, '../trace-classes.json'), 'utf8'))
+const CLASSES = classList.ok ? classList.classes : []
+
+const body = (): string =>
+  `${[
+    HEADING,
+    RUN_URL,
+    'Attempt: 3',
+    'Result: complete',
+    '',
     '### Classes',
-    '- tool-permission-refused: 0 — fix home fro-bot/agent — repositories none',
+    ...CLASSES.map(entry => `- ${entry.key}: 0 — fix home ${entry.fixHome} — repositories none`),
+    '',
     '### Other',
     'None.',
-    ...(overrides.extra === undefined ? [] : [overrides.extra]),
-    '',
-  ].join('\n')
+  ].join('\n')}\n`
 
 function handoffFile(content: string | Buffer): string {
   const dir = scratch()
   const file = join(dir, 'handoff.md')
   writeFileSync(file, content)
   return file
-}
-
-function validate(file: string, attempt = '3'): ReturnType<typeof runStepWithStubs> {
-  return runStepWithStubs(validateScript, {env: {RUN_URL, EXPECTED_ATTEMPT: attempt, HANDOFF_FILE: file}})
 }
 
 interface PublishOptions {
@@ -136,95 +135,15 @@ function publish(file: string, options: PublishOptions): PublishRun {
 
 const reports = (...entries: {url: string; title: string; createdAt: string}[]): string => JSON.stringify(entries)
 
-describe('the validate step', () => {
-  it('takes its text from the workflow, with no expression in run', () => {
-    expect(validateScript).not.toBe('')
-    expect(validateScript).not.toContain('$' + '{{')
-  })
-
-  it('accepts a handoff with the heading, this run URL, this attempt and one result line', () => {
-    const result = validate(handoffFile(body()))
-
-    expect(result.status).toBe(0)
-    expect(result.stderr).toBe('')
-  })
-
-  it.each([
-    ['Result: complete'],
-    ['Result: partial — repository visibility could not be confirmed for every registry repository'],
-    ['Result: failed — Tempo search returned 401'],
-  ])('accepts the result line %s', result => {
-    expect(validate(handoffFile(body({result}))).status).toBe(0)
-  })
-
-  it.each([
-    ['a missing file', () => join(scratch(), 'absent.md'), 'the handoff file is missing'],
-    ['an empty file', () => handoffFile(''), 'the handoff file is empty or over the size cap'],
-    [
-      'an oversize file',
-      () => handoffFile(body({extra: 'x'.repeat(70_000)})),
-      'the handoff file is empty or over the size cap',
-    ],
-    [
-      'a NUL byte',
-      () => handoffFile(Buffer.concat([Buffer.from(body()), Buffer.from([0])])),
-      'the handoff file holds a NUL byte',
-    ],
-    [
-      'a missing heading',
-      () => handoffFile(body({heading: 'Daily notes'})),
-      'the first line is not the trace audit heading',
-    ],
-    [
-      'a heading without a date',
-      () => handoffFile(body({heading: 'Trace audit handoff — today'})),
-      'the first line is not the trace audit heading',
-    ],
-    [
-      'another run URL',
-      () => handoffFile(body({url: 'https://github.com/fro-bot/.github/actions/runs/1'})),
-      'the second line is not this run URL',
-    ],
-    [
-      'a run URL with trailing text',
-      () => handoffFile(body({url: `${RUN_URL} extra`})),
-      'the second line is not this run URL',
-    ],
-    ['another attempt', () => handoffFile(body({attempt: 'Attempt: 2'})), 'the third line is not this attempt'],
-    ['no attempt line', () => handoffFile(body({attempt: 'Result: complete'})), 'the third line is not this attempt'],
-    [
-      'an unknown result',
-      () => handoffFile(body({result: 'Result: fine'})),
-      'the fourth line is not an allowed result line',
-    ],
-    [
-      'a partial result with no reason',
-      () => handoffFile(body({result: 'Result: partial'})),
-      'the fourth line is not an allowed result line',
-    ],
-    [
-      'a second result line',
-      () => handoffFile(body({extra: 'Result: complete'})),
-      'the file does not hold exactly one result line',
-    ],
-  ])('rejects %s with a fixed error and no echo of the file', (_name, make, message) => {
-    const result = validate(make())
-
-    expect(result.status).toBe(1)
-    expect(result.stderr).toBe(`::error::trace-audit-publish: ${message}\n`)
-    expect(result.stdout).toBe('')
-  })
-
-  it('rejects a handoff whose attempt is not the trace job attempt, and never prints the file', () => {
-    const result = validate(handoffFile(body({attempt: 'Attempt: 3', extra: 'SECRET-LOOKING-TEXT'})), '4')
-
-    expect(result.status).toBe(1)
-    expect(result.stderr).toBe('::error::trace-audit-publish: the third line is not this attempt\n')
-    expect(result.stderr + result.stdout).not.toContain('SECRET-LOOKING-TEXT')
-  })
-})
-
 describe('the publish step', () => {
+  it('posts only files the real validator accepts: the fixture is a valid handoff', () => {
+    expect(CLASSES.length).toBeGreaterThan(0)
+    expect(validateHandoffGrammar(body(), {classes: CLASSES, runUrl: RUN_URL, attempt: '3'})).toStrictEqual({
+      ok: true,
+      repositories: [],
+    })
+  })
+
   it('takes its text from the workflow, with no expression in run', () => {
     expect(publishScript).not.toBe('')
     expect(publishScript).not.toContain('$' + '{{')

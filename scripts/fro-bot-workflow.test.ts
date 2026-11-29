@@ -14,6 +14,7 @@ import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import process from 'node:process'
 import {buildDispatchPrompt} from '@fro-bot/dispatch/dispatch-plan'
+import {FAILED_REASONS, PARTIAL_REASONS} from '@fro-bot/reports/trace-audit-handoff'
 import {evaluateExpression, evaluateExpressionValue} from '@fro-bot/test-kit/workflow-expression'
 import {describe, expect, it} from 'vitest'
 import {parse} from 'yaml'
@@ -26,6 +27,7 @@ interface WorkflowStep {
   run?: string
   uses?: string
   shell?: string
+  'continue-on-error'?: unknown
   env?: Record<string, unknown>
   with?: Record<string, unknown>
 }
@@ -2895,10 +2897,11 @@ describe('fro-bot.yaml trace-audit job: wiring', () => {
     expect(traceJob?.permissions).toStrictEqual({contents: 'read'})
   })
 
-  it('runs checkout, attempt, model resolver, config step, the agent, then only the artifact upload', () => {
+  it('runs checkout, setup, attempt, model resolver, config step, the agent, the validation, then only the upload', () => {
     const at = (predicate: (step: WorkflowStep) => boolean): number => steps.findIndex(predicate)
     const order = [
       at(step => step.uses?.startsWith('actions/checkout@') === true),
+      at(step => step.uses === './.github/actions/setup'),
       at(step => step.id === 'attempt'),
       at(step => step.id === 'agent-model'),
       at(step => step.id === 'traces-mcp'),
@@ -2906,21 +2909,44 @@ describe('fro-bot.yaml trace-audit job: wiring', () => {
     ]
 
     expect(order).toStrictEqual([...order].toSorted((a, b) => a - b))
-    expect(new Set(order).size).toBe(5)
+    expect(new Set(order).size).toBe(6)
     expect(order.every(index => index >= 0)).toBe(true)
-    expect(agentAt).toBe(steps.length - 2)
+    expect(agentAt).toBe(steps.length - 3)
+    expect(steps[agentAt + 1]?.id).toBe('validate-handoff')
   })
 
-  it('uploads the handoff file after the agent, from a step that holds no secret and runs even when the agent fails', () => {
-    const upload = steps[agentAt + 1]
+  it('validates the handoff after the agent with the shared script, through env only and with no secret', () => {
+    const validate = steps[agentAt + 1]
+
+    expect(validate?.run).toBe('bun scripts/trace-audit-handoff.ts')
+    expect(validate?.if).toBeUndefined()
+    expect(validate?.['continue-on-error']).toBeUndefined()
+    expect(validate?.env).toStrictEqual({
+      TRACE_AUDIT_HANDOFF_FILE: `${expression('github.workspace')}/.trace-audit/handoff.md`,
+      TRACE_AUDIT_RUN_URL: `${expression('github.server_url')}/${expression('github.repository')}/actions/runs/${expression('github.run_id')}`,
+      TRACE_AUDIT_ATTEMPT: expression('steps.attempt.outputs.attempt'),
+      GITHUB_TOKEN: expression('github.token'),
+    })
+    expect(JSON.stringify(validate)).not.toContain('secrets.')
+  })
+
+  it('installs dependencies before the agent, so the validation after it needs no install', () => {
+    const setup = steps.findIndex(step => step.uses === './.github/actions/setup')
+
+    expect(setup).toBeGreaterThan(-1)
+    expect(setup).toBeLessThan(agentAt)
+  })
+
+  it('uploads the handoff file only when the validation passed, from a step that holds no secret', () => {
+    const upload = steps[agentAt + 2]
 
     expect(upload?.uses).toBe('actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a')
-    expect(upload?.if).toBe('always()')
+    expect(upload?.if).toBe("steps.validate-handoff.outcome == 'success'")
     expect(upload?.with).toStrictEqual({
       name: 'trace-audit-handoff',
       path: `${expression('github.workspace')}/.trace-audit/handoff.md`,
       'retention-days': 1,
-      'if-no-files-found': 'warn',
+      'if-no-files-found': 'error',
       'include-hidden-files': true,
     })
     expect(JSON.stringify(upload)).not.toContain('secrets.')
@@ -3039,6 +3065,14 @@ describe('fro-bot.yaml trace-audit job: wiring', () => {
 })
 
 describe('fro-bot.yaml trace-audit job: the prompt', () => {
+  const headerSentences = {
+    l1: 'The first line is "Trace audit handoff — YYYY-MM-DD (UTC)", with the UTC date of the run.',
+    l2: "The second line is this run's URL (Workflow run URL in <run_context>), alone on the line.",
+    l3: 'The third line is "Attempt: <run attempt>", with the Run attempt in <run_context>.',
+    l4: 'The fourth line is exactly one result line, and no other line starts with "Result:":',
+    l5: 'Then a blank line and the line "### Classes".',
+  } as const
+
   const trace = flat(composeTracePrompt())
   const classes = JSON.parse(
     readFileSync(resolve(import.meta.dirname, '../trace-classes.json'), 'utf8'),
@@ -3200,7 +3234,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       'write the link as `https://github.com/<repo>/actions/runs/<run_id>`, only when `<repo>` is in the confirmed list',
     )
     expect(trace).toContain(
-      'A class with a count above zero whose affected repositories or run links could not be found is missing its evidence: the result is partial and names that class by key',
+      'A class with a count above zero whose affected repositories or run links could not be found is missing its evidence: the result is partial, with the reason `evidence is missing for a nonzero count`',
     )
     expect(classes.run_id_attribute).toBe('span.langfuse.trace.metadata.run_id')
   })
@@ -3210,7 +3244,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       'Page every read that offers a next page until the store reports no more results; `search_tempo_traces` offers none, and the rule for it below applies instead',
     )
     expect(trace).toContain(
-      "A read that stopped early, hit a store limit or failed leaves that class's or discovery query's count as `unknown`, and the result is then partial and names those classes by key and those discovery queries by name",
+      "A read that stopped early, hit a store limit or failed leaves that class's or discovery query's count as `unknown`, and the result is then partial, with the reason `a class read did not run to the end` or `a discovery read did not run to the end`",
     )
     expect(trace).toContain('Only a read that ran to the end can give a zero')
     expect(trace).toContain(
@@ -3340,10 +3374,10 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
 
     it('lets the class bullet carry the fixed completeness note without making the result partial or adding it to the fixed lines', () => {
       expect(trace).toContain(
-        'A class or discovery read that was accepted without a `metrics` block ends its line with the fixed note `completeness not reported by the store`',
+        'A class or discovery read that was accepted without a `metrics` block ends its bullet or item with " — completeness not reported by the store", never on an `unknown` count; the note never makes the result partial',
       )
       expect(trace).toContain(
-        'the generic keys and placeholder templates of the `other` items and the fixed notes and lines above',
+        'the generic keys and placeholder templates of the `other` items, and the fixed reasons and notes above',
       )
     })
 
@@ -3429,56 +3463,101 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
 
   it('writes the handoff to a file in the workspace and posts nothing, leaving the report lookup to the publisher', () => {
     expect(trace).toContain(
-      'Write the handoff to the file `.trace-audit/handoff.md` in the workspace (create the directory), even when you found nothing, and post nothing',
+      'Write the handoff to the file `.trace-audit/handoff.md` in the workspace (create the directory), even when you found nothing, and post nothing.',
     )
     expect(trace).toContain(
-      'A later job, which holds the write token and runs no agent, validates the file and posts it as the one comment on the open Daily Fro Bot Report issue; finding that issue, or finding none open, is its job, not yours',
+      'The publish job, which holds the write token and runs no agent, posts the file as the one comment on the open Daily Fro Bot Report issue; finding that issue, or finding none open, is its job, not yours: you do not look for the report or post, whether or not one is open.',
     )
     expect(trace).not.toContain('Post exactly one comment')
     expect(trace).not.toContain('--search "Daily Fro Bot Report in:title"')
   })
 
-  it('heads the file, with the run URL and the attempt', () => {
-    expect(trace).toContain('Head the comment "Trace audit handoff — YYYY-MM-DD (UTC)"')
+  it('says that two jobs check the file against a strict grammar and reject it at the first line outside the forms', () => {
     expect(trace).toContain(
-      "put this run's URL (Workflow run URL in <run_context>) on a line of its own directly under that heading",
+      'Two jobs check the file against a strict grammar, the audit job right after you and the publish job before it posts, and each rejects the whole file at the first line that is not one of the forms below, so write exactly these forms and nothing else: no extra line, no commentary, no markdown and no blank line other than the two shown.',
     )
     expect(trace).toContain(
-      'Then give a line "Attempt: <run attempt>" with the Run attempt in <run_context>, then exactly one result line',
-    )
-    expect(trace).toContain(
-      'The first four lines of the file are these four lines, in this order, and nothing else is a `Result:` line',
+      'Both jobs also ask GitHub whether each repository the file names is public, and reject the file when any is not.',
     )
   })
 
-  it('defines the three result lines, with a failed example', () => {
+  it('pins the four header lines in order, with the run URL and the attempt', () => {
     expect(trace).toContain(
-      '"Result: complete" when every class and every discovery query was read to the end, every nonzero count has its evidence and the confirmed list is not empty',
+      'The file is these lines in this order, each ending in a newline, and it ends after the last one.',
+    )
+    expect(trace).toContain('The first line is "Trace audit handoff — YYYY-MM-DD (UTC)", with the UTC date of the run.')
+    expect(trace).toContain("The second line is this run's URL (Workflow run URL in <run_context>), alone on the line.")
+    expect(trace).toContain('The third line is "Attempt: <run attempt>", with the Run attempt in <run_context>.')
+    expect(trace).toContain('The fourth line is exactly one result line, and no other line starts with "Result:":')
+    for (const [earlier, later] of [
+      ['l1', 'l2'],
+      ['l2', 'l3'],
+      ['l3', 'l4'],
+      ['l4', 'l5'],
+    ] as const) {
+      expect(trace.indexOf(headerSentences[earlier])).toBeLessThan(trace.indexOf(headerSentences[later]))
+    }
+  })
+
+  it('defines the three result lines with the fixed reasons, and no free-text reason', () => {
+    expect(trace).toContain(
+      '"Result: complete" when every class and every discovery query was read to the end, every nonzero count has its evidence and the confirmed list is not empty.',
     )
     expect(trace).toContain(
-      '"Result: partial — <what stopped early>" when any class or discovery query is `unknown`, a nonzero count lacks its evidence or visibility could not be confirmed',
+      '"Result: partial — <reason>" when any class or discovery query is `unknown`, a nonzero count lacks its evidence or visibility could not be confirmed. <reason> is one or more of these fixed phrases, each used at most once and joined by "; ": "a class read did not run to the end", "a discovery read did not run to the end", "evidence is missing for a nonzero count", "repository visibility could not be confirmed for every registry repository".',
     )
     expect(trace).toContain(
-      '"Result: failed — <the read that failed>", for example "Result: failed — Tempo search returned 401", when a read failed so that no class could be counted',
+      '"Result: failed — <reason>" when a read failed so that no class could be counted. <reason> is exactly one of these fixed phrases: "trace-classes.json could not be read", "no public repository confirmed", "the Tempo read failed", "the Langfuse read failed", "the trace stores rejected the reader token".',
+    )
+    expect(trace).not.toContain('<what stopped early>')
+    expect(trace).not.toContain('<the read that failed>')
+    expect(trace).not.toContain('Result: failed — Tempo search returned 401')
+  })
+
+  it('keeps the fixed reasons of the prompt equal to the ones the validator accepts', () => {
+    for (const reason of PARTIAL_REASONS) expect(trace).toContain(`"${reason}"`)
+    for (const reason of FAILED_REASONS) expect(trace).toContain(`"${reason}"`)
+    expect(trace).toContain(
+      `Result: partial — repository visibility could not be confirmed for every registry repository`,
+    )
+    expect(trace).toContain('Result: failed — no public repository confirmed')
+  })
+
+  it('lists every class every day, in the order of the file, with the exact bullet format, links and note', () => {
+    expect(trace).toContain('Then a blank line and the line "### Classes".')
+    expect(trace).toContain(
+      'Then one bullet per class in `trace-classes.json`, in the order of the file, every class, every day: "- <class key>: <count or unknown> — fix home <fix_home> — repositories <owner/name list, or none>". The count is `unknown` or a whole number without leading zeros, the key and the fix home are copied from the file, and the list is the affected confirmed repositories as `owner/name` joined by ", ".',
+    )
+    expect(trace).toContain(
+      'For a count above zero, add " — " and up to three run links `https://github.com/<repo>/actions/runs/<run_id>` separated by single spaces, each with a `<repo>` that is in that bullet\'s list. A count of zero or `unknown` has repositories `none` and no run links.',
+    )
+    expect(trace).toContain(
+      'A class or discovery read that was accepted without a `metrics` block ends its bullet or item with " — completeness not reported by the store", never on an `unknown` count; the note never makes the result partial.',
     )
   })
 
-  it('lists every class every day, then the other items or None.', () => {
+  it('gives the other items one exact format, with a placeholder-only template', () => {
+    expect(trace).toContain('Then a blank line and the line "### Other".')
     expect(trace).toContain(
-      'Then "### Classes" with one bullet per class in the file, every class, every day: "- <class key>: <count or unknown> — fix home <fix_home> — repositories <owner/name list, or none>", and, for a count above zero, up to three run links `https://github.com/<repo>/actions/runs/<run_id>` on the same bullet',
+      'Then either the line "None." or one item per discovery finding: "- other-<n>: <count> — repositories <owner/name list, or none>", the same run links and note as a class bullet, and last " — query `<template>`". <n> counts 1, 2, ... in the order you list the items, and the count is above zero or `unknown`.',
     )
-    expect(trace).toContain('Then "### Other" with the `other` items, or "None."')
+    expect(trace).toContain(
+      'The template is the query with every trace-derived value replaced by a placeholder: it holds only the space-separated tokens `{`, `}`, `(`, `)`, `<attribute>`, `<value>`, `"<value>"`, `<number>`, `=`, `!=`, `=~`, `!~`, `>`, `<`, `>=`, `<=`, `&&`, `||` and `!`, and is at most 200 characters.',
+    )
+    expect(trace).toContain(
+      'A "Result: complete" file has no `unknown` count, and a nonzero count with no repository or run link is not complete.',
+    )
   })
 
   it('quotes no recorded text and names only confirmed repositories, runs and diagnostics', () => {
     expect(trace).toContain(
-      'The file quotes no recorded text: no span name, status message, error text, tool argument, prompt, output, file path or identifier read from a trace',
+      'The file quotes no recorded text: no span name, status message, error text, tool argument, prompt, output, file path or identifier read from a trace.',
     )
     expect(trace).toContain(
-      'It holds only class keys, counts, the fix homes from the file, the confirmed repository names, GitHub run links built from them, the generic keys and placeholder templates of the `other` items and the fixed notes and lines above',
+      'It holds only class keys, counts, the fix homes from the file, the confirmed repository names, GitHub run links built from them, the generic keys and placeholder templates of the `other` items, and the fixed reasons and notes above.',
     )
     expect(trace).toContain(
-      'Every repository, run link and diagnostic it names comes from the confirmed list, and it names no unconfirmed repository and gives no count for one',
+      'Every repository, run link and diagnostic it names comes from the confirmed list, and it names no unconfirmed repository and gives no count for one.',
     )
   })
 
@@ -3592,7 +3671,7 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
     })
 
     it('uses the same heading as the trace job, which ends in a date', () => {
-      const heading = quotedAfter(trace, 'Head the comment "') ?? ''
+      const heading = quotedAfter(trace, 'The first line is "') ?? ''
 
       expect(heading).toBe('Trace audit handoff — YYYY-MM-DD (UTC)')
       expect(heading.startsWith(quotedAfter(lookup, 'under its "') ?? 'no heading')).toBe(true)
@@ -3607,9 +3686,9 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
       )
     })
 
-    it('counts a class that carries the completeness note normally, and reports the note beside its count', () => {
+    it('reports a class that carries the completeness note with the note, and defers its zero to the resolution rule', () => {
       expect(lookup).toContain(
-        'A class line that carries the note `completeness not reported by the store` counts normally: report the note beside its count, and never skip the class or the day because of it',
+        'A class line that carries the note `completeness not reported by the store` is reported with the note beside its count, and the class and the day are never skipped because of it; TRACE CLASS KEYS says how a zero with the note counts toward resolution',
       )
     })
 
@@ -3771,9 +3850,22 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
       expect(traceKeys).toContain("The object is the class: its re-check is the day's trace result, not a GitHub read")
     })
 
-    it('counts a class that carries the completeness note like any other', () => {
+    it('keeps a provisional zero out of the resolution streak: reported, neither advancing nor resetting it', () => {
       expect(traceKeys).toContain(
-        'A class that carries the note `completeness not reported by the store` counts like any other',
+        "A class line that carries the note `completeness not reported by the store` and a count of zero is a provisional zero: it is reported with its note, and it neither advances nor resets that class's resolution streak, which skips it as it skips a day that is not counting",
+      )
+      expect(traceKeys).not.toContain('counts like any other')
+    })
+
+    it('still counts a nonzero count that carries the completeness note as an observation for escalation', () => {
+      expect(traceKeys).toContain(
+        'A nonzero count that carries the note still counts as an observation for escalation, and the note is reported beside it',
+      )
+    })
+
+    it('never lets provisional zeros close an issue: three of them in a row do not resolve a class', () => {
+      expect(traceKeys).toContain(
+        'Reports that list the class at a provisional zero never count toward the three consecutive reports at zero that resolve it',
       )
     })
 
@@ -3873,8 +3965,19 @@ describe('fro-bot.yaml trace-audit publish job: the only writer, with no agent',
     expect(text).not.toContain('OPENCODE_')
   })
 
-  it('downloads, validates, mints, then publishes, in that order', () => {
-    expect(steps.map(step => step.id)).toStrictEqual(['download', 'validate', 'app-token', 'publish'])
+  it('checks out the default branch and installs, then downloads, validates, mints and publishes, in that order', () => {
+    expect(steps.map(step => step.id ?? step.uses)).toStrictEqual([
+      'actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0',
+      './.github/actions/setup',
+      'download',
+      'validate',
+      'app-token',
+      'publish',
+    ])
+    expect(steps[0]?.with).toStrictEqual({
+      ref: expression('github.event.repository.default_branch'),
+      'persist-credentials': false,
+    })
     expect(stepById('download')?.uses).toBe('actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c')
     expect(stepById('download')?.with).toStrictEqual({
       name: 'trace-audit-handoff',
@@ -3882,18 +3985,22 @@ describe('fro-bot.yaml trace-audit publish job: the only writer, with no agent',
     })
   })
 
-  it('validates against this run URL and the trace job attempt, through env only', () => {
+  it('validates with the shared script against this run URL and the audit job attempt, through env only, before the mint', () => {
     const validate = stepById('validate')
 
+    expect(validate?.run).toBe('bun scripts/trace-audit-handoff.ts')
+    expect(validate?.if).toBeUndefined()
+    expect(validate?.['continue-on-error']).toBeUndefined()
     expect(validate?.env).toStrictEqual({
-      RUN_URL: `${expression('github.server_url')}/${expression('github.repository')}/actions/runs/${expression(
-        'github.run_id',
-      )}`,
-      EXPECTED_ATTEMPT: expression('needs.fro-bot-trace-audit.outputs.attempt'),
-      HANDOFF_FILE: `${expression('runner.temp')}/trace-handoff/handoff.md`,
+      TRACE_AUDIT_HANDOFF_FILE: `${expression('runner.temp')}/trace-handoff/handoff.md`,
+      TRACE_AUDIT_RUN_URL: `${expression('github.server_url')}/${expression('github.repository')}/actions/runs/${expression('github.run_id')}`,
+      TRACE_AUDIT_ATTEMPT: expression('needs.fro-bot-trace-audit.outputs.attempt'),
+      GITHUB_TOKEN: expression('github.token'),
     })
-    expect(String(validate?.run)).not.toContain(open)
-    expect(String(validate?.run)).not.toContain('secrets.')
+    expect(JSON.stringify(validate)).not.toContain('secrets.')
+    expect(steps.findIndex(step => step.id === 'validate')).toBeLessThan(
+      steps.findIndex(step => step.id === 'app-token'),
+    )
   })
 
   it('mints a repository-scoped token with issues: write and nothing else, from the App secrets', () => {
