@@ -96,7 +96,7 @@ If you touched workflows, also validate YAML shape and action references in modi
 
 If you touched docs/instructions/agent files, ensure markdown lint rules still pass.
 
-If you touched a module listed in `stryker.config.json`'s `mutate` list or its paired test, also run `bun run check:mutation-guards`. A new `mutate` entry must also join one list under `shards` in `mutation-guards.json`. A change under `packages/<pkg>/` (a source file a mutated module imports by name, or a `package.json`) triggers the gate too.
+Do not run `bun run check:mutation-guards` before pushing. It takes about 30 minutes, longer than an agent run's time limit, and the required `Check Mutation Guards` check runs on every pull request to `main`. Its three shards run Stryker when the pull request matches the trigger set in [`packages/ci-checks/README.md`](../packages/ci-checks/README.md), for example a module in `stryker.config.json`'s `mutate` list, its paired test, or a change under `packages/<pkg>/` (a source file a mutated module imports by name, or a `package.json`); otherwise they report `not-applicable`. Read its result on the pull request. A new `mutate` entry must also join one list under `shards` in `mutation-guards.json`.
 
 If you touched `packages/wiki-write-core/` (`src/`, `tsconfig.build.json` or the manifest), also run `bun run check:wiki-write-core-package`; when it reports a stale `dist/gate-contract.json`, run `bun run build` and commit that file.
 
