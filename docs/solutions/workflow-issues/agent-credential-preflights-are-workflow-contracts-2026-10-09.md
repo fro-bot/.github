@@ -225,7 +225,7 @@ treated every probe failure as "branch absent", and the post-probe failures were
 `survey-repo.yaml` and `fro-bot.yaml` the fix is verified in the current files; the other sites were
 checked only through the test below.
 
-**The enforcement test is `scripts/data-branch-probe-workflows.test.ts`.** It finds every workflow
+**The enforcement test was `scripts/data-branch-probe-workflows.test.ts`** (removed later; see the note below). It finds every workflow
 step whose `run` matches `git ls-remote.*\sorigin\s+data\b` (lines 34-59), then runs each overlay
 step under bash with stub `git` and `node` binaries from `packages/test-kit/src/workflow-step.ts`:
 

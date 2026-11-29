@@ -2,7 +2,7 @@
 title: Autonomous rollout tracker workflows
 module: gateway-rollout-tracker
 date: 2026-06-17
-last_updated: 2026-11-09
+last_updated: 2026-11-28
 problem_type: workflow_issue
 component: development_workflow
 severity: medium
@@ -275,6 +275,61 @@ Bad split:
 - a marker assembled by the model instead of the preflight script
 - a test that matches `-->` with a regular expression (CodeQL reports it as bad HTML filtering);
   count occurrences with `split('-->')`
+
+### Re-asking a domain-program part (2026-11-28)
+
+A second reader of one writer's state must either wait for the writer or read the writer's inputs
+itself. The tracker reads the dispatch marker (the state comment on the goal issue that coordinates
+the batch). Cross-Repo Dispatch writes it in two places: the approval job (`runDispatch`) as it sends
+items, and the track job (`runTrack`), which records receipt and timeout transitions. Track runs every
+6 hours or on `workflow_dispatch`, so a receipt or a missed deadline reaches the marker only on its
+schedule. The rollout tracker only reads the marker.
+
+In the pilot, tracker runs
+[46082513881](https://github.com/fro-bot/.github/actions/runs/46082513881) and
+[46088250903](https://github.com/fro-bot/.github/actions/runs/46088250903) logged
+`revision-not-eligible` for a `revise marcusrbrown/systematic` request posted 56 and 40 minutes after
+the counter receipts, because track had not yet recorded them. Each request was honored once a
+dispatched track run recorded the counter.
+
+[#4375](https://github.com/fro-bot/.github/pull/4375) made the tracker read the receipts itself. For an
+item on an open goal that the marker does not yet hold terminal, the earliest authentic receipt sets the
+state track would write, through the same `resolveReceipts` checks and outcome map. The tracker still
+writes nothing, and a closed goal is left to its recorded state. It also made dispatch read every page
+of a goal's comments: track had read only the first 30, so a later receipt was never resolved.
+
+[#4379](https://github.com/fro-bot/.github/pull/4379) closed the second gap, a part that never
+answers. Track marked it `needs-attention` only when a run noticed that the 24-hour receipt deadline had
+passed. The tracker now reads the same fact: for an item the marker still holds `dispatched` on an open
+goal with no authentic receipt, the part reads `needs-attention` (`no-receipt`) once its dispatch time
+plus 24 hours is strictly before the preflight's clock. The rule is `withReceiptDeadline`, which
+`runTrack` calls to write the marker and the tracker reaches through `settleItem`, so the two cannot
+disagree. The approval reads the same way: dispatch's same-target guard settles an earlier goal's item
+through `settleItem` (the earliest authentic receipt, else the deadline), so a revision the operator approves while the old marker still says
+`dispatched` is sent, and is deferred only while the earlier item is genuinely in flight. Running track
+before posting `revise <owner/repo>` is no longer needed.
+
+The two readers still differ on one input, and only while the marker lags. When an authentic receipt
+does not parse and the marker still says `dispatched`, the tracker has no terminal receipt to settle
+and shows the part as `no-receipt` only once the deadline has passed. Track marks the item
+`needs-attention` with the reason `unparseable-receipt` on its next run; from then on `settleItem`
+keeps that recorded state and reason, before the deadline too, and the two agree.
+
+One case is a time rule, not a lag: a request posted at or before the attempt ended, or one whose time
+cannot be read, is `revision-not-eligible` for good
+([#4364](https://github.com/fro-bot/.github/pull/4364)). Post a new comment. The attempt ends at the
+receipt comment's creation time for a decline or counter, and at the dispatch time plus 24 hours for a
+part with no receipt.
+
+One accepted gap: a late authentic `success` from the original worker, posted after the deadline made a
+revision eligible and before the operator approves the revision goal, still lets the revision go out.
+The worst case is one redundant run on a repository that already finished, whose agent answers `noop`.
+
+The pilot's last revision (`fro-bot/dashboard`, no receipt on its first attempt, dispatched
+2026-11-27T12:06Z) was requested at 2026-11-28T15:44Z, 40 minutes after #4379 merged. The tracker's reply
+names the dispatch marker as already holding the item at `needs-attention`, so the pilot did not exercise
+the overlay itself; the unit tests do, by running `runTrack` over the same comments at three clocks and
+showing the tracker's part, hand-over and batches equal those of the marker track wrote.
 
 ## Related
 

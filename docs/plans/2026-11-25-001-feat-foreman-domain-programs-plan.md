@@ -1,7 +1,7 @@
 ---
 title: "feat: run domain programs through repository agents that answer before they work"
 type: feat
-status: active
+status: complete
 date: 2026-11-25
 origin: docs/brainstorms/2026-11-25-foreman-domain-programs-requirements.md
 ---
@@ -186,7 +186,7 @@ sequenceDiagram
 
 ## Implementation Units
 
-- [ ] **Unit 1: Domain file and its checks**
+- [x] **Unit 1: Domain file and its checks**
 
 **Goal:** A reviewed `program-domains.json` names domains, their repositories and briefs, and a program config can name its domain.
 
@@ -216,7 +216,7 @@ sequenceDiagram
 
 **Verification:** The parser and committed-file test pass; the mutation gate covers the new module with no surviving mutants.
 
-- [ ] **Unit 2: Part issues carry the brief and the answer protocol**
+- [x] **Unit 2: Part issues carry the brief and the answer protocol**
 
 **Goal:** The tracker's bootstrap files each domain program's part issue with a fixed body the repository agent can act on; for a Part 0 repository the first ask is Part 0.
 
@@ -244,7 +244,7 @@ sequenceDiagram
 
 **Verification:** Prompt pins pass; #3512's golden hash test is unchanged.
 
-- [ ] **Unit 3: The tracker reads answers, holds and stalls**
+- [x] **Unit 3: The tracker reads answers, holds and stalls**
 
 **Goal:** For domain programs, the tracker shows each part's answer and reason, wakes when an answer changes, and lists held, stalled and unknown parts.
 
@@ -276,7 +276,7 @@ sequenceDiagram
 
 **Verification:** Snapshot tests pass; a dry run against a fixture program with one answer of each kind prints the expected lists.
 
-- [ ] **Unit 4: Decline and counter end the dispatch attempt**
+- [x] **Unit 4: Decline and counter end the dispatch attempt**
 
 **Goal:** A repository agent's decline or counter is a verified, attempt-bound receipt that ends the item without completing it or raising a missing-receipt alert.
 
@@ -303,7 +303,7 @@ sequenceDiagram
 
 **Verification:** Dispatch tests and the flow test pass; existing goals' behaviour is unchanged.
 
-- [ ] **Unit 5: Program start links dispatch to the tracker**
+- [x] **Unit 5: Program start links dispatch to the tracker**
 
 **Goal:** After a domain program's start PR merges, the tracker opens one goal per batch with its checklist, adds each goal to the program's Project, and opens a repository's parity goal only after its Part 0 merges.
 
@@ -334,7 +334,7 @@ sequenceDiagram
 
 **Verification:** Skill and workflow pins pass; the flow test proves seeding of a fro-bot-authored goal.
 
-- [ ] **Unit 6: Observe proposes domain programs**
+- [x] **Unit 6: Observe proposes domain programs**
 
 **Goal:** Observe turns a recurring domain-wide gap into at most one open proposal, and the operator's approval label starts the program through a small workflow.
 
@@ -359,7 +359,7 @@ sequenceDiagram
 
 **Verification:** Prompt and label pins pass.
 
-- [ ] **Unit 7: First program: harness-tools automation parity**
+- [x] **Unit 7: First program: harness-tools automation parity**
 
 **Goal:** Run the first program end to end and record what it shows.
 
@@ -388,7 +388,7 @@ sequenceDiagram
 - Non-blocking (#4355): a goal with its full checklist but missing from the Project can be reattached and shown awaiting approval with fewer repos than its checklist; watch at the pilot.
 
 **Results (2026-11-27, first dispatch, goal #4359, program `harness-parity`): one comment per run.**
-- The checklist ask and the part issue told a repository agent to answer on its part issue with one label and one comment that gives the reason, and the dispatch contract says to post the receipt on the coordination issue "and ONLY here". fro-bot/agent's Response Protocol allows exactly one comment per run, so the two instructions conflict. `marcusrbrown/systematic` declined and `marcusrbrown/metacogs` countered over that conflict; the four repositories that succeeded posted only the receipt.
+- The checklist ask and the part issue told a repository agent to answer on its part issue with one label and one comment that gives the reason, and the dispatch contract says to post the receipt on the coordination issue "and ONLY here". fro-bot/agent's Response Protocol allows exactly one comment per run, so the two instructions conflict. `marcusrbrown/systematic` declined and `marcusrbrown/metacogs` countered over that conflict. The four repositories that succeeded each posted two comments in one run, a reason comment on the part issue and then the receipt, so they met the protocol by breaking the one-comment rule.
 - The tracker already reads an accept from the `part-accepted` label event and a decline or counter from the receipt (`blockedReason`), so the part-issue comment did no work. Changed: the answer on the part issue is the label alone; the reason goes in the one comment the run posts, the receipt on the coordination issue, whose summary carries the reason for `declined` and `countered` and what changed for `success` and `noop`. The checklist ask, the part issue body, the parity-follows comment, `answer_instructions` and the skill say so. `answer_comment` is gone from a part: no comment on the part issue is an answer, so there is no link to show, and a decline's reason (the repo agent's text, data) is read from the receipt, never copied into the prompt.
 - R13 (requirements document, left as written: "an accepted, declined or countered label with its reason in plain prose") now reads: the label on the part issue, the reason in the receipt summary. Unit 2's protocol text and Unit 3's answer reading changed accordingly; AE2 and AE3 hold with the reason shown on the goal issue's receipt.
 - 2026-11-27: the brief's old model sentence ("Each agent step's model comes from a repository variable chosen by the kind of work, falling back to FRO_BOT_MODEL.") led `marcusrbrown/dev-like#252` to a chained expression that falls through tiers when a tier variable is empty. The brief now says "Each agent step's model is selected by one expression whose tier conditions are mutually exclusive, and each tier falls back to FRO_BOT_MODEL inside its own condition, so an unset tier variable never passes the choice to another tier."; later goals use the new sentence, and goals already approved keep the commit they were pinned to.
@@ -403,6 +403,16 @@ sequenceDiagram
 - 2026-11-28 (follow-up, the same gap for a part with no receipt): a part that never answers becomes `needs-attention` only when track's six-hourly run notices its 24-hour receipt deadline has passed, so until then the tracker read `awaiting-answer` and a `revise` posted after the deadline was `revision-not-eligible`. The same overlay now covers it: for an item the marker still holds `dispatched` on an open goal with no authentic receipt, `findItem` reads `needs-attention` with reason `no-receipt` once the item's dispatch epoch plus `RECEIPT_SLA_MS` is strictly before the preflight's clock. The rule is `withReceiptDeadline` in `packages/dispatch/src/dispatch-receipts.ts`, which `runTrack` now calls to write the marker, so track and the tracker cannot disagree; the clock is the preflight's own `now` (`ROLLOUT_TRACKER_NOW` in tests), carried into the goal plan as `GoalPlanInput.now` and, for the answer plan, taken from `AnswerClock.now`. A receipt still wins over the deadline, a terminal marker, a goal the operator closed and an item with no dispatch epoch are never read this way, and nothing is written. The `noReceiptDiagnostic` track adds from a run lookup is not derived, and nothing in the tracker reads it. A test runs `runTrack` over the same comments at three clocks and shows the tracker's part, revision hand-over and batches equal those of the marker track wrote, and a snapshot test shows the attention digest and hash do not move when track writes the marker. Known gap: an item whose receipt is authentic but unparseable gets `unparseable-receipt` from track at once, and the tracker reads it only as `no-receipt` once the deadline has passed; nothing in the tracker reads the reason.
 - 2026-11-28 (accepted, #4379 review): a late authentic `success` from the original worker, posted after the 24-hour deadline made a revision eligible and before the operator approves the revision goal, lets dispatch send the revision. The worst case is one redundant run behind the operator's approval on a repository that already finished, whose agent answers `noop`. Dispatch does not re-apply the tracker's revision rules at approval time.
 - 2026-11-28 (review of the deadline change): listing a revision while the old goal's marker still said `dispatched` would have let the approval run defer it under `runDispatch`'s same-target guard, and nothing retries an approved item (track never re-sends), so the operator would have had to reapply `dispatch-approved`; #4375's receipt case had the same lag. `loadOtherOpenGoalMarkers` now reads each other open goal's items through `settleItem` (`dispatch-receipts.ts`: earliest authentic receipt, else `withReceiptDeadline`), over the comments its marker read already fetched, with the clock injectable (`now`, default `Date.now`); the tracker's overlay calls the same function. The other goal's marker is never written, an item genuinely in flight (inside the SLA, no receipt, or forged receipt, or never confirmed) still holds the target, and `withReceiptDeadline` keeps a positive `now - epoch > slaMs` test so a `NaN` clock, epoch or window leaves the item unchanged. Tests approve a revision against an old goal that is overdue, or carries a declined, countered, success or failed receipt, with the marker still `dispatched`, and show it sent; an in-flight old item still defers it.
+
+**Results (2026-11-28, final result, program `harness-parity`, tracker #4357): every part answered and merged.**
+- Outcome: seven of seven parts have a merged pull request: `fro-bot/space-bus#301`, `marcusrbrown/mothership#208`, `marcusrbrown/dev-like#252`, `marcusrbrown/opencode-copilot-delegate#618` and `marcusrbrown/metacogs#132` (merged 2026-11-27), `marcusrbrown/systematic#1551` (merged 2026-11-28T02:13Z) and `fro-bot/dashboard#942`. No part ended as a no-op; the operator merged all seven. From the start pull request (#4358, merged 2026-11-27T11:47Z) to the last merge (2026-11-28T21:42Z) the program took about 34 hours, most of it waiting for a human or for the 24-hour receipt deadline.
+- The last part: `fro-bot/dashboard`'s first attempt (goal #4359, dispatched 2026-11-27T12:06Z) applied `part-accepted` and commented on its part issue, then never posted a receipt, so the item went `needs-attention` (`no-receipt`) after the 24-hour deadline. The cause of the missing receipt was not established. The operator wrote `revise fro-bot/dashboard` on #4357 (2026-11-28T15:44Z), the tracker cleared the label and opened revision goal #4381 (16:15Z), the operator applied `dispatch-approved` at 20:34:03Z, the dashboard agent applied `part-accepted` at 20:36:07Z, opened #942 at 20:41:05Z and posted the `success` receipt at 20:41:18Z, and the operator merged #942 at 21:42:39Z. Cross-Repo Dispatch run 46199858186 (a `workflow_dispatch` at 23:05Z) closed #4381 with `completed=1 failed=0 blocked=0`, and tracker run 46199908612 then set every part issue (`systematic#1544`, `space-bus#300`, `dashboard#929`, `metacogs#130`, `opencode-copilot-delegate#617`, `dev-like#251`, `mothership#207`) to Done on Project `fro-bot/2`; the revision goals #4365, #4366, #4369, #4371 and #4381 are Done too.
+- Still open at this record, on purpose: goal #4359, whose only remaining item is dashboard's first attempt, superseded by #4381 and never to receive a receipt, and tracker issue #4357. Both wait for the operator's close-out (`.agents/skills/cross-repo-program/SKILL.md`, Close a program out). The close-out change removes the `harness-parity` entry from `program-trackers.json` and its tracker-issue clause from the `fro-bot` job's `if` in `fro-bot.yaml`; the operator closes #4359 and #4357 once it merges.
+- Answers, across twelve attempts (seven initial, five revision): seven `success` receipts (one per part: four on the first dispatch, three on revisions), one `declined` (systematic), three `countered` (metacogs on the first dispatch, systematic on #4365 and #4369) and one with no receipt (dashboard). Each decline or counter named a conflict between the ask and the repository's own rules: the one-comment conflict (systematic, metacogs), the upstream reusable Renovate workflow's checkout (systematic countered; metacogs accepted and noted it) and the Connect sweep that pins `repo-skills: "false"` (systematic).
+- Avoided rework: the four declined or countered attempts' receipts name no pull request, and each pointed at a defect in the ask or the brief that was corrected in one place (the answer protocol, the checkout standard, the systematic exception) before the next ask, instead of in a pull request per repository. This counts attempts, not hours: whether a pull request built on the old ask would have needed rework was not measured. One ask defect did reach a pull request: the old model sentence led `marcusrbrown/dev-like#252` to a tier fall-through expression (see the 2026-11-27 note above).
+- Operator actions, counted from the repositories' records: 1 start pull request merge, 6 `dispatch-approved` labels (one per goal: #4359, #4365, #4366, #4369, #4371, #4381), 4 `revise` comments (five requests: one comment named systematic and metacogs) and 7 merges of the repository pull requests, 18 in all. Not counted here: Part 0 and the offering of the program, which this record did not verify.
+- Unit 5's retry cases: neither happened. One program-tracker issue (#4357) and one Project (`fro-bot/2`) exist for `harness-parity`, so no duplicate was created and nothing needs deleting.
+- What the pilot showed about the design: the answer label did its job and the receipt did not always arrive (dashboard), so a deadline and a revision path were needed and are now built (#4364, #4375, #4379). Before #4375 the operator had to run track before a revision request twice (tracker runs 46082513881 and 46088250903); the tracker now reads receipts and the deadline itself.
 
 ## System-Wide Impact
 
