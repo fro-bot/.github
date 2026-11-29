@@ -3183,7 +3183,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
 
   it('counts span-count classes by repository through query_tempo_metrics and trace-search classes as a trace search', () => {
     expect(trace).toContain(
-      '`span-count` appends `| count_over_time() by (<repository_attribute>)` to the composed query and runs it through `query_tempo_metrics`: the count is the sum of the series and the affected repositories are the series with a value above zero',
+      '`span-count` appends `| count_over_time() by (<repository_attribute>)` to the composed query and runs it through `query_tempo_metrics` with `type: "instant"`, never `range`: a range read sums step buckets whose first bucket starts before the window and can count spans outside it. The count is the sum of the series and the affected repositories are the series with a value above zero',
     )
     expect(trace).toContain(
       '`trace-search` runs the composed query as a search through `search_tempo_traces`, counts the traces it returns and takes the affected repositories from their `<repository_attribute>`',
