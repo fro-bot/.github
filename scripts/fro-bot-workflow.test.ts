@@ -3168,24 +3168,29 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       expect(trace).not.toContain('A search that returns fewer traces than the limit ran to the end')
     })
 
-    it('accepts a slice only with positive evidence of completion from the response: completedJobs equals totalJobs and no partial note', () => {
+    it('accepts a slice with a metrics block only when it is under the limit, finished, and carries no partial note', () => {
       expect(trace).toContain(
-        'A search slice is accepted only with positive evidence, read from the response, that it finished: it returns fewer traces than the limit, its `metrics` object has `completedJobs` equal to `totalJobs` with `totalJobs` above zero, and it has no `note` that starts "Partial results:"',
-      )
-      expect(trace).toContain(
-        'the tool adds that note whenever `completedJobs` is below `totalJobs`, even under the limit',
+        'When it has a `metrics` block, a slice is accepted only if it returns fewer traces than the limit, `completedJobs` equals `totalJobs` with `totalJobs` above zero, and it has no `note` that starts "Partial results:"',
       )
     })
 
-    it('makes the class unknown at once for a response with no metrics, which gives no evidence, without splitting', () => {
+    it('accepts an under-limit slice with no metrics block, and gives that class the fixed completeness note', () => {
       expect(trace).toContain(
-        "A response with no `metrics` object, as the tool's `/api/ds/query` path returns, offers no such evidence: its class is `unknown` at once and the slice is not split",
+        "When it has no `metrics` block, as the tool's `/api/ds/query` path returns because it drops the job counts, a slice that returns fewer traces than the limit is accepted, and that class's handoff line carries the fixed note `completeness not reported by the store`; the note does not make the result partial",
+      )
+      expect(trace).not.toContain('A response with no `metrics` object')
+      expect(trace).not.toContain('offers no such evidence')
+    })
+
+    it('never accepts a partial note or unfinished jobs: that class is unknown at once, without splitting', () => {
+      expect(trace).toContain(
+        'A slice that has a `note` starting "Partial results:", or a `metrics` block whose `completedJobs` is below `totalJobs`, is never accepted: its class is `unknown` at once and the slice is not split',
       )
     })
 
-    it('splits a window that hit the limit or has unfinished jobs into halves, recursively, until every slice is accepted', () => {
+    it('splits a slice that returns exactly the limit into halves, recursively, until every slice is accepted', () => {
       expect(trace).toContain(
-        'A slice that returns exactly the limit, or whose `completedJobs` is below `totalJobs`, may be missing traces: split its time window into two halves and re-run each half, recursively, until every slice is accepted',
+        'A slice that returns exactly the limit may be missing traces: split its time window into two halves and re-run each half, recursively, until every slice is accepted',
       )
     })
 
@@ -3195,7 +3200,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
 
     it('makes the class unknown when a slice of the minimum size still hits the limit', () => {
       expect(trace).toContain(
-        "If a slice that is only 15 minutes long is still not accepted, that class's count is `unknown`, and the result is partial",
+        "If a slice that is only 15 minutes long still returns the limit, that class's count is `unknown`, and the result is partial",
       )
     })
 
@@ -3204,19 +3209,34 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
         'Every `search_tempo_traces` call sets `spss` to 100, and no span list is used unless it is shown to be whole',
       )
       expect(trace).toContain(
-        "for each span set of a response, the number of spans returned must equal the matched-span count that the response exposes for it, the span set's `matched` field or the `count()` the query reports",
+        "for each span set of a response, the number of spans returned must equal the `count()` value that the `by(...) | count()` query returns on that span set (a `matched` field on the span set serves when the response has one, as the proxy path's does)",
       )
     })
 
-    it('makes the class or discovery unknown for a span set with fewer spans than matched, or with no count to compare', () => {
+    it('makes the class or discovery unknown for a span set with fewer spans than that value, or with neither value', () => {
       expect(trace).toContain(
-        'A span set with fewer spans than matched, or with no matched count to compare, makes that class or discovery `unknown`',
+        'A span set with fewer spans than that, or with neither value, makes that class or discovery `unknown`',
       )
     })
 
     it('applies the span-set check to the repeated-identical-call search and to the span read that reconciles a discovery', () => {
       expect(trace).toContain(
         'This applies to the `repeated-identical-call` search and to the span read that reconciles a discovery',
+      )
+    })
+
+    it('reads each discovery as one span set per trace and message, so every span set has a count() to compare', () => {
+      expect(trace).toContain(
+        "which runs the discovery's composed selector as `<selector> | by(span:statusMessage) | count() > 0` so that each span set is one trace and message group with its `count()`",
+      )
+    })
+
+    it('lets the class bullet carry the fixed completeness note without making the result partial or adding it to the fixed lines', () => {
+      expect(trace).toContain(
+        'A class or discovery read that was accepted without a `metrics` block ends its line with the fixed note `completeness not reported by the store`',
+      )
+      expect(trace).toContain(
+        'the generic keys and placeholder templates of the `other` items and the fixed notes and lines above',
       )
     })
 
@@ -3339,7 +3359,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       'The comment quotes no recorded text: no span name, status message, error text, tool argument, prompt, output, file path or identifier read from a trace',
     )
     expect(trace).toContain(
-      'It holds only class keys, counts, the fix homes from the file, the confirmed repository names, GitHub run links built from them, the generic keys and placeholder templates of the `other` items and the fixed lines above',
+      'It holds only class keys, counts, the fix homes from the file, the confirmed repository names, GitHub run links built from them, the generic keys and placeholder templates of the `other` items and the fixed notes and lines above',
     )
     expect(trace).toContain(
       'Every repository, run link and diagnostic it names comes from the confirmed list, and it names no unconfirmed repository and gives no count for one',
@@ -3466,6 +3486,12 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
       )
     })
 
+    it('counts a class that carries the completeness note normally, and reports the note beside its count', () => {
+      expect(lookup).toContain(
+        'A class line that carries the note `completeness not reported by the store` counts normally: report the note beside its count, and never skip the class or the day because of it',
+      )
+    })
+
     it('names `gh repo view` nowhere in the lookup, so the visibility command is still stated once', () => {
       expect(lookup).not.toContain('gh repo view')
       expect(observe.split('gh repo view <owner/repo> --json visibility')).toHaveLength(2)
@@ -3540,6 +3566,12 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
       expect(output).toContain('each as "<class key>: <count>", zero included')
     })
 
+    it('lists a class that carries the completeness note with that note after its count', () => {
+      expect(output).toContain(
+        'a class that carries the note `completeness not reported by the store` is listed with that note after its count',
+      )
+    })
+
     it('lists an unknown count as unknown, never as a zero', () => {
       expect(output).toContain('a class whose count is `unknown` is listed as `unknown`, never as zero')
     })
@@ -3601,6 +3633,12 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
 
     it('makes the object the class, and its re-check the day trace result rather than a GitHub read', () => {
       expect(traceKeys).toContain("The object is the class: its re-check is the day's trace result, not a GitHub read")
+    })
+
+    it('counts a class that carries the completeness note like any other', () => {
+      expect(traceKeys).toContain(
+        'A class that carries the note `completeness not reported by the store` counts like any other',
+      )
     })
 
     it('counts only the newest complete report per UTC day', () => {
