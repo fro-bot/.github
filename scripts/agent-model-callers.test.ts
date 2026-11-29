@@ -96,6 +96,12 @@ const AGENT_STEPS: readonly AgentRow[] = [
   },
   {key: 'fro-bot.yaml/fro-bot-remediate/fro-bot-agent', tier: 'act', resolverJob: 'fro-bot-remediate', model: RESOLVED},
   {key: 'fro-bot.yaml/fro-bot-observe/fro-bot-agent', tier: 'act', resolverJob: 'fro-bot-observe', model: RESOLVED},
+  {
+    key: 'fro-bot.yaml/fro-bot-trace-audit/fro-bot-agent',
+    tier: 'act',
+    resolverJob: 'fro-bot-trace-audit',
+    model: RESOLVED,
+  },
   {key: 'survey-repo.yaml/survey-repo/survey-agent', tier: 'act', resolverJob: 'survey-repo', model: RESOLVED},
   {key: 'survey-repo.yaml/survey-repo/survey-agent-retry-1', tier: 'act', resolverJob: 'survey-repo', model: RESOLVED},
   {key: 'survey-repo.yaml/survey-repo/survey-agent-retry-2', tier: 'act', resolverJob: 'survey-repo', model: RESOLVED},
@@ -174,9 +180,9 @@ describe('agent model callers: the classification is total', () => {
     ).toStrictEqual(AGENT_STEPS.map(row => row.key).toSorted())
   })
 
-  it('has nine agent steps: the content job, Remediate, Observe, three survey attempts and three capture steps', () => {
-    expect(AGENT_STEPS).toHaveLength(9)
-    expect(foundAgentSteps()).toHaveLength(9)
+  it('has ten agent steps: the content job, Remediate, Observe, the trace audit, three survey attempts and three capture steps', () => {
+    expect(AGENT_STEPS).toHaveLength(10)
+    expect(foundAgentSteps()).toHaveLength(10)
   })
 
   it('holds a resolver in exactly the jobs the table names, once each', () => {
@@ -186,12 +192,13 @@ describe('agent model callers: the classification is total', () => {
     expect(new Set(foundResolvers()).size).toBe(foundResolvers().length)
   })
 
-  it('classifies Remediate, Observe and every survey attempt as act, and the capture jobs as light', () => {
+  it('classifies Remediate, Observe, the trace audit and every survey attempt as act, and the capture jobs as light', () => {
     const tierOf = (key: string): string | undefined => AGENT_STEPS.find(row => row.key === key)?.tier
 
     for (const key of [
       'fro-bot.yaml/fro-bot-remediate/fro-bot-agent',
       'fro-bot.yaml/fro-bot-observe/fro-bot-agent',
+      'fro-bot.yaml/fro-bot-trace-audit/fro-bot-agent',
       'survey-repo.yaml/survey-repo/survey-agent',
       'survey-repo.yaml/survey-repo/survey-agent-retry-1',
       'survey-repo.yaml/survey-repo/survey-agent-retry-2',
@@ -487,6 +494,7 @@ describe('agent model callers: with only FRO_BOT_MODEL_REVIEW and FRO_BOT_MODEL 
   it.each([
     ['fro-bot.yaml', 'fro-bot-remediate'],
     ['fro-bot.yaml', 'fro-bot-observe'],
+    ['fro-bot.yaml', 'fro-bot-trace-audit'],
     ['survey-repo.yaml', 'survey-repo'],
     ['capture-learnings.yaml', 'capture-learnings'],
     ['capture-patterns.yaml', 'open'],

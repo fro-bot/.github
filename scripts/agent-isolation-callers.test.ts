@@ -56,13 +56,14 @@ function foundAgentJobs(): AgentJob[] {
 describe('isolate-agent: every agent step is isolated and every checkout in its job is unpersisted', () => {
   const agentJobs = foundAgentJobs()
 
-  it('finds the nine agent steps: the content job, Remediate, Observe, three survey attempts and three capture steps', () => {
+  it('finds the ten agent steps: the content job, Remediate, Observe, the trace audit, three survey attempts and three capture steps', () => {
     expect(agentJobs.map(found => found.key).toSorted()).toStrictEqual([
       'capture-learnings.yaml/capture-learnings/agent',
       'capture-patterns.yaml/open/agent',
       'draft-solutions.yaml/draft/agent',
       'fro-bot.yaml/fro-bot-observe/fro-bot-agent',
       'fro-bot.yaml/fro-bot-remediate/fro-bot-agent',
+      'fro-bot.yaml/fro-bot-trace-audit/fro-bot-agent',
       'fro-bot.yaml/fro-bot/fro-bot-agent',
       'survey-repo.yaml/survey-repo/survey-agent',
       'survey-repo.yaml/survey-repo/survey-agent-retry-1',

@@ -10,7 +10,7 @@ origin: docs/brainstorms/2026-11-28-trace-audit-requirements.md
 
 ## Overview
 
-The daily run gets one new agent job, `fro-bot-trace-audit`. It reads the last day's traces for public repositories through the `traces-langfuse` and `traces-grafana` MCP servers. It matches each failure to a committed class list and posts one handoff comment on the daily report issue. Observe reads that comment the same day, reports a Trace Findings section, and tracks recurring classes through its attention list. This plan covers the first of the four features in the origin document.
+The daily run gets one new agent job, `fro-bot-trace-audit`. It reads the last day's traces for public repositories through the `traces-langfuse` and `traces-grafana` MCP servers. It matches each failure to a committed class list and writes one handoff file, which a second job with no agent validates and posts as one comment on the daily report issue. Observe reads that comment the same day, reports a Trace Findings section, and tracks recurring classes through its attention list. This plan covers the first of the four features in the origin document.
 
 ## Problem Frame
 
@@ -35,7 +35,7 @@ Every Fro Bot run exports traces, and nothing reads them. A one-week probe found
 ## Scope Boundaries
 
 - No change to Remediate's or Observe's prompts beyond the trace lookup, the Trace Findings section and the attention-rule clauses.
-- No pre-agent fetch, digest job or trusted publisher. The agent holds the reader token and reads the traces itself.
+- No pre-agent fetch or digest job. The agent holds the reader token and reads the traces itself. A trusted publisher, `fro-bot-trace-audit-publish`, does exist: the agent holds no write credential, and the publisher validates its file and posts it.
 - No TypeScript parser for the class list in Stryker's `mutate` list.
 - No count of trace classes in Improvement Metrics (#3674).
 
@@ -146,14 +146,14 @@ Every Fro Bot run exports traces, and nothing reads them. A one-week probe found
 
 ## Key Technical Decisions
 
-- **Parallel with Remediate.** The trace job has no `needs`, so it runs alongside Remediate. Observe becomes `needs: [fro-bot-remediate, fro-bot-trace-audit]` and keeps `!cancelled()`, so a failed or skipped trace job never blocks it (R1, R11). A serial job would need its own `!cancelled()` and would only add wall time.
+- **Parallel with Remediate.** The trace job has no `needs`, so it runs alongside Remediate. Observe becomes `needs: [fro-bot-remediate, fro-bot-trace-audit, fro-bot-trace-audit-publish]` and keeps `!cancelled()`, so a failed or skipped trace job never blocks it (R1, R11). A serial job would need its own `!cancelled()` and would only add wall time.
 - **The trace job's `if:`** is `(schedule || workflow_dispatch) && inputs.prompt == ''`, the daily-pass gate. A custom-prompt dispatch never runs it, and the agent would drop the remote servers on any other event anyway.
 - **A sibling composite, `traces-mcp-config`.** It takes the raw `OPENCODE_CONFIG` and the token, both through `env:`. It keeps the operator's non-MCP settings and replaces every MCP server entry, in either layout, with exactly `traces-langfuse` and `traces-grafana`. Both are `type: remote`, with a literal `Authorization: Bearer <token>` header built with `jq --arg`, and no `oauth`. It masks the merged value. The job therefore loads only the two trace servers (R2), and the `brokered: 2` proof stays exact.
 - **The class list is `trace-classes.json` at the repo root.** Each entry has a key, a meaning, a query and a fix home. CODEOWNERS gives it to the operator, which satisfies R8's "only the operator adds a class". The agent reads it from the checkout. A plain test checks its shape. No TypeScript parser is added, so no mutation-gate wiring is needed.
 - **Queries name a source.** Each class query is a TraceQL query for Tempo or a Langfuse observation filter, and the entry says which. It is written by service and attribute, so a new trace source needs no change.
 - **The job excludes its own traces.** It drops every span from a `fro-bot-trace-audit` job, so its own refused calls never count. It also drops the `health-reporter-canary` service and the `canary` environment.
 - **Visibility comes before any trace read (R3).**
-  - The candidate list is every non-archived row of `metadata/repos.yaml` in the checkout that is not stored private.
+  - The candidate list is every non-archived row of `metadata/repos.yaml` in the checkout that is not stored private, plus the running repository (`github.repository`, passed in the run context), deduplicated. The running repository is not a registry row, so without it the audit would never count its own traces.
   - The job confirms each candidate with `gh repo view <owner/repo> --json visibility` and keeps only repositories that return `PUBLIC`. This confirmed list is the only input to the trace queries.
   - Every Tempo and Langfuse query carries a repository filter built from the confirmed list. Where a store cannot filter by repository in one query, the job queries once per confirmed repository.
   - Any result whose repository is outside the list is discarded before it is classified.
@@ -161,7 +161,8 @@ Every Fro Bot run exports traces, and nothing reads them. A one-week probe found
   - An unreadable registry, or a failed visibility check on any candidate, gives the fixed line `Result: partial — repository visibility could not be confirmed for every registry repository`, which names none of them and gives no count. An empty confirmed list gives `Result: failed — no public repository confirmed`, never a clean zero.
   - PUBLIC-ONLY applies to the whole handoff before it is posted: every repository, run link and diagnostic it names comes from the confirmed list.
 - **Every class is measured every day.** Each class's own query runs over the full 24-hour window for the confirmed list and is paged until the store reports no more results. Its count is that exhausted read. A read that stops early, hits a store limit, or fails leaves that class's count as `unknown`, and any `unknown` makes the result partial. The Langfuse content reads for the day's top classes add detail to the handoff and never set a count. Only an exhausted read can give a zero.
-- **The handoff heading is `Trace audit handoff — YYYY-MM-DD (UTC)`,** with the run URL on its own line under it, an `Attempt: <run attempt>` line, and one result line: `Result: complete`, `Result: partial — …` or `Result: failed — …`. When no daily report issue is open, the job states its result in its final reply only, as Remediate does for a custom prompt.
+- **A publish job posts the handoff; the agent writes a file.** The agent reads raw trace text written by other runs, so it holds no write credential. Its `github-token` is `${{ github.token }}` with job `permissions: contents: read` (enough for `gh repo view` of a public repository; a private one fails and counts as not public), it posts nothing and writes the handoff to `.trace-audit/handoff.md`, a gitignored workspace directory, which an `if: always()` upload step with no secret uploads as `trace-audit-handoff`. `fro-bot-trace-audit-publish` has `needs: fro-bot-trace-audit`, runs only when that result is `success`, has no agent step and `permissions: contents: read`. It downloads the artifact, validates it (size cap and no NUL byte; the first four lines are the heading, this run's URL, `Attempt:` equal to the audit job's `attempt` output and one allowed `Result:` line, and the file holds exactly one `Result:` line; a fixed `::error::` otherwise), mints a repository-scoped `issues: write` token with `actions/create-github-app-token`, finds the newest open `Daily Fro Bot Report —` issue by `fro-bot` and posts the file as the one comment. With no open report it logs a fixed line, posts nothing and succeeds. Its `posted` output is `true` or `false`. This mirrors the repo's other publish jobs (`capture-learnings-publish`, `open-publish`, `draft-solutions` `publish`, `survey-persist`). The comment's author is the App, so Observe requires `fro-bot[bot]` for the trace handoff while Remediate's rule stays `fro-bot`.
+- **The handoff heading is `Trace audit handoff — YYYY-MM-DD (UTC)`,** with the run URL on its own line under it, an `Attempt: <run attempt>` line, and one result line: `Result: complete`, `Result: partial — …` or `Result: failed — …`. When no daily report issue is open, the publish job posts nothing and Observe reports no handoff comment.
 - **The handoff is bound to the attempt that ran.** The run URL stays the same across reruns. So the trace job exposes the attempt it ran in as a job output (`attempt`, set from `github.run_attempt` in a step before the agent), and Observe receives that output and the job's result.
   - When the result is not `success`, Observe reports `Trace findings: audit job did not succeed; nothing reported.` and reads no comment. An older attempt's `complete` handoff is therefore never credited after a failed rerun.
   - When it is `success`, Observe takes only the comment whose `Attempt:` line equals that output exactly. A successful attempt that posted nothing, because no report was open, matches no comment and gives `no handoff comment found for this run`.
@@ -198,10 +199,12 @@ Every Fro Bot run exports traces, and nothing reads them. A one-week probe found
 flowchart LR
   S[schedule / empty-prompt dispatch] --> R[fro-bot-remediate]
   S --> T[fro-bot-trace-audit]
-  T -->|one handoff comment| I[(daily report issue)]
+  T -->|handoff file artifact| P[fro-bot-trace-audit-publish]
+  P -->|one handoff comment| I[(daily report issue)]
   R -->|one handoff comment| I
   R --> O[fro-bot-observe]
   T --> O
+  P --> O
   O -->|reads both by run URL + author| I
   O -->|Trace Findings section, trace: keys| N[new daily report / attention-tracking issues]
 ```
@@ -278,14 +281,15 @@ flowchart LR
 
 - [ ] **Unit 3: The trace-audit job and its prompt**
 
-**Goal:** Add `fro-bot-trace-audit` to the daily run, with a prompt that reads, classifies and posts one handoff.
+**Goal:** Add `fro-bot-trace-audit` and `fro-bot-trace-audit-publish` to the daily run: an agent that reads, classifies and writes one handoff file, and a no-agent job that validates and posts it.
 
 **Requirements:** R1, R2, R3, R4, R5, R8, R9, R10
 
 **Dependencies:** Units 1, 2
 
 **Files:**
-- Modify: `.github/workflows/fro-bot.yaml` (new job, `TRACE_AUDIT` prompt env, Observe `needs`)
+- Modify: `.github/workflows/fro-bot.yaml` (new agent job, new publish job, `TRACE_AUDIT` prompt env, Observe `needs`)
+- Modify: `.gitignore` (`.trace-audit/`)
 - Test:
   - `scripts/fro-bot-workflow.test.ts`
   - `scripts/knowledge-mcp-callers.test.ts`
@@ -293,11 +297,13 @@ flowchart LR
   - `scripts/agent-model-callers.test.ts`
   - `scripts/agent-isolation-callers.test.ts`
   - `scripts/agent-post-step-credential-guard.test.ts` (its count of exactly seven agent jobs becomes eight)
+  - `scripts/app-token-scope-guard.test.ts` (the publish job's `issues: write` mint joins the census)
+  - `scripts/trace-audit-publish.test.ts` (the two publish `run:` steps under `runStepWithStubs`)
 
 **Approach:**
 - **Steps:** checkout with `persist-credentials: false`, then a step that writes `attempt=${{ github.run_attempt }}` to its output (exposed as the job output `attempt`), then `agent-model` with tier `act`, then `traces-mcp-config`, then the agent.
 - **Agent inputs:**
-  - `github-token` is `FRO_BOT_PAT`, and `auth-json` is the same secret the other agent steps use.
+  - `github-token` is `${{ github.token }}` under job `permissions: contents: read`, and `auth-json` is the same secret the other agent steps use. The job holds no `FRO_BOT_PAT` and no App secret.
   - `model` is `${{ steps.agent-model.outputs.model }}`.
   - `opencode-config` is the `traces-mcp-config` step's output.
   - `isolate-agent: 'true'`, `output-mode: working-dir`, and no `repo-skills`.
@@ -309,12 +315,14 @@ flowchart LR
   - Query Tempo for 24 hours, then read Langfuse content for the top classes' runs.
   - Follow the contract rules.
   - Run every class's own query over the full window, paged to exhaustion, and count per class with public repositories and GitHub run links. A class whose read did not exhaust is `unknown`.
-  - Post the `Attempt:` line with the run attempt.
+  - Write the `Attempt:` line with the run attempt.
   - Report unmatched failures under `other`, with a generic key and a templated query.
-  - Post exactly one comment on the open Daily Fro Bot Report issue with the fixed heading, the run URL line and one result line, even with no findings.
+  - Write the handoff to `.trace-audit/handoff.md` with the fixed heading, the run URL line and one result line, even with no findings, and post nothing.
   - Never quote recorded text.
 - **The partial result** says which reads stopped early. **The failed result** names the read that failed, for example `Result: failed — Tempo search returned 401`.
-- **Observe** gets `needs: [fro-bot-remediate, fro-bot-trace-audit]`.
+- **After the agent,** one `if: always()` step uploads the handoff file as the artifact `trace-audit-handoff`. It holds no secret.
+- **The publish job** is described under Key Technical Decisions. Its `run:` steps take every input through `env:`.
+- **Observe** gets `needs: [fro-bot-remediate, fro-bot-trace-audit, fro-bot-trace-audit-publish]` and the publish job's result and `posted` output in its env.
 
 **Execution note:** Test-first. Pin each prompt sentence before writing it.
 
@@ -323,7 +331,9 @@ flowchart LR
 **Test scenarios:**
 - Happy path: the job's `if` is true for `schedule` and for an empty-prompt `workflow_dispatch`, and false for a custom prompt, `pull_request`, `issues` and `issue_comment`.
 - Happy path: Observe's `needs` contains both jobs and its `if` still has `!cancelled()` and no `success()`.
-- Integration: `TRACES_READER_TOKEN` appears only in the trace job's config step. No other job or step references it, and no post-agent step holds a secret.
+- Integration: `TRACES_READER_TOKEN` appears only in the trace job's config step. No other job or step references it, and no post-agent step in the agent job holds a secret.
+- Integration: the agent job holds neither `FRO_BOT_PAT` nor an App secret; the publish job has no agent step and the only App mint.
+- Happy path: the publish steps, run under `runStepWithStubs`, post a valid file once, reject a wrong run URL, attempt or heading, a missing or oversize file and a second `Result:` line, and post nothing when no report is open.
 - Happy path: the prompt pins the heading, the run-URL line, the three result lines, the one-comment sentence, the PUBLIC rule, the self-exclusion, the canary exclusion, the retry set and the no-write rule.
 - Edge case: the prompt pins the `other` rule. The key is generic, the query has placeholders, and no trace-derived value becomes a key.
 - Edge case: the prompt pins the no-open-report case. The result goes in the final reply and nothing is posted.

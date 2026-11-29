@@ -67,3 +67,6 @@ wiki-lint-report.json
 
 # Build staging dirs; siblings of dist/ so the build output stays on one filesystem
 packages/wiki-write-core/.wiki-write-core-dist-*
+
+# Trace audit handoff: the agent job writes it in the workspace and a later job publishes it; it never reaches a commit.
+.trace-audit/
