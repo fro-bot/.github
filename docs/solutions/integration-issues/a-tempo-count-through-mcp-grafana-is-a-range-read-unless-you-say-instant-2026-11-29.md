@@ -24,7 +24,7 @@ tags:
 
 # A Tempo count through mcp-grafana is a range read unless you say instant
 
-Count with `query_tempo_metrics` using `type: "instant"`. The default, `range`, sums buckets that can start before your window.
+Count with `query_tempo_metrics` using `type: "instant"`. The default, `range`, returns step-aligned buckets whose first one can start before your window, so a sum of them can count spans outside it.
 
 ## Problem
 
@@ -42,7 +42,7 @@ The daily trace audit (#4387) is a job that counts agent failures in Tempo trace
 
 ## Solution
 
-**Counts.** The audit summed the range series, so the first 5-minute bucket (the query's `step`) was counted too. That bucket is aligned down to a boundary before the window starts: the traced query started at 06:38:00Z and its first sample is stamped 06:35:00Z. #4396 makes the prompt name the type (`.github/workflows/fro-bot.yaml:509-512`):
+**Counts.** The range response returned 5-minute buckets (the query's `step`), and the audit's sum included the first one. That bucket is aligned down to a boundary before the window starts: the traced query started at 06:38:00Z and its first sample is stamped 06:35:00Z. #4396 makes the prompt name the type (`.github/workflows/fro-bot.yaml:509-512`):
 
 > runs it through `query_tempo_metrics` with `type: "instant"`, never `range`: a range read sums step buckets whose first bucket starts before the window and can count spans outside it.
 
