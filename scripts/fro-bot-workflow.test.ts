@@ -113,8 +113,8 @@ describe('fro-bot.yaml daily-pass job split', () => {
     expect(agentStep?.with?.['output-mode']).toBeUndefined()
   })
 
-  it('fro-bot-observe waits for both Remediate and the trace audit', () => {
-    expect(observeJob?.needs).toStrictEqual(['fro-bot-remediate', 'fro-bot-trace-audit'])
+  it('fro-bot-observe waits for Remediate, the trace audit and its publisher', () => {
+    expect(observeJob?.needs).toStrictEqual(['fro-bot-remediate', 'fro-bot-trace-audit', 'fro-bot-trace-audit-publish'])
   })
 
   it('content-trigger job if: still excludes schedule and workflow_dispatch (unchanged path)', () => {
@@ -444,12 +444,17 @@ const testRunUrl = 'https://github.com/fro-bot/.github/actions/runs/4242'
 /** What the trace-audit job reports to Observe in the rendered prompt: its result and the attempt it ran in. */
 const testTraceResult = 'success'
 const testTraceAttempt = '3'
+const testPublishResult = 'success'
+const testPosted = 'true'
 const renderStepEnvTemplate = (template: string): string =>
   template.replaceAll(/\$\{\{([\s\S]*?)\}\}/g, (_match, expression: string) =>
     String(
       evaluateExpressionValue(expression, {
         github: {server_url: 'https://github.com', repository: 'fro-bot/.github', run_id: 4242},
-        needs: {'fro-bot-trace-audit': {result: testTraceResult, outputs: {attempt: testTraceAttempt}}},
+        needs: {
+          'fro-bot-trace-audit': {result: testTraceResult, outputs: {attempt: testTraceAttempt}},
+          'fro-bot-trace-audit-publish': {result: testPublishResult, outputs: {posted: testPosted}},
+        },
       }),
     ),
   )
@@ -465,7 +470,12 @@ const composeDailyPassPrompt = (jobName: 'fro-bot-observe' | 'fro-bot-remediate'
   const reference = '$' + '{{ env.TASK_PROMPT }}'
   const runUrlReference = '$' + '{{ env.RUN_URL }}'
   if (!prompt.includes(reference)) throw new TypeError('agent prompt does not embed env.TASK_PROMPT')
-  const traceReferences = ['TRACE_AUDIT_RESULT', 'TRACE_AUDIT_ATTEMPT'].map(name => ({
+  const traceReferences = [
+    'TRACE_AUDIT_RESULT',
+    'TRACE_AUDIT_PUBLISH_RESULT',
+    'TRACE_AUDIT_POSTED',
+    'TRACE_AUDIT_ATTEMPT',
+  ].map(name => ({
     reference: '$' + `{{ env.${name} }}`,
     value: renderStepEnvTemplate(String(step?.env?.[name] ?? '')),
   }))
@@ -2880,7 +2890,11 @@ describe('fro-bot.yaml trace-audit job: wiring', () => {
     expect(observeIf).not.toContain('success()')
   })
 
-  it('runs checkout, attempt, model resolver, config step, then the agent, in that order, with nothing after it', () => {
+  it('has a read-only workflow token and no write permission at all', () => {
+    expect(traceJob?.permissions).toStrictEqual({contents: 'read'})
+  })
+
+  it('runs checkout, attempt, model resolver, config step, the agent, then only the artifact upload', () => {
     const at = (predicate: (step: WorkflowStep) => boolean): number => steps.findIndex(predicate)
     const order = [
       at(step => step.uses?.startsWith('actions/checkout@') === true),
@@ -2893,7 +2907,30 @@ describe('fro-bot.yaml trace-audit job: wiring', () => {
     expect(order).toStrictEqual([...order].toSorted((a, b) => a - b))
     expect(new Set(order).size).toBe(5)
     expect(order.every(index => index >= 0)).toBe(true)
-    expect(agentAt).toBe(steps.length - 1)
+    expect(agentAt).toBe(steps.length - 2)
+  })
+
+  it('uploads the handoff file after the agent, from a step that holds no secret and runs even when the agent fails', () => {
+    const upload = steps[agentAt + 1]
+
+    expect(upload?.uses).toBe('actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a')
+    expect(upload?.if).toBe('always()')
+    expect(upload?.with).toStrictEqual({
+      name: 'trace-audit-handoff',
+      path: `${expression('github.workspace')}/.trace-audit/handoff.md`,
+      'retention-days': 1,
+      'if-no-files-found': 'warn',
+      'include-hidden-files': true,
+    })
+    expect(JSON.stringify(upload)).not.toContain('secrets.')
+    expect(upload?.env).toBeUndefined()
+    expect(upload?.run).toBeUndefined()
+  })
+
+  it('gitignores the handoff directory, so the file never reaches a commit', () => {
+    const ignore = readFileSync(resolve(import.meta.dirname, '../.gitignore'), 'utf8').split('\n')
+
+    expect(ignore).toContain('.trace-audit/')
   })
 
   it('checks out without persisting credentials', () => {
@@ -2948,11 +2985,27 @@ describe('fro-bot.yaml trace-audit job: wiring', () => {
     expect(JSON.stringify(froBotParsed.env ?? {})).not.toContain('TRACES_READER_TOKEN')
   })
 
+  it('holds neither FRO_BOT_PAT nor an App secret anywhere in the agent job, only github.token and the config step secrets', () => {
+    const text = JSON.stringify(traceJob)
+    const secretsUsed = [...text.matchAll(/secrets\.(\w+)/g)]
+      .map(match => match[1])
+      .toSorted((a, b) => (a ?? '').localeCompare(b ?? ''))
+
+    expect(text).not.toContain('FRO_BOT_PAT')
+    expect(text).not.toContain('APPLICATION_')
+    expect(secretsUsed).toStrictEqual([
+      'FRO_BOT_TRACE_TOKEN',
+      'OPENCODE_AUTH_JSON',
+      'OPENCODE_CONFIG',
+      'TRACES_READER_TOKEN',
+    ])
+  })
+
   it('wires auth-json, model and opencode-config to the secret, the resolver and the composite', () => {
     const agent = steps[agentAt]
 
     expect(agent?.uses).toBe(remediateAgent?.uses)
-    expect(agent?.with?.['github-token']).toBe(expression('secrets.FRO_BOT_PAT'))
+    expect(agent?.with?.['github-token']).toBe(expression('github.token'))
     expect(agent?.with?.['auth-json']).toBe(expression('secrets.OPENCODE_AUTH_JSON'))
     expect(agent?.with?.model).toBe(expression('steps.agent-model.outputs.model'))
     expect(agent?.with?.['opencode-config']).toBe(expression('steps.traces-mcp.outputs.opencode-config'))
@@ -2992,11 +3045,11 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
 
   it('is a read-only job with one write and no other duty', () => {
     expect(trace).toContain(
-      "You read the last 24 hours of Fro Bot's traces, match each failure to the committed class list and post one handoff comment",
+      "You read the last 24 hours of Fro Bot's traces, match each failure to the committed class list and write one handoff file",
     )
     expect(trace).toContain('You have no other duty: no oversight report, no remediation, no wiki or knowledge work')
     expect(trace).toContain(
-      'You never write: not to a trace store, a file, a branch, an issue or a pull request. The one handoff comment below is your only write',
+      'You hold no write token and you post nothing: you never write to a trace store, a branch, an issue, a pull request or a comment. Your only write is the handoff file below, which a later job publishes',
     )
   })
 
@@ -3053,7 +3106,13 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       'The candidates are every row whose `onboarding_status` is not `archived` and that is not stored with `private: true`, named `<owner>/<name>`',
     )
     expect(trace).toContain(
-      'Confirm each candidate with `gh repo view <owner/repo> --json visibility`. Keep only a repository that returns PUBLIC; any other result, including an error, means not public',
+      'Confirm each candidate with `gh repo view <owner/repo> --json visibility`. Keep only a repository that returns PUBLIC; any other result means not public',
+    )
+    expect(trace).toContain(
+      'Your GitHub token is read-only and reads public repositories only: it has no access to a private repository, so `gh repo view` of one fails with a not-found or could-not-resolve error, and that repository is not public, which is not a failed check',
+    )
+    expect(trace).toContain(
+      'a failed check is any other error: a network failure, a rate limit, a server error or a rejected token',
     )
     expect(trace).toContain(
       'The kept repositories are the confirmed list, and nothing else is ever queried, counted or named',
@@ -3068,7 +3127,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     const partial = 'Result: partial — repository visibility could not be confirmed for every registry repository'
 
     expect(trace).toContain(
-      `If the registry cannot be read, or the check failed with an error for any candidate, the result line is exactly "${partial}", which names none of them and gives no count`,
+      `If the registry cannot be read, or the check failed for any candidate (a failed check is any other error: a network failure, a rate limit, a server error or a rejected token), the result line is exactly "${partial}", which names none of them and gives no count`,
     )
     expect(trace).toContain('An unreadable registry also means you read no trace')
     expect(trace.split(partial)).toHaveLength(2)
@@ -3342,19 +3401,27 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     }
   })
 
-  it('posts exactly one comment on the open daily report, headed, with the run URL and the attempt', () => {
+  it('writes the handoff to a file in the workspace and posts nothing, leaving the report lookup to the publisher', () => {
     expect(trace).toContain(
-      'Post exactly one comment on the open Daily Fro Bot Report issue, even when you found nothing. It is the single comment your response protocol allows, not an extra one',
+      'Write the handoff to the file `.trace-audit/handoff.md` in the workspace (create the directory), even when you found nothing, and post nothing',
     )
     expect(trace).toContain(
-      '--state open --author fro-bot --search "Daily Fro Bot Report in:title" --json url,number,title',
+      'A later job, which holds the write token and runs no agent, validates the file and posts it as the one comment on the open Daily Fro Bot Report issue; finding that issue, or finding none open, is its job, not yours',
     )
+    expect(trace).not.toContain('Post exactly one comment')
+    expect(trace).not.toContain('--search "Daily Fro Bot Report in:title"')
+  })
+
+  it('heads the file, with the run URL and the attempt', () => {
     expect(trace).toContain('Head the comment "Trace audit handoff — YYYY-MM-DD (UTC)"')
     expect(trace).toContain(
       "put this run's URL (Workflow run URL in <run_context>) on a line of its own directly under that heading",
     )
     expect(trace).toContain(
       'Then give a line "Attempt: <run attempt>" with the Run attempt in <run_context>, then exactly one result line',
+    )
+    expect(trace).toContain(
+      'The first four lines of the file are these four lines, in this order, and nothing else is a `Result:` line',
     )
   })
 
@@ -3379,7 +3446,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
 
   it('quotes no recorded text and names only confirmed repositories, runs and diagnostics', () => {
     expect(trace).toContain(
-      'The comment quotes no recorded text: no span name, status message, error text, tool argument, prompt, output, file path or identifier read from a trace',
+      'The file quotes no recorded text: no span name, status message, error text, tool argument, prompt, output, file path or identifier read from a trace',
     )
     expect(trace).toContain(
       'It holds only class keys, counts, the fix homes from the file, the confirmed repository names, GitHub run links built from them, the generic keys and placeholder templates of the `other` items and the fixed notes and lines above',
@@ -3389,10 +3456,8 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     )
   })
 
-  it('posts nothing when no report is open, and says the result in the final reply instead', () => {
-    expect(trace).toContain(
-      'If no Daily Fro Bot Report issue is open, or the lookup fails, post nothing and give the heading, the run URL line, the Attempt line and the result line in your final reply instead',
-    )
+  it('leaves the no-open-report case to the publisher, which posts nothing then', () => {
+    expect(trace).toContain('you do not look for the report or post, whether or not one is open')
   })
 
   it('carries none of the Remediate, Observe or knowledge duties', () => {
@@ -3431,20 +3496,22 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
     partial: 'Trace findings: partial (handoff comment <URL>).',
     failed: 'Trace findings: failed (handoff comment <URL>).',
     noComment: 'Trace findings: no handoff comment found for this run.',
-    notFroBot: 'Trace findings: handoff comment not by fro-bot; ignored.',
+    notFroBot: 'Trace findings: handoff comment not by fro-bot[bot]; ignored.',
     incomplete: 'Trace findings: handoff lookup incomplete; nothing reported.',
     didNotSucceed: 'Trace findings: audit job did not succeed; nothing reported.',
   }
 
   describe('the inputs Observe is handed', () => {
-    it("takes the trace job's result and attempt from needs, in its agent step env", () => {
+    it("takes the trace job's result and attempt and the publish job's result and posted flag from needs", () => {
       expect(observeAgent?.env?.TRACE_AUDIT_RESULT).toBe(`${open} needs.fro-bot-trace-audit.result }}`)
       expect(observeAgent?.env?.TRACE_AUDIT_ATTEMPT).toBe(`${open} needs.fro-bot-trace-audit.outputs.attempt }}`)
+      expect(observeAgent?.env?.TRACE_AUDIT_PUBLISH_RESULT).toBe(`${open} needs.fro-bot-trace-audit-publish.result }}`)
+      expect(observeAgent?.env?.TRACE_AUDIT_POSTED).toBe(`${open} needs.fro-bot-trace-audit-publish.outputs.posted }}`)
     })
 
     it('renders both into the prompt, outside the run context, whose wording is unchanged', () => {
       expect(observe).toContain(
-        `<trace_audit_context> Trace audit job result: ${testTraceResult} Trace audit attempt: ${testTraceAttempt} </trace_audit_context>`,
+        `<trace_audit_context> Trace audit job result: ${testTraceResult} Trace audit publish result: ${testPublishResult} Trace audit posted: ${testPosted} Trace audit attempt: ${testTraceAttempt} </trace_audit_context>`,
       )
       expect(observe).toContain(`<run_context> Workflow run URL: ${testRunUrl} </run_context>`)
     })
@@ -3473,11 +3540,13 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
       expect(lookup).toContain("Before you create today's report, read this run's trace audit handoff")
     })
 
-    it('reads no comment unless the trace job result is exactly success', () => {
+    it('reads no comment unless the trace job and the publish job both succeeded', () => {
       expect(lookup).toContain(
-        'Unless the trace audit job result is exactly `success`, read no comment and use the last of the eight lines below',
+        'Unless the trace audit job result and the trace audit publish result are both exactly `success`, read no comment and use the last of the eight lines below',
       )
-      expect(lookup).toContain(`"${lines.didNotSucceed}" when the trace audit job result is not \`success\``)
+      expect(lookup).toContain(
+        `"${lines.didNotSucceed}" when the trace audit job result or the trace audit publish result is not \`success\``,
+      )
       expect(lookup.lastIndexOf('"Trace findings:')).toBe(lookup.indexOf(`"${lines.didNotSucceed}"`))
     })
 
@@ -3487,7 +3556,10 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
       )
       expect(lookup).toContain('A comment from any other attempt is not the handoff')
       expect(lookup).toContain('Take the newest if several do')
-      expect(lookup).toContain("Read the comment's `user.login` from the GitHub API: it must be exactly `fro-bot`")
+      expect(lookup).toContain(
+        "Read the comment's `user.login` from the GitHub API: it must be exactly `fro-bot[bot]`, the App that publishes the handoff",
+      )
+      expect(lookup).not.toContain('it must be exactly `fro-bot`')
       expect(lookup).toContain(
         "on the open daily report and on the newest daily report older than today's (open or closed)",
       )
@@ -3551,15 +3623,30 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
 
     it('keeps no comment found, not by fro-bot and incomplete apart, with no URL on the last two', () => {
       expect(lookup).toContain(
-        `"${lines.noComment}" when the search completed and no comment carries this run's URL with that attempt (the audit job posted none, for instance because no report was open)`,
+        `"${lines.noComment}" when the trace audit posted value is not \`true\`, or when the search completed and no comment carries this run's URL with that attempt (the publish job posted none, for instance because no report was open)`,
       )
       expect(lookup).toContain(
-        `"${lines.notFroBot}" when the author of the newest comment that carries it was read and is not exactly \`fro-bot\`, and name no URL on that line`,
+        `"${lines.notFroBot}" when the author of the newest comment that carries it was read and is not exactly \`fro-bot[bot]\`, and name no URL on that line`,
       )
       expect(lookup).toContain(
         `"${lines.incomplete}" when a read of the report issues or of their comments failed or came back partial, or the author of a comment that carries this run's URL cannot be read, and name no URL on that line`,
       )
-      expect(lookup).toContain('An incomplete lookup is never reported as no comment found or as not by `fro-bot`')
+      expect(lookup).toContain('An incomplete lookup is never reported as no comment found or as not by `fro-bot[bot]`')
+    })
+
+    it('reads no comment when the publish job posted nothing, before it searches for one', () => {
+      expect(lookup).toContain(
+        'When the trace audit posted value is not `true`, the publish job posted nothing: read no comment and use the no-comment line',
+      )
+      expect(lookup.indexOf('the publish job posted nothing')).toBeLessThan(
+        lookup.indexOf('Otherwise find the handoff comment'),
+      )
+    })
+
+    it('keeps the remediation lookup author rule as fro-bot', () => {
+      expect(observe).toContain(
+        "Read the comment's `user.login` from the GitHub API: it must be exactly `fro-bot`; if it differs, the comment is not the handoff, and if you cannot read it, the lookup is incomplete and you stage nothing",
+      )
     })
 
     it('credits nothing from an older attempt after a failed rerun, and nothing after a successful rerun that posted none', () => {
@@ -3723,5 +3810,102 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
         expect(trace, phrase).not.toContain(phrase)
       }
     })
+  })
+})
+
+describe('fro-bot.yaml trace-audit publish job: the only writer, with no agent', () => {
+  const publishJob = froBotParsed.jobs['fro-bot-trace-audit-publish']
+  const steps = publishJob?.steps ?? []
+  const open = '$' + '{{'
+  const expression = (body: string): string => `${open} ${body} }}`
+  const stepById = (id: string): WorkflowStep | undefined => steps.find(step => step.id === id)
+
+  it('needs the trace job and runs only when it succeeded', () => {
+    expect(publishJob?.needs).toBe('fro-bot-trace-audit')
+    for (const [result, expected] of [
+      ['success', true],
+      ['failure', false],
+      ['skipped', false],
+      ['cancelled', false],
+    ] as const) {
+      expect(evaluateExpression(String(publishJob?.if ?? ''), {needs: {'fro-bot-trace-audit': {result}}}), result).toBe(
+        expected,
+      )
+    }
+  })
+
+  it('has job-level contents: read and no other permission', () => {
+    expect(publishJob?.permissions).toStrictEqual({contents: 'read'})
+  })
+
+  it('has no agent step, and neither FRO_BOT_PAT nor the reader token anywhere', () => {
+    const text = JSON.stringify(publishJob)
+
+    expect(steps.some(step => step.uses?.startsWith('fro-bot/agent@') === true)).toBe(false)
+    expect(text).not.toContain('FRO_BOT_PAT')
+    expect(text).not.toContain('TRACES_READER_TOKEN')
+    expect(text).not.toContain('OPENCODE_')
+  })
+
+  it('downloads, validates, mints, then publishes, in that order', () => {
+    expect(steps.map(step => step.id)).toStrictEqual(['download', 'validate', 'app-token', 'publish'])
+    expect(stepById('download')?.uses).toBe('actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c')
+    expect(stepById('download')?.with).toStrictEqual({
+      name: 'trace-audit-handoff',
+      path: `${expression('runner.temp')}/trace-handoff`,
+    })
+  })
+
+  it('validates against this run URL and the trace job attempt, through env only', () => {
+    const validate = stepById('validate')
+
+    expect(validate?.env).toStrictEqual({
+      RUN_URL: `${expression('github.server_url')}/${expression('github.repository')}/actions/runs/${expression(
+        'github.run_id',
+      )}`,
+      EXPECTED_ATTEMPT: expression('needs.fro-bot-trace-audit.outputs.attempt'),
+      HANDOFF_FILE: `${expression('runner.temp')}/trace-handoff/handoff.md`,
+    })
+    expect(String(validate?.run)).not.toContain(open)
+    expect(String(validate?.run)).not.toContain('secrets.')
+  })
+
+  it('mints a repository-scoped token with issues: write and nothing else, from the App secrets', () => {
+    const mint = stepById('app-token')
+
+    expect(mint?.uses).toBe('actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc')
+    expect(mint?.with).toStrictEqual({
+      'client-id': expression('secrets.APPLICATION_ID'),
+      'private-key': expression('secrets.APPLICATION_PRIVATE_KEY'),
+      repositories: expression('github.event.repository.name'),
+      'permission-issues': 'write',
+    })
+  })
+
+  it('hands the minted token only to the publish step, through env, with no expression in run', () => {
+    const publish = stepById('publish')
+
+    expect(publish?.env).toStrictEqual({
+      GH_TOKEN: expression('steps.app-token.outputs.token'),
+      REPOSITORY: expression('github.repository'),
+      HANDOFF_FILE: `${expression('runner.temp')}/trace-handoff/handoff.md`,
+    })
+    expect(String(publish?.run)).not.toContain(open)
+    expect(JSON.stringify(steps.filter(step => step.id !== 'publish'))).not.toContain('steps.app-token')
+  })
+
+  it('exposes whether it posted, for Observe', () => {
+    expect(publishJob?.outputs).toStrictEqual({posted: expression('steps.publish.outputs.posted')})
+  })
+
+  it('lets Observe run whatever the publisher does: !cancelled() stays and success() is absent', () => {
+    const observeIf = String(froBotParsed.jobs['fro-bot-observe']?.if ?? '')
+
+    expect(observeIf).toContain('!cancelled()')
+    expect(observeIf).not.toContain('success()')
+  })
+
+  it('is the only job that holds the App secrets next to the trace handoff, and the trace agent job holds none', () => {
+    expect(JSON.stringify(froBotParsed.jobs['fro-bot-trace-audit'])).not.toContain('APPLICATION_')
   })
 })
