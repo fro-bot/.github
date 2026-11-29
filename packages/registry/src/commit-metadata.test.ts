@@ -734,12 +734,112 @@ describe('commitMetadata API', () => {
     expect((error as CommitMetadataError).remediation).toContain('maxRetries')
   })
 
-  it('propagates non-conflict API errors directly', async () => {
-    const octokit = mockOctokit({
-      createOrUpdateFileContents: async () => {
-        throw Object.assign(new Error('Internal Server Error'), {status: 500})
-      },
+  it.each([500, 502, 503, 504])('retries a transient %i on the file read then commits', async status => {
+    const getContent = vi
+      .fn<NonNullable<MockOverrides['getContent']>>()
+      .mockRejectedValueOnce(Object.assign(new Error('Server Error'), {status}))
+      .mockResolvedValue({
+        data: {type: 'file' as const, sha: 'abc123', content: encode({version: 1}), encoding: 'base64'},
+      })
+    const createSpy = vi
+      .fn<NonNullable<MockOverrides['createOrUpdateFileContents']>>()
+      .mockResolvedValue({data: {commit: {sha: 'after-5xx-sha'}}})
+    const octokit = mockOctokit({getContent, createOrUpdateFileContents: createSpy})
+
+    const result = await commitMetadata({
+      path: 'metadata/repos.yaml',
+      message: '5xx read retry test',
+      mutator: () => ({version: 2}),
+      octokit,
     })
+
+    expect(result).toEqual({committed: true, sha: 'after-5xx-sha', attempts: 2})
+    expect(getContent).toHaveBeenCalledTimes(2)
+    expect(createSpy).toHaveBeenCalledOnce()
+  })
+
+  it('retries a transient 5xx on the branch read then commits', async () => {
+    const getBranch = vi
+      .fn<NonNullable<MockOverrides['getBranch']>>()
+      .mockRejectedValueOnce(Object.assign(new Error('Service Unavailable'), {status: 503}))
+      .mockResolvedValue({data: {name: 'data', protected: false, protection: {enabled: false}}})
+    const octokit = mockOctokit({getBranch})
+
+    const result = await commitMetadata({
+      path: 'metadata/repos.yaml',
+      message: '5xx branch read retry test',
+      mutator: () => ({version: 2}),
+      octokit,
+      bootstrapDataBranch: async () => ({created: false, ref: 'refs/heads/data', sha: 'data-sha'}),
+    })
+
+    expect(result.committed).toBe(true)
+    expect(result.attempts).toBe(2)
+  })
+
+  it('surfaces the original 5xx once maxRetries are spent on the read', async () => {
+    const serverError = Object.assign(new Error('Internal Server Error'), {status: 500})
+    const getContent = vi.fn<NonNullable<MockOverrides['getContent']>>(async () => {
+      throw serverError
+    })
+    const createSpy = vi.fn<NonNullable<MockOverrides['createOrUpdateFileContents']>>()
+    const octokit = mockOctokit({getContent, createOrUpdateFileContents: createSpy})
+
+    const error = await commitMetadata({
+      path: 'metadata/repos.yaml',
+      message: 'error test',
+      maxRetries: 3,
+      mutator: () => ({version: 2}),
+      octokit,
+    }).catch((error: unknown) => error)
+
+    expect(error).toBe(serverError)
+    expect(getContent).toHaveBeenCalledTimes(3)
+    expect(createSpy).not.toHaveBeenCalled()
+  })
+
+  it.each([500, 502, 503, 504])(
+    'stops as unconfirmed when the write lands and then fails with %i, without a replay',
+    async status => {
+      // The mock applies the update first, then throws, as GitHub does when a write lands but the
+      // response is lost: every later read sees the new content and sha.
+      let stored = {sha: 'abc123', content: encode({version: 1})}
+      const getContent = vi.fn<NonNullable<MockOverrides['getContent']>>(async () => ({
+        data: {type: 'file' as const, sha: stored.sha, content: stored.content, encoding: 'base64'},
+      }))
+      const createSpy = vi.fn<NonNullable<MockOverrides['createOrUpdateFileContents']>>(async params => {
+        stored = {sha: 'landed-sha', content: params.content}
+        throw Object.assign(new Error('secret upstream response body'), {status})
+      })
+      const mutator = vi.fn(() => ({version: 2}))
+      const octokit = mockOctokit({getContent, createOrUpdateFileContents: createSpy})
+
+      const error = await commitMetadata({
+        path: 'metadata/repos.yaml',
+        message: 'unconfirmed test',
+        maxRetries: 3,
+        mutator,
+        octokit,
+      }).catch((error: unknown) => error)
+
+      expect(error).toBeInstanceOf(CommitMetadataError)
+      expect((error as CommitMetadataError).code).toBe('SERVER_ERROR_UNCONFIRMED')
+      expect((error as CommitMetadataError).message).toContain('may have landed')
+      expect((error as CommitMetadataError).message).toContain('data')
+      expect((error as CommitMetadataError).message).not.toContain('secret upstream response body')
+      expect((error as CommitMetadataError).remediation).toContain('before re-running')
+      expect((error as CommitMetadataError).remediation).not.toContain('secret upstream response body')
+      expect(mutator).toHaveBeenCalledOnce()
+      expect(createSpy).toHaveBeenCalledOnce()
+      expect(getContent).toHaveBeenCalledOnce()
+    },
+  )
+
+  it.each([400, 422, 501])('propagates a %i without retrying', async status => {
+    const createSpy = vi.fn<NonNullable<MockOverrides['createOrUpdateFileContents']>>(async () => {
+      throw Object.assign(new Error('Not retryable'), {status})
+    })
+    const octokit = mockOctokit({createOrUpdateFileContents: createSpy})
 
     await expect(
       commitMetadata({
@@ -748,6 +848,7 @@ describe('commitMetadata API', () => {
         mutator: () => ({version: 2}),
         octokit,
       }),
-    ).rejects.toThrow('Internal Server Error')
+    ).rejects.toThrow('Not retryable')
+    expect(createSpy).toHaveBeenCalledOnce()
   })
 })
