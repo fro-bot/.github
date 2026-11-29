@@ -511,6 +511,77 @@ describe('the no-receipt diagnostic reads the recorded run', () => {
   })
 })
 
+describe('a diagnostic that observed the run is kept', () => {
+  const flagged: DispatchItem = {
+    ...pendingItem(),
+    status: 'needs-attention',
+    needsAttentionReason: 'no-receipt',
+    noReceiptDiagnostic: 'run-observed-no-receipt',
+    correlationId: 'c0'.repeat(10),
+    nonceHash: 'a'.repeat(64),
+    epoch: 0,
+    runId: 4242,
+  }
+
+  it.each([
+    ['times out', async () => Promise.reject(new Error('timeout'))],
+    ['is not found', async () => Promise.reject(new Error('404'))],
+    ['reads as unfinished', async () => undefined],
+  ])('skips every further run read, so a run that later %s cannot overwrite it', async (_name, conclusion) => {
+    const {goalIssue, comments} = openGoal([flagged])
+    const {octokit, written} = fakeOctokit(comments)
+    const read = vi.fn(conclusion)
+
+    const result = await runTrack({
+      ...trackInput(octokit, goalIssue, RECEIPT_SLA_MS * 5),
+      getRunConclusion: read,
+    })
+
+    expect(read).not.toHaveBeenCalled()
+    expect(result.counts.idempotentNoop).toBe(1)
+    expect(written).toStrictEqual([])
+    expect(latestItems(comments)[0]).toStrictEqual(flagged)
+  })
+
+  it('still upgrades the conservative default once the recorded run is observed', async () => {
+    const waiting: DispatchItem = {...flagged, noReceiptDiagnostic: 'dispatch-accepted-no-receipt'}
+    const {goalIssue, comments} = openGoal([waiting])
+    const {octokit} = fakeOctokit(comments)
+    const read = vi.fn(async () => 'success' as const)
+
+    await runTrack({...trackInput(octokit, goalIssue, RECEIPT_SLA_MS * 5), getRunConclusion: read})
+
+    expect(read).toHaveBeenCalledExactlyOnceWith(TARGET, 4242)
+    expect(latestItems(comments)[0]).toMatchObject({noReceiptDiagnostic: 'run-observed-no-receipt'})
+  })
+})
+
+describe('a confirm write that loses its compare-and-swap after GitHub returned a run', () => {
+  it('leaves the persisted item at intent with no run ID and no epoch, counts casDeferred and sends no second dispatch', async () => {
+    const {comments} = approvedGoal()
+    const {octokit} = fakeOctokit(comments)
+    const createWorkflowDispatch = vi.fn(async (_params: DispatchParams) => {
+      // Another writer edits the marker between the intent write and the confirm write.
+      const latest = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+      if (latest === null) throw new TypeError('the intent write left no marker')
+      const marker = comments.find(c => c.id === 2)
+      if (marker !== undefined)
+        marker.body = buildMarkerComment({...latest.state, goal: 'goal-1-edited', markerHash: ''})
+      return {runId: 4242}
+    })
+
+    const result = await runDispatch(dispatchInput(octokit, createWorkflowDispatch))
+
+    expect(result.counts).toMatchObject({dispatched: 0, casDeferred: 1})
+    expect(createWorkflowDispatch).toHaveBeenCalledTimes(1)
+    const [item] = latestItems(comments)
+    expect(item).toMatchObject({status: 'intent'})
+    expect(item?.intentAt).toBeTypeOf('number')
+    expect(item).not.toHaveProperty('runId')
+    expect(item).not.toHaveProperty('epoch')
+  })
+})
+
 describe('track keeps intentAt and runId on every state it writes', () => {
   const NONCE = 'n'.repeat(43)
   const CORRELATION = 'c0'.repeat(10)

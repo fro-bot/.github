@@ -837,7 +837,8 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
     // Diagnostic-only annotation (R1/R3/R4): the recorded run is read ONLY for
     // an item that just became `needs-attention`/`no-receipt` and has a
     // `runId`, and only to upgrade the conservative default when that run is
-    // observed completed. This NEVER changes terminal/non-terminal state — the item
+    // observed completed; once observed it is kept and the run is not read again.
+    // This NEVER changes terminal/non-terminal state — the item
     // stays `needs-attention` either way — and a missing/failed lookup is
     // never read as proof the worker never ran; it keeps the conservative
     // default instead.
@@ -845,6 +846,8 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
       preItemsWithSla.map(async item => {
         if (item.status !== 'needs-attention' || item.needsAttentionReason !== 'no-receipt') return item
         if (item.correlationId === undefined) return item
+        // A run already observed stays observed: a later timeout or 404 must not overwrite it with the default.
+        if (item.noReceiptDiagnostic === 'run-observed-no-receipt') return item
 
         // An item that recorded no run (a 204, or dispatched before the field) has none to read: the conservative default.
         const runConclusion =

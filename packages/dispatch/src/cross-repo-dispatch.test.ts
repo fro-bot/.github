@@ -2478,13 +2478,14 @@ function mockOctokitForGoal(goalIssue: OpenGoalIssue, overrides: Parameters<type
 }
 
 describe('runTrack — run-lookup is diagnostic-only, never authoritative', () => {
-  it('a dispatched item with no receipt and pre-SLA is untouched — run-lookup is not consulted at all', async () => {
+  it('a dispatched item with no receipt and pre-SLA is untouched — the recorded run is not read at all', async () => {
     const item: DispatchItem = {
       id: 'item-1',
       target: TARGET_A,
       promptHash: 'h',
       status: 'dispatched',
       correlationId: 'c1',
+      runId: 4242,
       epoch: 0,
     }
     const goalIssue = makeOpenGoal({goal: 'g', items: [item], markerHash: ''})
@@ -2502,6 +2503,7 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     // run-lookup is never called — it only fires once an item is already
     // needs-attention/no-receipt.
     expect(getRunConclusion).not.toHaveBeenCalled()
+    expect(result.counts.idempotentNoop).toBe(1)
     expect(result.counts.itemsCompleted).toBe(0)
     expect(result.counts.itemsFailed).toBe(0)
     expect(result.counts.goalsClosed).toBe(0)
@@ -2600,20 +2602,29 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
       promptHash: 'h',
       status: 'dispatched',
       correlationId: 'c1',
+      runId: 4242,
       epoch: 0,
     }
     const goalIssue = makeOpenGoal({goal: 'g', items: [item], markerHash: ''})
-    const {octokit} = mockOctokitForGoal(goalIssue)
+    const {octokit, comments} = mockOctokitForGoal(goalIssue)
+    const getRunConclusion = vi.fn(async () => 'failure' as const)
     const result = await runTrack({
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      getRunConclusion: async () => 'failure',
+      getRunConclusion,
       now: () => RECEIPT_SLA_MS + 1,
     })
+    expect(getRunConclusion).toHaveBeenCalledExactlyOnceWith(TARGET_A, 4242)
     expect(result.counts.itemsFailed).toBe(0)
     expect(result.counts.itemsNeedsAttention).toBe(1)
+    const markerComment = comments.find(c => c.body.includes('cross-repo-dispatch'))
+    const marker = markerComment === undefined ? null : extractMarker(markerComment.body)
+    const updatedItem = marker?.state.items.find(candidate => candidate.id === 'item-1')
+    expect(updatedItem?.status).toBe('needs-attention')
+    expect(updatedItem?.needsAttentionReason).toBe('no-receipt')
+    expect(updatedItem?.noReceiptDiagnostic).toBe('run-observed-no-receipt')
   })
 
   it('gate-blocked item resolves to blocked without ever consulting run-lookup', async () => {
