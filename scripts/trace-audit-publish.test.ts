@@ -108,6 +108,38 @@ function contextCost(options: {unknownFor?: string} = {}): string[] {
   ]
 }
 
+/**
+ * A Dispatches section as the trace job writes it: its own status line, then one row per item (goal link, item ID,
+ * target, state, run link or `-`, outcome word), an `intent` row with its age. A forty-row section is the largest the
+ * prompt allows.
+ */
+function dispatches(options: {rows?: number} = {}): string[] {
+  const outcomes = [
+    'answered',
+    'no-run-found',
+    'ambiguous',
+    'no-model-call',
+    'delivered',
+    'credential-refused',
+    'edited-not-delivered',
+    'no-edit-calls',
+    'unknown',
+  ]
+  const rows = Array.from({length: options.rows ?? 3}, (_, index) => {
+    const intent = index % 4 === 3
+    const run = intent ? '-' : `https://github.com/fro-bot/dashboard/actions/runs/${26_000_000_000 + index}`
+    const state = intent ? 'intent (2h 5m)' : 'needs-attention'
+    return `| https://github.com/fro-bot/.github/issues/${4359 + index} | item-${index + 1} | fro-bot/dashboard | ${state} | ${run} | ${outcomes[index % outcomes.length]} |`
+  })
+  return [
+    '### Dispatches',
+    'Status: complete',
+    '| Goal | Item | Target | State | Run | Outcome |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...rows,
+  ]
+}
+
 function handoffFile(content: string | Buffer): string {
   const dir = scratch()
   const file = join(dir, 'handoff.md')
@@ -299,6 +331,41 @@ describe('the validate step', () => {
     expect(result.stdout).toBe('')
   })
 
+  it('accepts a handoff with Classes, Context and Cost and Dispatches under the size cap', () => {
+    const file = handoffFile(body({extra: [...contextCost(), ...dispatches({rows: 40})].join('\n')}))
+    const result = validate(file)
+
+    expect(Buffer.byteLength(readFileSync(file))).toBeLessThan(60_000)
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+  })
+
+  it('builds a Dispatches fixture the prompt describes: its own status line first, the six columns, an intent row with its age', () => {
+    const lines = dispatches({rows: 4})
+
+    expect(lines.slice(0, 2)).toStrictEqual(['### Dispatches', 'Status: complete'])
+    expect(lines[2]).toBe('| Goal | Item | Target | State | Run | Outcome |')
+    expect(lines.at(-1)).toContain('| intent (2h 5m) | - |')
+    expect(lines.some(line => line.startsWith('Result:'))).toBe(false)
+  })
+
+  it('rejects a Result line inside the Dispatches section', () => {
+    const lines = dispatches()
+    lines.splice(4, 0, 'Result: complete')
+    const result = validate(handoffFile(body({extra: [...contextCost(), ...lines].join('\n')})))
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toBe('::error::trace-audit-publish: the file does not hold exactly one result line\n')
+    expect(result.stdout).toBe('')
+  })
+
+  it('does not take the Dispatches status line for a result line', () => {
+    const lines = dispatches()
+    lines[1] = 'Status: partial — a run had not completed'
+
+    expect(validate(handoffFile(body({extra: [...contextCost(), ...lines].join('\n')}))).status).toBe(0)
+  })
+
   it('does not take the section status line for a result line', () => {
     const extra = contextCost({unknownFor: 'survey-repo'}).join('\n')
 
@@ -342,6 +409,21 @@ describe('the publish step', () => {
 
   it('posts a handoff with a Context and Cost section unchanged', () => {
     const content = body({extra: contextCost().join('\n')})
+    const result = publish(handoffFile(content), {
+      list: reports({
+        url: REPORT_NEW,
+        title: 'Daily Fro Bot Report — 2026-11-28 (UTC)',
+        createdAt: '2026-11-28T00:10:00Z',
+      }),
+    })
+
+    expect(result.status).toBe(0)
+    expect(result.posted).toBe(content)
+    expect(result.outputs).toStrictEqual({posted: 'true'})
+  })
+
+  it('posts a handoff with Context and Cost and Dispatches sections unchanged', () => {
+    const content = body({extra: [...contextCost(), ...dispatches()].join('\n')})
     const result = publish(handoffFile(content), {
       list: reports({
         url: REPORT_NEW,
