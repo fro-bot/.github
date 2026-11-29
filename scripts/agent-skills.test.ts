@@ -280,6 +280,47 @@ describe('the cross-repo-program skill: a start from a program proposal', () => 
     expect(flat).toContain('If any of that fails, stop and create nothing')
   })
 
+  // The skill is prose, so its rules are pinned as wording, as the other skill tests do.
+  it("derives part0 from the dispatch the tracker sends: each member's fro-bot.yaml at the dispatcher ref, evaluated for a prompt-only workflow_dispatch", () => {
+    expect(flat).toContain(
+      "Before you open the start pull request, derive `part0` from the dispatch the tracker actually sends: for each repository in the program entry's own `repos`, read that repository's `.github/workflows/fro-bot.yaml` at the ref the dispatcher sends, `TARGET_WORKFLOW_REF` in `packages/dispatch/src/dispatch-model.ts` (`main`), not at the repository's default branch, and evaluate it for a `workflow_dispatch` that carries only the `prompt` input, with no mode and no correlation ID.",
+    )
+    expect(flat).not.toContain('at its default branch and evaluate it')
+    expect(flat).toContain("list every member that needs Part 0 in the program entry's `part0`")
+    expect(flat).toContain("never take the list from the proposal's text")
+  })
+
+  it('judges the reached agent step by its effective output-mode, whatever the job is named', () => {
+    expect(flat).toContain(
+      "A member needs Part 0 unless that exact dispatch reaches an agent step whose effective `output-mode` is `branch-pr`; the job's name does not matter, the resolved `output-mode` of the step it reaches does",
+    )
+  })
+
+  it('applies the defaults of inputs the dispatch omits: an omitted input that defaults to branch-pr counts, a route that needs an explicit override does not', () => {
+    expect(flat).toContain(
+      "Apply the declared default of every input the dispatch omits: an omitted `output-mode` that defaults to `branch-pr` counts, as in this repository's `fro-bot-remediate`, and a route that needs an explicit `output-mode` override does not",
+    )
+  })
+
+  it('does not count an autoheal-only or mode-gated branch-pr route, because a parity prompt would fall through to the working directory', () => {
+    expect(flat).toContain(
+      'A `branch-pr` route that only the autoheal path or a mode input reaches does not count, because a parity prompt would fall through to `working-dir`',
+    )
+  })
+
+  it("checks only the entry's own confirmed-public repos, the only names part0 accepts, and lists no other member", () => {
+    expect(flat).toContain(
+      'Those `repos` are the confirmed public repositories, and `part0` accepts only those names, so config validation fails a `part0` entry outside them',
+    )
+    expect(flat).toContain("A domain member outside the entry's `repos` is not checked and is not listed in `part0`")
+  })
+
+  it('holds on an unreadable member workflow: no start pull request, the proposal stays open, a comment says why, nothing is guessed', () => {
+    expect(flat).toContain(
+      "If any member's workflow cannot be read, open no start pull request, leave the proposal open, comment on it which read failed and why, and never guess",
+    )
+  })
+
   it('accepts or declines with a reason before any repository work starts', () => {
     expect(flat).toContain('accept or decline it with a reason before any repository work starts')
   })

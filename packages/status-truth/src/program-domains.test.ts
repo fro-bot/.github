@@ -806,6 +806,48 @@ describe('the committed program-domains.json', () => {
       'Every job this repository defines that runs on a pull request, an issue or a comment checks out with persist-credentials: false.',
     )
   })
+
+  it('has the harness-tools and web-apps domains', () => {
+    expect(committed.domains.map(domain => domain.key)).toEqual(['harness-tools', 'web-apps'])
+  })
+
+  it('lists exactly the six web apps in the web-apps domain', () => {
+    expect(selectDomain(committed, 'web-apps').repos.map(repo => repo.nameWithOwner)).toEqual([
+      'marcusrbrown/gpt',
+      'marcusrbrown/marcusrbrown.github.io',
+      'marcusrbrown/marcusrbrown.com',
+      'marcusrbrown/vbs',
+      'marcusrbrown/sparkle',
+      'marcusrbrown/tokentoilet',
+    ])
+  })
+
+  it('carries the nine harness-tools standards word for word in the same groups, plus one privacy standard', () => {
+    const harness = selectDomain(committed, 'harness-tools').brief
+    const web = selectDomain(committed, 'web-apps').brief
+    const isPrivacy = (standard: string): boolean => standard.includes('privacy policy')
+
+    expect(web.security.filter(standard => !isPrivacy(standard))).toEqual(harness.security)
+    expect(web.automation).toEqual(harness.automation)
+    expect(web.developerExperience).toEqual(harness.developerExperience)
+    expect(harness.security.length + harness.automation.length + harness.developerExperience.length).toBe(9)
+    expect([...web.security, ...web.automation, ...web.developerExperience].filter(isPrivacy)).toHaveLength(1)
+  })
+
+  it('states the full privacy standard word for word: the aggregate-analytics exception with its raw-IP and fingerprint bans, and the inventory-and-fix obligation', () => {
+    const privacy = selectDomain(committed, 'web-apps').brief.security.filter(standard =>
+      standard.includes('privacy policy'),
+    )
+
+    expect(privacy).toStrictEqual([
+      "Analytics and telemetry on the pages this repository serves are opt-in, except self-hosted, cookieless aggregate analytics that honor Do Not Track, store no raw IP addresses or directly identifying data, collect no fingerprints, cross-site data, query strings or URL hashes, limit custom events to non-user-authored categorical data, publish their processing and retention in a privacy policy and share nothing with third parties; no third-party tracker or embed sets cookies or collects data without consent, and a privacy policy is linked wherever data is collected. Inventory the integrations the source and deploy configuration show and fix the violations they evidence; behavior the repository does not control, such as what a third-party frame collects or a hosting provider's settings, is reported as unknown for the operator to verify, never as met.",
+    ])
+  })
+
+  it('records no exception for web-apps', () => {
+    expect(selectDomain(committed, 'web-apps').brief.exceptions).toEqual([])
+  })
+
   it('lists no repository in two domains', () => {
     const names = committed.domains.flatMap(domain => domain.repos.map(repo => repo.nameWithOwner.toLowerCase()))
 
