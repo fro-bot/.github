@@ -19,6 +19,19 @@ export interface DispatchItem {
   correlationId?: string
   epoch?: number
   /**
+   * When the intent write for this item was made (ms since the epoch), before the dispatch was sent. Operator-facing
+   * evidence of how long an attempt has sat at `intent`; nothing reads it to change a state, and an `intent` item stays
+   * `intent` (and keeps holding its target) at any age. Absent on a marker written before the field existed.
+   */
+  intentAt?: number
+  /**
+   * The target's workflow run ID, exactly as GitHub returned it for the accepted dispatch (the dispatch asks for run
+   * details). Never found by listing runs: a run listed by time can be a manual dispatch. Unset when the dispatch
+   * answered with no ID (204) or the item was dispatched before the field existed. Only the no-receipt diagnostic and
+   * the trace audit read it; it never decides a state.
+   */
+  runId?: number
+  /**
    * Full SHA-256 hex digest of a CSPRNG-minted raw per-item nonce (R6). The
    * raw nonce itself is NEVER persisted here or anywhere in the public
    * marker — it is delivered only via the dispatch prompt. Set at
@@ -41,8 +54,8 @@ export interface DispatchItem {
    * receipt. `dispatch-accepted-no-receipt` is the conservative default —
    * dispatch was accepted but no accepted coordination receipt has arrived;
    * it never claims the worker never ran. `run-observed-no-receipt` upgrades
-   * that default only when the (non-authoritative) Actions run-lookup finds
-   * a completed correlated run with still no accepted receipt. NEVER
+   * that default only when the (non-authoritative) read of the recorded `runId`
+   * finds a completed run with still no accepted receipt. NEVER
    * influences terminal/non-terminal state — receipts (R7), the SLA (R9),
    * and the registry gate are the only state drivers. Purely forensic
    * signal for the operator (R8: no PR polling for completion; run-lookup
@@ -289,6 +302,8 @@ function isDispatchItem(value: unknown): value is DispatchItem {
   if (typeof record.status !== 'string' || !ITEM_STATUSES.has(record.status as ItemStatus)) return false
   if (record.correlationId !== undefined && typeof record.correlationId !== 'string') return false
   if (record.epoch !== undefined && typeof record.epoch !== 'number') return false
+  if (record.intentAt !== undefined && typeof record.intentAt !== 'number') return false
+  if (record.runId !== undefined && typeof record.runId !== 'number') return false
   if (record.nonceHash !== undefined && typeof record.nonceHash !== 'string') return false
   if (
     record.needsAttentionReason !== undefined &&
@@ -394,23 +409,15 @@ export interface CrossRepoDispatchOctokitClient {
         workflow_id: string
         ref: string
         inputs?: Record<string, string>
+        /** Top-level body field: with `true` GitHub answers 200 with `workflow_run_id`; without it, 204. */
+        return_run_details?: boolean
       }) => Promise<unknown>
-      readonly listWorkflowRunsForRepo: (params: {
+      /** One run by ID: the diagnostic read of the run a dispatch recorded. */
+      readonly getWorkflowRun: (params: {
         owner: string
         repo: string
-        workflow_id: string
-        per_page?: number
-      }) => Promise<{
-        data: {
-          workflow_runs: {
-            id: number
-            name?: string | null
-            display_title?: string | null
-            status: string | null
-            conclusion: string | null
-          }[]
-        }
-      }>
+        run_id: number
+      }) => Promise<{data: {status: string | null; conclusion: string | null}}>
     }
   }
 }

@@ -1,10 +1,9 @@
-/** GitHub adapters: run and goal-issue lookups, the per-owner token map and the per-owner client resolver. */
+/** GitHub adapters: the dispatch call, the run read by ID, goal-issue lookups, the per-owner token map and the per-owner client resolver. */
 
 import {Buffer} from 'node:buffer'
 import {createOctokit} from '@fro-bot/core/github'
 import {
   CROSS_REPO_GOAL_LABEL,
-  TARGET_WORKFLOW_ID,
   type CrossRepoDispatchOctokitClient,
   type DispatchTarget,
   type GoalState,
@@ -85,49 +84,50 @@ export async function loadBriefFile(
   return Buffer.from(file.content, 'base64').toString('utf8')
 }
 
-/** Bounded page size for recent-run lookups — correlation ids are recent by construction. */
-const RUN_LOOKUP_PAGE_SIZE = 30
-
-/**
- * Find the `fro-bot.yaml` run in `target` whose run-name/display_title
- * contains `correlationId`. Matches the echo format in
- * `.github/workflows/fro-bot.yaml`'s `run-name:` (` (correlationId)` suffix
- * on manual dispatch runs). Bounded to the most recent runs — a correlation
- * id is looked up shortly after the dispatch that minted it.
- */
-export async function findWorkflowRunByCorrelationId(
-  octokit: CrossRepoDispatchOctokitClient,
-  target: DispatchTarget,
-  correlationId: string,
-): Promise<{id: number; status: string | null; conclusion: string | null} | null> {
-  const response = await octokit.rest.actions.listWorkflowRunsForRepo({
-    owner: target.owner,
-    repo: target.name,
-    workflow_id: TARGET_WORKFLOW_ID,
-    per_page: RUN_LOOKUP_PAGE_SIZE,
-  })
-  const match = response.data.workflow_runs.find(run => (run.display_title ?? run.name ?? '').includes(correlationId))
-  if (match === undefined) return null
-  return {id: match.id, status: match.status, conclusion: match.conclusion}
+/** What the dispatch call hands back: the run GitHub says it started, when it says so. */
+export interface DispatchedRun {
+  readonly runId?: number
 }
 
-/** Factory: `findRunByCorrelationId` collaborator — run existence, any status. */
-export function findRunByCorrelationId(
+/**
+ * The run ID of an accepted dispatch's answer: `workflow_run_id` of a 200 (what `return_run_details: true` asks for),
+ * and nothing for a 204, an empty body, or an ID that is not a positive safe integer. A guess is never an ID.
+ */
+function dispatchedRunId(response: unknown): number | undefined {
+  if (response === null || typeof response !== 'object') return undefined
+  const data = (response as Record<string, unknown>).data
+  if (data === null || typeof data !== 'object') return undefined
+  const id = (data as Record<string, unknown>).workflow_run_id
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined
+}
+
+/**
+ * Factory: `createWorkflowDispatch` collaborator. Sends the params as they are (the caller asks for run details) and
+ * returns the run ID GitHub answered with, if any. A refused dispatch throws, for the caller to count; the run is
+ * never looked up by listing runs, because a listing cannot tell this dispatch's run from a manual one.
+ */
+export function dispatchWorkflow(
   octokit: CrossRepoDispatchOctokitClient,
-): (target: DispatchTarget, correlationId: string) => Promise<boolean> {
-  return async (target, correlationId) => {
-    const run = await findWorkflowRunByCorrelationId(octokit, target, correlationId)
-    return run !== null
+): (
+  params: Parameters<CrossRepoDispatchOctokitClient['rest']['actions']['createWorkflowDispatch']>[0],
+) => Promise<DispatchedRun> {
+  return async params => {
+    const runId = dispatchedRunId(await octokit.rest.actions.createWorkflowDispatch(params))
+    return runId === undefined ? {} : {runId}
   }
 }
 
-/** Factory: `findRunConclusion` collaborator — conclusion only once the run has completed. */
-export function findRunConclusion(
+/** Factory: `getRunConclusion` collaborator, the run read by its ID: a conclusion only once the run has completed. */
+export function getRunConclusion(
   octokit: CrossRepoDispatchOctokitClient,
-): (target: DispatchTarget, correlationId: string) => Promise<'success' | 'failure' | undefined> {
-  return async (target, correlationId) => {
-    const run = await findWorkflowRunByCorrelationId(octokit, target, correlationId)
-    if (run === null || run.status !== 'completed') return undefined
+): (target: DispatchTarget, runId: number) => Promise<'success' | 'failure' | undefined> {
+  return async (target, runId) => {
+    const {data: run} = await octokit.rest.actions.getWorkflowRun({
+      owner: target.owner,
+      repo: target.name,
+      run_id: runId,
+    })
+    if (run.status !== 'completed') return undefined
     return run.conclusion === 'success' ? 'success' : 'failure'
   }
 }

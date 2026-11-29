@@ -30,6 +30,8 @@ const HOUR = 3_600_000
 
 /** The byte `packages/dispatch/fixtures/pin-random-bytes-preload.mjs` fills `randomBytes` with. */
 const PINNED_FILL = 7
+/** The millisecond the same preload pins `Date.now()` to, so `intentAt` and `epoch` are known to the scripted marker answers. */
+const PINNED_NOW = 1_795_000_000_000
 const pinNoncePreload = join(repoRoot, 'packages', 'dispatch', 'fixtures', 'pin-random-bytes-preload.mjs')
 
 /** The keys `cross-repo-dispatch.yaml` reads from the result file (`:143-150` and `:290-297`). */
@@ -134,7 +136,7 @@ async function run(
     readonly cwd?: string
     readonly env?: Readonly<Record<string, string | undefined>>
     readonly githubOutput?: 'file' | 'unset' | 'empty'
-    /** Pin `randomBytes` in the child, so the nonce a dispatch mints is known to the scripted marker answers. */
+    /** Pin `randomBytes` and `Date.now` in the child, so the nonce and `intentAt` a dispatch mints are known to the scripted marker answers. */
     readonly pinNonce?: boolean
   } = {},
 ): Promise<SpawnEntrypointResult> {
@@ -147,7 +149,12 @@ async function run(
     argv,
     cwd: options.cwd ?? checkout({}),
     githubOutput: options.githubOutput,
-    env: {FAKE_GH_DIR: github.directory, PIN_RANDOM_BYTES_FILL: String(PINNED_FILL), ...options.env},
+    env: {
+      FAKE_GH_DIR: github.directory,
+      PIN_RANDOM_BYTES_FILL: String(PINNED_FILL),
+      ...(options.pinNonce === true ? {PIN_NOW_MS: String(PINNED_NOW)} : {}),
+      ...options.env,
+    },
   })
 }
 
@@ -285,17 +292,17 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
     expect(unhandledMutations()).toStrictEqual([])
   })
 
-  it('resuming an intent item whose run exists reconciles it to dispatched, looking the run up with the target owner token', async () => {
+  it('an intent item is not resumed: no run is looked up, nothing is dispatched and no marker is written, however old', async () => {
     const cwd = checkout({'event.json': JSON.stringify(EVENT), 'metadata/repos.yaml': REPOS_YAML})
     const prompt = 'Update the agent docs'
-    const correlationId = 'c0'.repeat(10)
     const intentItem = {
       id: 'item-1',
       target: {owner: 'fro-bot', name: 'agent'},
       promptHash: sha16(prompt),
       status: 'intent' as const,
-      correlationId,
+      correlationId: 'c0'.repeat(10),
       nonceHash: hashNonce('n'.repeat(43)),
+      intentAt: Date.now() - 30 * 24 * HOUR,
     }
     const marker = buildMarkerComment({goal: 'issue-50', items: [intentItem], markerHash: ''})
     const planner = comment(1, decomposition(`- [ ] fro-bot/agent: ${prompt}`))
@@ -303,39 +310,21 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
     const result = await run(
       'cross-repo-dispatch',
       ['dispatch'],
-      [
-        goalIssues(50),
-        issueComments(50, [planner, comment(2, marker)]),
-        route('GET', '/repos/fro-bot/agent/actions/runs', {
-          q: 'workflow_id=fro-bot.yaml',
-          b: {
-            total_count: 1,
-            workflow_runs: [
-              {
-                id: 7,
-                name: 'Fro Bot',
-                display_title: `Fro Bot (${correlationId})`,
-                status: 'completed',
-                conclusion: 'success',
-              },
-            ],
-          },
-        }),
-        anyCommentPatch,
-      ],
+      [goalIssues(50), issueComments(50, [planner, comment(2, marker)]), anyCommentPatch],
       {cwd, env: crossRepoEnv(cwd)},
     )
 
     expect(result.exitCode).toBe(0)
     expect(expectResult(result, join(cwd, 'result.json'), DISPATCH_COUNT_KEYS)).toMatchObject({
-      reconciled: 1,
+      reconciled: 0,
       dispatched: 0,
       casDeferred: 0,
     })
-    const lookup = requestsTo('GET /repos/fro-bot/agent/actions/runs')
-    expect(lookup).toHaveLength(1)
-    expect(lookup[0]).toContain('auth=tok-fro-bot')
-    expect(requestsTo('PATCH /repos/fro-bot/.github/issues/comments/2')).toHaveLength(2)
+    // The fingerprint write that approves the goal is the only write; the item itself is untouched.
+    const patches = requestsTo('PATCH /repos/fro-bot/.github/issues/comments/2')
+    expect(patches).toHaveLength(1)
+    expect(writtenState(patches[0] as string).marker.state.items[0]).toStrictEqual(intentItem)
+    expect(requestsTo('GET /repos/fro-bot/agent/actions/runs')).toStrictEqual([])
     expect(requests().filter(line => line.includes('/dispatches'))).toStrictEqual([])
     expect(unhandledMutations()).toStrictEqual([])
   })
@@ -367,7 +356,15 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
       const correlationId = computeCorrelationId('issue-50', pending.id, RAW_NONCE)
       const intent = {
         ...approved,
-        items: [{...pending, status: 'intent' as const, correlationId, nonceHash: hashNonce(RAW_NONCE)}],
+        items: [
+          {
+            ...pending,
+            status: 'intent' as const,
+            correlationId,
+            nonceHash: hashNonce(RAW_NONCE),
+            intentAt: PINNED_NOW,
+          },
+        ],
       }
       const planner = comment(1, checklist)
       const approvedMarker = comment(2, buildMarkerComment(approved))
@@ -395,9 +392,11 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
 
     it('dispatches with the target owner token, writes intent then dispatched with the control token, and counts it', async () => {
       const dispatchUrl = '/repos/fro-bot/agent/actions/workflows/fro-bot.yaml/dispatches'
-      const {cwd, routes, correlationId} = scenario('fro-bot', 'agent', route('POST', dispatchUrl, {s: 204}))
-      const startedAt = Date.now()
-
+      const {cwd, routes, correlationId} = scenario(
+        'fro-bot',
+        'agent',
+        route('POST', dispatchUrl, {s: 200, b: {workflow_run_id: 29_803_635_501, run_url: 'u', html_url: 'h'}}),
+      )
       const result = await run('cross-repo-dispatch', ['dispatch'], routes, {
         cwd,
         env: crossRepoEnv(cwd),
@@ -436,9 +435,13 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
       expect(correlationId).toMatch(CORRELATION_ID_FORMAT)
       expect(intent.body).not.toContain(RAW_NONCE)
 
-      // The dispatch carries only `prompt`, with the correlation id and raw nonce inside it.
+      // The intent write stamps the time and records no run; the dispatch carries only `prompt`, with the correlation
+      // id and raw nonce inside it, and asks for run details at the top level.
+      expect(intent.marker.state.items[0]?.intentAt).toBe(PINNED_NOW)
+      expect(intent.marker.state.items[0]).not.toHaveProperty('runId')
       const dispatched = dispatchBody(dispatchWrite)
       expect(dispatched.ref).toBe('main')
+      expect(dispatched).toMatchObject({return_run_details: true})
       expect(Object.keys(dispatched.inputs)).toStrictEqual(['prompt'])
       expect(dispatched.inputs.prompt.startsWith(`${PROMPT}\n\n--- fro-bot cross-repo receipt contract`)).toBe(true)
       expect(dispatched.inputs.prompt).toContain(`correlation_id: ${correlationId}\nnonce: ${RAW_NONCE}\n`)
@@ -453,11 +456,34 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
         correlationId,
         nonceHash: hashNonce(RAW_NONCE),
         receiptContract: 'legacy-best-effort',
+        runId: 29_803_635_501,
       })
-      const epoch = confirmed.marker.state.items[0]?.epoch ?? 0
-      expect(epoch).toBeGreaterThanOrEqual(startedAt)
-      expect(epoch).toBeLessThanOrEqual(Date.now())
+      expect(confirmed.marker.state.items[0]?.epoch).toBe(PINNED_NOW)
+      // The intent time stays on the confirmed item: the trace step tells new items from legacy ones by it.
+      expect(confirmed.marker.state.items[0]?.intentAt).toBe(PINNED_NOW)
       expect(confirmed.body).not.toContain(RAW_NONCE)
+      // The run is the one the dispatch returned: no run list is read, so a manual run in the same minute is never taken.
+      expect(requestsTo('GET /repos/fro-bot/agent/actions/')).toStrictEqual([])
+      expect(unhandledMutations()).toStrictEqual([])
+    })
+
+    it('a 204 answer confirms the item with an epoch and no run ID', async () => {
+      const dispatchUrl = '/repos/fro-bot/agent/actions/workflows/fro-bot.yaml/dispatches'
+      const {cwd, routes} = scenario('fro-bot', 'agent', route('POST', dispatchUrl, {s: 204}))
+
+      const result = await run('cross-repo-dispatch', ['dispatch'], routes, {
+        cwd,
+        env: crossRepoEnv(cwd),
+        pinNonce: true,
+      })
+
+      expect(result.exitCode).toBe(0)
+      expect(expectResult(result, join(cwd, 'result.json'), DISPATCH_COUNT_KEYS)).toMatchObject({dispatched: 1})
+      const confirmWrite = requests().filter(line => !line.startsWith('GET '))[2] as string
+      const confirmed = writtenState(confirmWrite).marker.state.items[0]
+      expect(confirmed).toMatchObject({status: 'dispatched', epoch: PINNED_NOW, intentAt: PINNED_NOW})
+      expect(confirmed).not.toHaveProperty('runId')
+      expect(requestsTo('GET /repos/fro-bot/agent/actions/')).toStrictEqual([])
       expect(unhandledMutations()).toStrictEqual([])
     })
 
@@ -551,8 +577,9 @@ describe('cross-repo-dispatch track (bun, cross-repo-dispatch.yaml: argv `track`
   const CORRELATION = 'c1'.repeat(10)
   const PROMPT = 'Update the agent docs'
 
-  function dispatchedItem(ageMs: number) {
+  function dispatchedItem(ageMs: number, runId?: number) {
     return {
+      ...(runId === undefined ? {} : {runId}),
       id: 'item-1',
       target: {owner: 'fro-bot', name: 'agent'},
       promptHash: sha16(PROMPT),
@@ -563,8 +590,8 @@ describe('cross-repo-dispatch track (bun, cross-repo-dispatch.yaml: argv `track`
     }
   }
 
-  function trackedMarker(ageMs: number): string {
-    return buildMarkerComment({goal: 'issue-50', items: [dispatchedItem(ageMs)], markerHash: ''})
+  function trackedMarker(ageMs: number, runId?: number): string {
+    return buildMarkerComment({goal: 'issue-50', items: [dispatchedItem(ageMs, runId)], markerHash: ''})
   }
 
   const receipt = (nonce: string) =>
@@ -658,17 +685,16 @@ describe('cross-repo-dispatch track (bun, cross-repo-dispatch.yaml: argv `track`
     expect(requests().filter(line => !line.startsWith('GET '))).toStrictEqual([])
   })
 
-  it('past the SLA with no receipt the item needs attention, and the run lookup uses the target owner token', async () => {
+  it('past the SLA with no receipt the item needs attention, and the recorded run is read with the target owner token', async () => {
     const cwd = checkout({'metadata/repos.yaml': REPOS_YAML})
     const result = await run(
       'cross-repo-dispatch',
       ['track'],
       [
         goalIssues(50),
-        issueComments(50, [comment(5, trackedMarker(25 * HOUR))]),
-        route('GET', '/repos/fro-bot/agent/actions/runs', {
-          q: 'workflow_id=fro-bot.yaml',
-          b: {total_count: 0, workflow_runs: []},
+        issueComments(50, [comment(5, trackedMarker(25 * HOUR, 4242))]),
+        route('GET', '/repos/fro-bot/agent/actions/runs/4242', {
+          b: {id: 4242, status: 'completed', conclusion: 'success'},
         }),
         anyCommentPatch,
       ],
@@ -681,9 +707,31 @@ describe('cross-repo-dispatch track (bun, cross-repo-dispatch.yaml: argv `track`
       itemsStillOpen: 1,
       goalsClosed: 0,
     })
-    const lookup = requestsTo('GET /repos/fro-bot/agent/actions/runs')
+    const lookup = requestsTo('GET /repos/fro-bot/agent/actions/runs/4242')
     expect(lookup).toHaveLength(1)
     expect(lookup[0]).toContain('auth=tok-fro-bot')
+    const patches = requestsTo('PATCH /repos/fro-bot/.github/issues/comments/5')
+    expect(writtenState(patches[0] as string).marker.state.items[0]).toMatchObject({
+      status: 'needs-attention',
+      needsAttentionReason: 'no-receipt',
+      noReceiptDiagnostic: 'run-observed-no-receipt',
+      runId: 4242,
+    })
+    expect(unhandledMutations()).toStrictEqual([])
+  })
+
+  it('past the SLA with no recorded run the item needs attention and no run is read', async () => {
+    const cwd = checkout({'metadata/repos.yaml': REPOS_YAML})
+    const result = await run(
+      'cross-repo-dispatch',
+      ['track'],
+      [goalIssues(50), issueComments(50, [comment(5, trackedMarker(25 * HOUR))]), anyCommentPatch],
+      {cwd, env: crossRepoEnv(cwd, {GITHUB_EVENT_PATH: undefined})},
+    )
+
+    expect(result.exitCode).toBe(0)
+    expect(expectResult(result, join(cwd, 'result.json'), TRACK_COUNT_KEYS)).toMatchObject({itemsNeedsAttention: 1})
+    expect(requestsTo('GET /repos/fro-bot/agent/actions/')).toStrictEqual([])
     expect(unhandledMutations()).toStrictEqual([])
   })
 
@@ -718,7 +766,15 @@ describe('cross-repo-dispatch decline flow (bun: planner comment → marker → 
     const correlationId = computeCorrelationId('issue-50', pending.id, RAW_NONCE)
     const intent = {
       ...approved,
-      items: [{...pending, status: 'intent' as const, correlationId, nonceHash: hashNonce(RAW_NONCE)}],
+      items: [
+        {
+          ...pending,
+          status: 'intent' as const,
+          correlationId,
+          nonceHash: hashNonce(RAW_NONCE),
+          intentAt: PINNED_NOW,
+        },
+      ],
     }
     const planner = comment(1, checklist)
     const approvedMarker = comment(2, buildMarkerComment(approved))
@@ -895,6 +951,7 @@ describe('cross-repo-dispatch domain goal (bun: a fro-bot checklist on a fro-bot
           status: 'intent' as const,
           correlationId: computeCorrelationId('issue-50', pending.id, PINNED_NONCE),
           nonceHash: hashNonce(PINNED_NONCE),
+          intentAt: PINNED_NOW,
         },
       ],
     }

@@ -48,7 +48,7 @@ function mockOctokit(comments: MockComment[]): CrossRepoDispatchOctokitClient {
       },
       actions: {
         createWorkflowDispatch: async () => ({}),
-        listWorkflowRunsForRepo: async () => ({data: {workflow_runs: []}}),
+        getWorkflowRun: async () => ({data: {status: null, conclusion: null}}),
       },
     },
   }
@@ -98,7 +98,6 @@ async function dispatch(input: {
     approveLabel: 'dispatch-approved',
     loadRegistry: async () => input.registry,
     loadOtherOpenGoalMarkers: async () => [],
-    findRunByCorrelationId: async () => false,
     createWorkflowDispatch: async params => {
       dispatched.push({owner: params.owner, repo: params.repo, prompt: params.inputs.prompt})
     },
@@ -821,7 +820,7 @@ async function track(items: DispatchItem[]) {
     repo: REPO,
     loadOpenGoalIssues: async () => [{issueNumber: 42, marker: {...marker, hash: marker.hash}}],
     loadRegistry: async () => [row(DASHBOARD, 'R_dash')],
-    findRunConclusion: async () => undefined,
+    getRunConclusion: async () => undefined,
   })
 }
 

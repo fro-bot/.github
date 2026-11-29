@@ -14,8 +14,6 @@ import {describe, expect, it, vi} from 'vitest'
 import {runDispatchCli, runTrackCli} from './dispatch-cli.ts'
 import {
   createTargetClientResolver,
-  findRunByCorrelationId,
-  findRunConclusion,
   loadOpenGoalIssues,
   loadOtherOpenGoalMarkers,
   parseTargetTokens,
@@ -35,7 +33,6 @@ import {
   MAX_PROMPT_LENGTH,
   RECEIPT_SLA_MS,
   REQUIRED_APPROVER,
-  TARGET_WORKFLOW_ID,
 } from './dispatch-model.ts'
 import {
   buildDispatchPrompt,
@@ -1071,7 +1068,7 @@ function mockOctokit(
     removeLabel?: ReturnType<typeof vi.fn>
     update?: ReturnType<typeof vi.fn>
     listForRepo?: ReturnType<typeof vi.fn>
-    listWorkflowRunsForRepo?: ReturnType<typeof vi.fn>
+    getWorkflowRun?: ReturnType<typeof vi.fn>
   } = {},
 ): {octokit: CrossRepoDispatchOctokitClient; comments: MockComment[]} {
   const comments = overrides.comments ?? []
@@ -1119,10 +1116,10 @@ function mockOctokit(
       actions: {
         createWorkflowDispatch: (overrides.createWorkflowDispatch ??
           vi.fn(async () => ({}))) as CrossRepoDispatchOctokitClient['rest']['actions']['createWorkflowDispatch'],
-        listWorkflowRunsForRepo: (overrides.listWorkflowRunsForRepo ??
+        getWorkflowRun: (overrides.getWorkflowRun ??
           vi.fn(async () => ({
-            data: {workflow_runs: []},
-          }))) as CrossRepoDispatchOctokitClient['rest']['actions']['listWorkflowRunsForRepo'],
+            data: {status: null, conclusion: null},
+          }))) as CrossRepoDispatchOctokitClient['rest']['actions']['getWorkflowRun'],
       },
     },
   }
@@ -1183,7 +1180,6 @@ describe('runDispatch — actor gate', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -1204,7 +1200,6 @@ describe('runDispatch — actor gate', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async () => undefined,
       nonceSource: () => 'nonce-1',
     })
@@ -1249,7 +1244,6 @@ describe('runDispatch — happy sequential dispatch', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => targets.map(t => gateEntryFor(t)),
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -1297,7 +1291,6 @@ describe('runDispatch — an archived target', () => {
         approveLabel: 'dispatch-approved',
         loadRegistry: async () => [entry],
         loadOtherOpenGoalMarkers: async () => [],
-        findRunByCorrelationId: async () => false,
         createWorkflowDispatch: async params => {
           await createWorkflowDispatch(params)
         },
@@ -1336,7 +1329,6 @@ describe('runDispatch — an archived target', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [{...gateEntryFor(stored), onboarding_status: 'archived'}],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -1372,7 +1364,6 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(target)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -1427,7 +1418,6 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(target)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async () => undefined,
       nonceSource: () => 'super-secret-raw-nonce',
     })
@@ -1470,7 +1460,6 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => targets.map(t => gateEntryFor(t)),
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -1516,7 +1505,6 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(target)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -1587,7 +1575,6 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(target)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async () => undefined,
       nonceSource: () => 'intent-only-nonce',
     })
@@ -1631,7 +1618,6 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
         approveLabel: 'dispatch-approved',
         loadRegistry: async () => [gateEntryFor(targetA), gateEntryFor(targetB)],
         loadOtherOpenGoalMarkers: async () => [],
-        findRunByCorrelationId: async () => false,
         createWorkflowDispatch,
         nonceSource: (() => {
           let n = 0
@@ -1682,7 +1668,6 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(target)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async () => undefined,
       nonceSource: () => 'telemetry-check-nonce',
     })
@@ -1717,7 +1702,6 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [{...gateEntryFor(target), cross_repo_receipts: 'coordination-issue-v1'}],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async () => undefined,
       nonceSource: () => 'nonce-1',
     })
@@ -1749,7 +1733,6 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(target)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async () => undefined,
       nonceSource: () => 'nonce-1',
     })
@@ -1778,7 +1761,7 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [{...gateEntryFor(TARGET_A), cross_repo_receipts: 'coordination-issue-v1'}],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => RECEIPT_SLA_MS + 1,
     })
 
@@ -1816,7 +1799,6 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(target)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async () => undefined,
       nonceSource: () => 'nonce-1',
     })
@@ -1837,7 +1819,7 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [{...gateEntryFor(target), cross_repo_receipts: 'coordination-issue-v1'}],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => 0,
     })
 
@@ -1868,7 +1850,7 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [{...gateEntryFor(TARGET_A), cross_repo_receipts: 'coordination-issue-v1'}],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => RECEIPT_SLA_MS + 1,
     })
 
@@ -1916,7 +1898,6 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => targets.map(t => gateEntryFor(t)),
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -1951,7 +1932,6 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -1980,7 +1960,6 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry,
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -2028,7 +2007,6 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -2055,7 +2033,6 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -2112,7 +2089,6 @@ describe('runDispatch — marker comment upsert (no comment spam)', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => targets.map(t => gateEntryFor(t)),
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async () => undefined,
       nonceSource: (() => {
         let n = 0
@@ -2173,7 +2149,6 @@ describe('runDispatch — marker comment upsert (no comment spam)', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async () => undefined,
       nonceSource: () => 'nonce-1',
     })
@@ -2245,7 +2220,6 @@ describe('runDispatch — fingerprint halt on mid-loop edit', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => targets.map(t => gateEntryFor(t)),
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -2293,7 +2267,6 @@ describe('runDispatch — blocked target dispatches the rest', () => {
       // blockedTarget is absent from the registry → blocked-ineligible.
       loadRegistry: async () => [gateEntryFor(okTarget)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -2335,7 +2308,6 @@ describe('runDispatch — malformed cross_repo_receipts fails closed before disp
         approveLabel: 'dispatch-approved',
         loadRegistry: async () => [{...gateEntryFor(target), cross_repo_receipts: 'bogus'}],
         loadOtherOpenGoalMarkers: async () => [],
-        findRunByCorrelationId: async () => false,
         createWorkflowDispatch: async params => {
           await createWorkflowDispatch(params)
         },
@@ -2344,94 +2316,6 @@ describe('runDispatch — malformed cross_repo_receipts fails closed before disp
     ).rejects.toThrow(/cross_repo_receipts/)
 
     expect(createWorkflowDispatch).not.toHaveBeenCalled()
-  })
-})
-
-describe('runDispatch — resume reconciliation by correlation-id', () => {
-  it('reconciles an intent item by correlation-id lookup without re-dispatching', async () => {
-    const item: DispatchItem = {
-      id: 'item-1',
-      target: TARGET_A,
-      promptHash: 'abcd1234abcd1234',
-      status: 'intent',
-      correlationId: 'corr-existing-1',
-      nonceHash: 'nonce-hash-1',
-    }
-    const state: GoalState = {
-      goal: 'goal-1',
-      items: [item],
-      approvalFingerprint: computeApprovalFingerprint([item]),
-      markerHash: '',
-    }
-    const decomposition = '- [ ] fro-bot/agent: do the thing'
-
-    const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
-    seedMarkerComment(comments, state)
-
-    const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
-    const findRunByCorrelationId = vi.fn(async (_target: DispatchTarget, _correlationId: string) => true)
-
-    const result = await runDispatch({
-      octokit,
-      event: makeLabeledEvent(),
-      repo: REPO,
-      approveLabel: 'dispatch-approved',
-      loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async (target, correlationId) => findRunByCorrelationId(target, correlationId),
-      createWorkflowDispatch: async params => {
-        await createWorkflowDispatch(params)
-      },
-      nonceSource: () => 'nonce-2',
-    })
-
-    expect(findRunByCorrelationId).toHaveBeenCalledWith(TARGET_A, 'corr-existing-1')
-    expect(createWorkflowDispatch).not.toHaveBeenCalled()
-    expect(result.counts.reconciled).toBe(1)
-  })
-
-  it('snapshots receiptContract from the registry when reconciling an intent item to dispatched', async () => {
-    const item: DispatchItem = {
-      id: 'item-1',
-      target: TARGET_A,
-      promptHash: 'abcd1234abcd1234',
-      status: 'intent',
-      correlationId: 'corr-existing-2',
-      nonceHash: 'nonce-hash-2',
-    }
-    const state: GoalState = {
-      goal: 'goal-1',
-      items: [item],
-      approvalFingerprint: computeApprovalFingerprint([item]),
-      markerHash: '',
-    }
-    const decomposition = '- [ ] fro-bot/agent: do the thing'
-
-    const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
-    seedMarkerComment(comments, state)
-
-    const result = await runDispatch({
-      octokit,
-      event: makeLabeledEvent(),
-      repo: REPO,
-      approveLabel: 'dispatch-approved',
-      loadRegistry: async () => [{...gateEntryFor(TARGET_A), cross_repo_receipts: 'coordination-issue-v1'}],
-      loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => true,
-      createWorkflowDispatch: async () => {},
-      nonceSource: () => 'nonce-2',
-    })
-
-    expect(result.counts.reconciled).toBe(1)
-
-    const latestMarker = selectStateMarker(
-      comments.map(comment => ({author: {login: comment.login}, body: comment.body})),
-    )
-    const reconciledItem = latestMarker?.state.items.find(candidate => candidate.id === 'item-1')
-    expect(reconciledItem?.status).toBe('dispatched')
-    expect(reconciledItem?.receiptContract).toBe('receipt-accountable')
   })
 })
 
@@ -2481,7 +2365,6 @@ describe('runDispatch — CAS mismatch defers', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async () => undefined,
       nonceSource: () => 'nonce-1',
     })
@@ -2543,7 +2426,6 @@ describe('runDispatch — the cold-start marker write retries its compare-and-sw
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async () => undefined,
       nonceSource: () => 'nonce-1',
     })
@@ -2607,19 +2489,19 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     }
     const goalIssue = makeOpenGoal({goal: 'g', items: [item], markerHash: ''})
     const {octokit} = mockOctokitForGoal(goalIssue)
-    const findRunConclusion = vi.fn(async () => 'success' as const)
+    const getRunConclusion = vi.fn(async () => 'success' as const)
     const result = await runTrack({
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion,
+      getRunConclusion,
       now: () => RECEIPT_SLA_MS - 1,
     })
     // Pre-SLA, no receipt: item stays dispatched (non-terminal), and
     // run-lookup is never called — it only fires once an item is already
     // needs-attention/no-receipt.
-    expect(findRunConclusion).not.toHaveBeenCalled()
+    expect(getRunConclusion).not.toHaveBeenCalled()
     expect(result.counts.itemsCompleted).toBe(0)
     expect(result.counts.itemsFailed).toBe(0)
     expect(result.counts.goalsClosed).toBe(0)
@@ -2641,7 +2523,7 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => 'success',
+      getRunConclusion: async () => 'success',
       now: () => RECEIPT_SLA_MS + 1,
     })
     // Past SLA, no receipt -> needs-attention, NOT completed, regardless of
@@ -2651,27 +2533,28 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     expect(result.counts.goalsClosed).toBe(0)
   })
 
-  it('diagnostic: a no-receipt needs-attention item with a completed correlated run is annotated "run-observed-no-receipt"', async () => {
+  it('diagnostic: a no-receipt needs-attention item whose recorded run completed is annotated "run-observed-no-receipt"', async () => {
     const item: DispatchItem = {
       id: 'item-1',
       target: TARGET_A,
       promptHash: 'h',
       status: 'dispatched',
       correlationId: 'c1',
+      runId: 4242,
       epoch: 0,
     }
     const goalIssue = makeOpenGoal({goal: 'g', items: [item], markerHash: ''})
     const {octokit, comments} = mockOctokitForGoal(goalIssue)
-    const findRunConclusion = vi.fn(async () => 'success' as const)
+    const getRunConclusion = vi.fn(async () => 'success' as const)
     await runTrack({
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion,
+      getRunConclusion,
       now: () => RECEIPT_SLA_MS + 1,
     })
-    expect(findRunConclusion).toHaveBeenCalledWith(TARGET_A, 'c1')
+    expect(getRunConclusion).toHaveBeenCalledWith(TARGET_A, 4242)
     const markerComment = comments.find(c => c.body.includes('cross-repo-dispatch'))
     const marker = markerComment === undefined ? null : extractMarker(markerComment.body)
     const updatedItem = marker?.state.items.find(candidate => candidate.id === 'item-1')
@@ -2680,27 +2563,28 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     expect(updatedItem?.noReceiptDiagnostic).toBe('run-observed-no-receipt')
   })
 
-  it('diagnostic: a no-receipt needs-attention item with no run found gets the conservative default, never claims the worker never ran', async () => {
+  it('diagnostic: a no-receipt needs-attention item whose recorded run is not completed gets the conservative default, never claims the worker never ran', async () => {
     const item: DispatchItem = {
       id: 'item-1',
       target: TARGET_A,
       promptHash: 'h',
       status: 'dispatched',
       correlationId: 'c1',
+      runId: 4242,
       epoch: 0,
     }
     const goalIssue = makeOpenGoal({goal: 'g', items: [item], markerHash: ''})
     const {octokit, comments} = mockOctokitForGoal(goalIssue)
-    const findRunConclusion = vi.fn(async () => undefined)
+    const getRunConclusion = vi.fn(async () => undefined)
     await runTrack({
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion,
+      getRunConclusion,
       now: () => RECEIPT_SLA_MS + 1,
     })
-    expect(findRunConclusion).toHaveBeenCalledWith(TARGET_A, 'c1')
+    expect(getRunConclusion).toHaveBeenCalledWith(TARGET_A, 4242)
     const markerComment = comments.find(c => c.body.includes('cross-repo-dispatch'))
     const marker = markerComment === undefined ? null : extractMarker(markerComment.body)
     const updatedItem = marker?.state.items.find(candidate => candidate.id === 'item-1')
@@ -2725,7 +2609,7 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => 'failure',
+      getRunConclusion: async () => 'failure',
       now: () => RECEIPT_SLA_MS + 1,
     })
     expect(result.counts.itemsFailed).toBe(0)
@@ -2743,16 +2627,16 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     }
     const goalIssue = makeOpenGoal({goal: 'g', items: [item], markerHash: ''})
     const {octokit} = mockOctokitForGoal(goalIssue)
-    const findRunConclusion = vi.fn(async () => 'success' as const)
+    const getRunConclusion = vi.fn(async () => 'success' as const)
     const result = await runTrack({
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [], // TARGET_A not registered -> ineligible
-      findRunConclusion,
+      getRunConclusion,
       now: () => 0,
     })
-    expect(findRunConclusion).not.toHaveBeenCalled()
+    expect(getRunConclusion).not.toHaveBeenCalled()
     expect(result.counts.itemsBlocked).toBe(1)
     expect(result.counts.goalsClosed).toBe(1)
   })
@@ -2770,7 +2654,7 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => 'success',
+      getRunConclusion: async () => 'success',
     })
     expect(result.counts.idempotentNoop).toBe(1)
     expect(createComment).not.toHaveBeenCalled()
@@ -3071,7 +2955,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
         gateEntryFor({owner: 'fro-bot', name: 'wiki'}),
         gateEntryFor({owner: 'fro-bot', name: 'sparkle'}),
       ],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => 1000,
     })
     expect(result.counts.itemsCompleted).toBe(2)
@@ -3090,7 +2974,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => 1000,
     })
     expect(result.counts.itemsCompleted).toBe(0)
@@ -3110,7 +2994,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => 1000,
     })
     expect(result.counts.itemsCompleted).toBe(0)
@@ -3132,7 +3016,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => 1000,
     })
     expect(result.counts.itemsCompleted).toBe(0)
@@ -3151,7 +3035,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => item.epoch ?? 0, // pre-SLA
     })
     expect(result.counts.itemsNeedsAttention).toBe(1)
@@ -3178,7 +3062,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => item.epoch ?? 0,
     })
 
@@ -3216,7 +3100,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue1],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => 1000,
     })
     expect(result1.counts.itemsCompleted).toBe(0)
@@ -3233,7 +3117,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue2],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => 1000,
     })
     expect(result2.counts.itemsCompleted).toBe(1)
@@ -3256,7 +3140,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalStale],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => RECEIPT_SLA_MS + 1,
     })
     expect(resultStale.counts.itemsNeedsAttention).toBe(1)
@@ -3277,7 +3161,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalFresh],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => RECEIPT_SLA_MS - 1,
     })
     expect(resultFresh.counts.itemsNeedsAttention).toBe(0)
@@ -3296,7 +3180,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalNever],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => RECEIPT_SLA_MS * 100,
     })
     expect(resultNever.counts.itemsNeedsAttention).toBe(0)
@@ -3324,7 +3208,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => 0,
     })
     expect(result.counts.itemsCompleted).toBe(1)
@@ -3345,7 +3229,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => 1_000_000,
     })
     expect(result.counts.itemsFailed).toBe(1)
@@ -3381,7 +3265,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A), gateEntryFor({owner: 'fro-bot', name: 'wiki'})],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => RECEIPT_SLA_MS + 1,
     })
     expect(result.counts.itemsCompleted).toBe(1)
@@ -3407,7 +3291,6 @@ describe('counts-only leak check', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async () => undefined,
       nonceSource: () => 'nonce-1',
     })
@@ -3419,52 +3302,6 @@ describe('counts-only leak check', () => {
 })
 
 // ─── Production collaborator tests ─────────────────────────────────────────────
-
-describe('findRunByCorrelationId / findRunConclusion', () => {
-  it('matches a run whose display_title contains the correlation id, ignoring a coincidental non-matching run', async () => {
-    const listWorkflowRunsForRepo = vi.fn(async () => ({
-      data: {
-        workflow_runs: [
-          {id: 1, display_title: 'Fro Bot (unrelated-id)', status: 'completed', conclusion: 'success'},
-          {id: 2, display_title: 'Fro Bot (corr-real)', status: 'completed', conclusion: 'success'},
-        ],
-      },
-    }))
-    const {octokit} = mockOctokit({listWorkflowRunsForRepo})
-
-    const found = await findRunByCorrelationId(octokit)(TARGET_A, 'corr-real')
-    expect(found).toBe(true)
-    expect(listWorkflowRunsForRepo).toHaveBeenCalledWith(
-      expect.objectContaining({owner: TARGET_A.owner, repo: TARGET_A.name, workflow_id: TARGET_WORKFLOW_ID}),
-    )
-  })
-
-  it('returns false when no run matches the correlation id', async () => {
-    const listWorkflowRunsForRepo = vi.fn(async () => ({
-      data: {workflow_runs: [{id: 1, display_title: 'Fro Bot (other-id)', status: 'completed', conclusion: 'success'}]},
-    }))
-    const {octokit} = mockOctokit({listWorkflowRunsForRepo})
-    expect(await findRunByCorrelationId(octokit)('corr-missing' as unknown as DispatchTarget, 'corr-missing')).toBe(
-      false,
-    )
-  })
-
-  it('findRunConclusion returns undefined while the matched run is not yet completed', async () => {
-    const listWorkflowRunsForRepo = vi.fn(async () => ({
-      data: {workflow_runs: [{id: 1, display_title: 'Fro Bot (corr-1)', status: 'in_progress', conclusion: null}]},
-    }))
-    const {octokit} = mockOctokit({listWorkflowRunsForRepo})
-    expect(await findRunConclusion(octokit)(TARGET_A, 'corr-1')).toBeUndefined()
-  })
-
-  it('findRunConclusion extracts conclusion once the run has completed', async () => {
-    const listWorkflowRunsForRepo = vi.fn(async () => ({
-      data: {workflow_runs: [{id: 1, display_title: 'Fro Bot (corr-1)', status: 'completed', conclusion: 'failure'}]},
-    }))
-    const {octokit} = mockOctokit({listWorkflowRunsForRepo})
-    expect(await findRunConclusion(octokit)(TARGET_A, 'corr-1')).toBe('failure')
-  })
-})
 
 describe('loadOpenGoalIssues', () => {
   it('enumerates open cross-repo-goal issues and resolves each marker', async () => {
@@ -3578,7 +3415,6 @@ describe('the same-target guard reads another goal as the tracker does, not as i
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
       loadOtherOpenGoalMarkers: async () => loadOtherOpenGoalMarkers(routed, REPO, 42, () => now),
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -3853,7 +3689,6 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(TARGET_A), gateEntryFor(TARGET_MARCUSRBROWN)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -3904,7 +3739,6 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(TARGET_A), gateEntryFor(TARGET_MARCUSRBROWN)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -3919,14 +3753,15 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
     expect(result.counts.blocked).toBe(2)
   })
 
-  it('track: listWorkflowRunsForRepo (diagnostic run-lookup) for a marcusrbrown target goes through the marcusrbrown client', async () => {
+  it('track: getWorkflowRun (diagnostic read of the recorded run) for a marcusrbrown target goes through the marcusrbrown client', async () => {
     const item: DispatchItem = {
       id: 'item-1',
       target: TARGET_MARCUSRBROWN,
       promptHash: 'abcd1234abcd1234',
       status: 'dispatched',
       correlationId: 'corr-track-owner-1',
-      // Past SLA with no receipt so the diagnostic run-lookup actually fires
+      runId: 5501,
+      // Past SLA with no receipt so the diagnostic read of the recorded run actually fires.
       // It is never consulted for a non-needs-attention item.
       epoch: 0,
     }
@@ -3954,22 +3789,22 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
       },
     }
 
-    const froBotListWorkflowRunsForRepo = vi.fn(async () => ({data: {workflow_runs: []}}))
+    const froBotGetWorkflowRun = vi.fn(async () => ({data: {status: 'completed', conclusion: 'success'}}))
     const froBotClient: CrossRepoDispatchOctokitClient = {
       ...controlPlaneOctokit,
       rest: {
         ...controlPlaneOctokit.rest,
-        actions: {...controlPlaneOctokit.rest.actions, listWorkflowRunsForRepo: froBotListWorkflowRunsForRepo},
+        actions: {...controlPlaneOctokit.rest.actions, getWorkflowRun: froBotGetWorkflowRun},
       },
     }
-    const marcusrbrownListWorkflowRunsForRepo = vi.fn(async () => ({data: {workflow_runs: []}}))
+    const marcusrbrownGetWorkflowRun = vi.fn(async () => ({data: {status: 'completed', conclusion: 'success'}}))
     const marcusrbrownClient: CrossRepoDispatchOctokitClient = {
       ...controlPlaneOctokit,
       rest: {
         ...controlPlaneOctokit.rest,
         actions: {
           ...controlPlaneOctokit.rest.actions,
-          listWorkflowRunsForRepo: marcusrbrownListWorkflowRunsForRepo,
+          getWorkflowRun: marcusrbrownGetWorkflowRun,
         },
       },
     }
@@ -3993,10 +3828,12 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
       process.env = originalEnv
     }
 
-    expect(marcusrbrownListWorkflowRunsForRepo).toHaveBeenCalledWith(
-      expect.objectContaining({owner: TARGET_MARCUSRBROWN.owner, repo: TARGET_MARCUSRBROWN.name}),
-    )
-    expect(froBotListWorkflowRunsForRepo).not.toHaveBeenCalled()
+    expect(marcusrbrownGetWorkflowRun).toHaveBeenCalledWith({
+      owner: TARGET_MARCUSRBROWN.owner,
+      repo: TARGET_MARCUSRBROWN.name,
+      run_id: 5501,
+    })
+    expect(froBotGetWorkflowRun).not.toHaveBeenCalled()
   })
 })
 
@@ -4016,7 +3853,7 @@ describe('CLI wiring — real collaborators, not stubs', () => {
     }
   })
 
-  it('runDispatchCli wires a real findRunByCorrelationId consulted on an intent-resume path', async () => {
+  it('runDispatchCli leaves an intent item alone: no run is read and nothing is dispatched', async () => {
     const originalEnv = {...process.env}
     const {writeFile, mkdtemp} = await import('node:fs/promises')
     const {tmpdir} = await import('node:os')
@@ -4052,16 +3889,16 @@ describe('CLI wiring — real collaborators, not stubs', () => {
       comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
       seedMarkerComment(comments, state)
 
-      const listWorkflowRunsForRepo = vi.fn(async () => ({data: {workflow_runs: []}}))
+      const getWorkflowRun = vi.fn(async () => ({data: {status: null, conclusion: null}}))
+      const createWorkflowDispatch = vi.fn(async () => ({}))
       const patched = {
         ...octokit,
-        rest: {...octokit.rest, actions: {...octokit.rest.actions, listWorkflowRunsForRepo}},
+        rest: {...octokit.rest, actions: {...octokit.rest.actions, getWorkflowRun, createWorkflowDispatch}},
       }
 
       await runDispatchCli(async () => patched, singleOwnerResolver(patched))
-      expect(listWorkflowRunsForRepo).toHaveBeenCalledWith(
-        expect.objectContaining({owner: TARGET_A.owner, repo: TARGET_A.name}),
-      )
+      expect(getWorkflowRun).not.toHaveBeenCalled()
+      expect(createWorkflowDispatch).not.toHaveBeenCalled()
     } finally {
       process.env = originalEnv
     }
@@ -4217,7 +4054,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
       // Diagnostic run-lookup collaborator: still wired (R8 keeps `actions:
       // read`), but never consulted here since every item resolves from its
       // receipt before it can ever become `needs-attention`/`no-receipt`.
-      const listWorkflowRunsForRepo = vi.fn(async () => ({data: {workflow_runs: []}}))
+      const getWorkflowRun = vi.fn(async () => ({data: {status: null, conclusion: null}}))
       const update = vi.fn(async (_params: unknown) => ({data: {}}))
 
       const trackListForRepo = vi.fn(async () => ({data: [{number: 42}]}))
@@ -4226,12 +4063,12 @@ describe('golden path — real production composition (runDispatchCli then runTr
         rest: {
           ...octokit.rest,
           issues: {...octokit.rest.issues, listForRepo: trackListForRepo, update},
-          actions: {...octokit.rest.actions, listWorkflowRunsForRepo},
+          actions: {...octokit.rest.actions, getWorkflowRun},
         },
       }
 
       await runTrackCli(async () => trackOctokit, singleOwnerResolver(trackOctokit))
-      expect(listWorkflowRunsForRepo).not.toHaveBeenCalled()
+      expect(getWorkflowRun).not.toHaveBeenCalled()
 
       expect(update).toHaveBeenCalledWith(expect.objectContaining({issue_number: 42, state: 'closed'}))
 
@@ -4327,7 +4164,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
         })
       }
 
-      const listWorkflowRunsForRepoHostile = vi.fn(async () => ({data: {workflow_runs: []}}))
+      const getWorkflowRunHostile = vi.fn(async () => ({data: {status: null, conclusion: null}}))
       const updateHostile = vi.fn(async (_params: unknown) => ({data: {}}))
       const trackListForRepoHostile = vi.fn(async () => ({data: [{number: 42}]}))
       const trackOctokitHostile = {
@@ -4335,7 +4172,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
         rest: {
           ...octokit.rest,
           issues: {...octokit.rest.issues, listForRepo: trackListForRepoHostile, update: updateHostile},
-          actions: {...octokit.rest.actions, listWorkflowRunsForRepo: listWorkflowRunsForRepoHostile},
+          actions: {...octokit.rest.actions, getWorkflowRun: getWorkflowRunHostile},
         },
       }
       await runTrackCli(async () => trackOctokitHostile, singleOwnerResolver(trackOctokitHostile))
@@ -4366,7 +4203,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
         })
       }
 
-      const listWorkflowRunsForRepoReal = vi.fn(async () => ({data: {workflow_runs: []}}))
+      const getWorkflowRunReal = vi.fn(async () => ({data: {status: null, conclusion: null}}))
       const updateReal = vi.fn(async (_params: unknown) => ({data: {}}))
       const trackListForRepoReal = vi.fn(async () => ({data: [{number: 42}]}))
       const trackOctokitReal = {
@@ -4374,7 +4211,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
         rest: {
           ...octokit.rest,
           issues: {...octokit.rest.issues, listForRepo: trackListForRepoReal, update: updateReal},
-          actions: {...octokit.rest.actions, listWorkflowRunsForRepo: listWorkflowRunsForRepoReal},
+          actions: {...octokit.rest.actions, getWorkflowRun: getWorkflowRunReal},
         },
       }
       await runTrackCli(async () => trackOctokitReal, singleOwnerResolver(trackOctokitReal))
@@ -4447,6 +4284,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
       promptHash: 'h1',
       status: 'dispatched',
       correlationId: 'c-ran-golden',
+      runId: 101,
       epoch: 0,
     }
     const itemNeverRan: DispatchItem = {
@@ -4455,12 +4293,13 @@ describe('golden path — real production composition (runDispatchCli then runTr
       promptHash: 'h2',
       status: 'dispatched',
       correlationId: 'c-never-golden',
+      runId: 102,
       epoch: 0,
     }
     const goalIssue = makeOpenGoal({goal: 'g-sla-golden', items: [itemRan, itemNeverRan], markerHash: ''})
     const {octokit, comments} = mockOctokitForGoal(goalIssue)
-    const findRunConclusion = vi.fn(async (_t: DispatchTarget, correlationId: string) =>
-      correlationId === 'c-ran-golden' ? ('success' as const) : undefined,
+    const getRunConclusion = vi.fn(async (_t: DispatchTarget, runId: number) =>
+      runId === 101 ? ('success' as const) : undefined,
     )
 
     const result = await runTrack({
@@ -4468,7 +4307,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(target)],
-      findRunConclusion,
+      getRunConclusion,
       now: () => RECEIPT_SLA_MS + 1,
     })
 
@@ -4514,7 +4353,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(target)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => 0,
     })
 
@@ -4554,6 +4393,7 @@ describe('runTrack — production fixture regression (#3652: five targets, two w
         promptHash: 'h-containers',
         status: 'dispatched',
         correlationId: 'corr-containers',
+        runId: 9001,
         epoch: 0,
         nonceHash: hashNonce(`${RAW}-containers`),
       },
@@ -4563,6 +4403,7 @@ describe('runTrack — production fixture regression (#3652: five targets, two w
         promptHash: 'h-silent',
         status: 'dispatched',
         correlationId: 'corr-silent',
+        runId: 9002,
         epoch: 0,
         nonceHash: hashNonce(`${RAW}-silent`),
       },
@@ -4594,8 +4435,8 @@ describe('runTrack — production fixture regression (#3652: five targets, two w
     // as completed (it really did run local triage), but that never
     // substitutes for an accepted receipt. The fully silent target has no
     // observed run at all.
-    const findRunConclusion = vi.fn(async (target: DispatchTarget, correlationId: string) => {
-      if (target.name === 'containers' && correlationId === 'corr-containers') return 'success' as const
+    const getRunConclusion = vi.fn(async (target: DispatchTarget, runId: number) => {
+      if (target.name === 'containers' && runId === 9001) return 'success' as const
       return undefined
     })
 
@@ -4608,7 +4449,7 @@ describe('runTrack — production fixture regression (#3652: five targets, two w
         gateEntryFor(localOnlyTarget),
         gateEntryFor(silentTarget),
       ],
-      findRunConclusion,
+      getRunConclusion,
       now: () => RECEIPT_SLA_MS + 1,
     })
 
@@ -4669,7 +4510,7 @@ async function track(items: DispatchItem[], receipts: CrossRepoResult[], now: nu
     repo: REPO,
     loadOpenGoalIssues: async () => [goalIssue],
     loadRegistry: async () => [gateEntryFor(TARGET_A)],
-    findRunConclusion: async () => undefined,
+    getRunConclusion: async () => undefined,
     now: () => now,
   })
   const written = extractMarker(comments[0]?.body ?? '')
@@ -4691,7 +4532,7 @@ describe('goal comments past the first page', () => {
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => EPOCH + HOUR_MS,
     })
 
@@ -4734,7 +4575,7 @@ describe('goal comments past the first page', () => {
         repo: REPO,
         loadOpenGoalIssues: async () => [goalIssue],
         loadRegistry: async () => [gateEntryFor(TARGET_A)],
-        findRunConclusion: async () => undefined,
+        getRunConclusion: async () => undefined,
         now: () => EPOCH + HOUR_MS,
       }),
     ).rejects.toThrow('page two failed')
@@ -4777,7 +4618,6 @@ describe('goal comments past the first page', () => {
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(target)],
       loadOtherOpenGoalMarkers: async () => [],
-      findRunByCorrelationId: async () => false,
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -4824,7 +4664,7 @@ describe('runTrack — receipt status mapping and the receipt SLA (characterizat
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      findRunConclusion: async () => undefined,
+      getRunConclusion: async () => undefined,
       now: () => EPOCH + HOUR_MS,
     })
     const item = extractMarker(comments[0]?.body ?? '')?.state.items[0]

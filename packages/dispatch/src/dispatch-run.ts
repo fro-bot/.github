@@ -203,15 +203,23 @@ export interface RunDispatchInput {
    */
   loadLiveRepository?: (target: DispatchTarget) => Promise<{nodeId: string; visibility: string | null}>
   loadOtherOpenGoalMarkers: () => Promise<GoalState[]>
-  findRunByCorrelationId: (target: DispatchTarget, correlationId: string) => Promise<boolean>
+  /**
+   * Sends the dispatch. `return_run_details: true` is a top-level request field: GitHub answers 200 with the run it
+   * started, or 204 without one. The answer's `runId` is recorded on the confirmed item as it is; the dispatcher never
+   * lists runs to find one, because a listing cannot tell this dispatch's run from a manual one. A throw is a refused
+   * dispatch.
+   */
   createWorkflowDispatch: (params: {
     owner: string
     repo: string
     workflow_id: string
     ref: string
+    return_run_details: true
     inputs: {prompt: string}
-  }) => Promise<void>
+  }) => Promise<{runId?: number} | void>
   nonceSource: () => string
+  /** The clock for `intentAt` and the confirm `epoch`; defaults to `Date.now`. Tests inject a fixed value. */
+  now?: () => number
   resultPath?: string
   /**
    * Owner-aware credential check. fro-bot and marcusrbrown are separate App
@@ -229,6 +237,7 @@ export interface RunDispatchCounts {
   dispatched: number
   deferred: number
   blocked: number
+  /** Always 0: nothing resumes an `intent` item by itself now. Kept because the workflow job summary reads it. */
   reconciled: number
   skippedUnsafePrompt: number
   casDeferred: number
@@ -260,11 +269,14 @@ function emptyDispatchCounts(): RunDispatchCounts {
 /**
  * Dispatch shell: executes an approved goal on the `issues.labeled` event.
  * Script-side actor gate, fingerprint CAS approval record, two-phase
- * (intent → confirm) sequential per-item dispatch with correlation-id
- * reconciliation on resume.
+ * (intent → confirm) sequential per-item dispatch. An item left at `intent`
+ * (a crash, a refused dispatch) is not resumed: nothing flips it to `dispatched`
+ * without an accepted dispatch, and it keeps holding its target until the operator
+ * acts.
  */
 export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchResult> {
   const counts = emptyDispatchCounts()
+  const now = input.now ?? Date.now
 
   // 1. Script-side actor gate, independent of the workflow gate.
   if (input.event.sender.login !== REQUIRED_APPROVER || input.event.label.name !== input.approveLabel) {
@@ -435,37 +447,6 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     state = {...approvalState, items: state.items}
   }
 
-  // Resume reconciliation pass: any pre-existing 'intent' item (from a prior
-  // crashed run) is reconciled by correlation-id lookup BEFORE any dispatch
-  // planning runs — `planDispatch` treats intent as in-flight and
-  // would never surface it as dispatchable, so this pass runs first.
-  for (const item of state.items) {
-    if (item.status !== 'intent' || item.correlationId === undefined) continue
-    const found = await input.findRunByCorrelationId(item.target, item.correlationId)
-    if (!found) continue
-
-    const latestMarkerForReconcile = await readLatestMarker(input.octokit, input.repo, issueNumber)
-    if (latestMarkerForReconcile === null) continue
-    const receiptContract = classifyReceiptCapability(registryByKey.get(`${item.target.owner}/${item.target.name}`))
-    const flipped = flipItemStatus(latestMarkerForReconcile, item.id, 'dispatched', item.epoch ?? Date.now(), {
-      receiptContract,
-    })
-    const cas = await casWriteMarker({
-      octokit: input.octokit,
-      owner: input.repo.owner,
-      repo: input.repo.repo,
-      issueNumber,
-      expectedPriorHash: latestMarkerForReconcile.hash,
-      nextState: flipped,
-    })
-    if (cas.ok) {
-      counts.reconciled += 1
-      state = flipped
-    } else {
-      counts.casDeferred += 1
-    }
-  }
-
   const otherOpenGoalMarkers = await input.loadOtherOpenGoalMarkers()
   const plan = planDispatch({state, fingerprint, otherOpenGoalMarkers})
   // An item held for a read that failed is neither blocked nor dispatched: nothing about it is final, and it is counted
@@ -507,9 +488,11 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
 
     // Write 'intent' before dispatching (two-phase persistence). Only the
     // hash is persisted here; `epoch` is set only on confirmed dispatch below.
+    // `intentAt` says when the attempt began, for the operator reading a stuck one.
     const intentState = flipItemStatus(latestMarker, currentItem.id, 'intent', undefined, {
       correlationId,
       nonceHash,
+      intentAt: now(),
     })
     const intentCas = await casWriteMarker({
       octokit: input.octokit,
@@ -531,23 +514,26 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
       coordinationIssue: {owner: input.repo.owner, repo: input.repo.repo, number: issueNumber},
     })
 
+    let runId: number | undefined
     try {
-      await input.createWorkflowDispatch({
+      const answer = await input.createWorkflowDispatch({
         owner: currentItem.target.owner,
         repo: currentItem.target.name,
         workflow_id: TARGET_WORKFLOW_ID,
         ref: TARGET_WORKFLOW_REF,
+        return_run_details: true,
         // Prompt-only input: target repos' fro-bot.yaml universally declares
         // only `prompt` via workflow_dispatch. A `correlation_id` input 422s
         // ("Unexpected inputs provided") against that schema — the correlation
         // id and nonce ride inside dispatchPrompt instead (see buildDispatchPrompt).
         inputs: {prompt: dispatchPrompt},
       })
+      runId = recordableRunId(answer)
     } catch {
       // Transient dispatch failure (403/network) on this target must not
       // abort the whole cohort. The item is already persisted as 'intent'
-      // (crash-safe); a future labeled event resumes and reconciles it by
-      // correlation-id. Counts-only outcome — no error detail is logged,
+      // (crash-safe), where it stays and keeps holding its target until the
+      // operator acts. Counts-only outcome — no error detail is logged,
       // since it could leak transport/token context.
       counts.dispatchError += 1
       continue
@@ -563,8 +549,8 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
       {hash: intentState.markerHash, state: intentState},
       currentItem.id,
       'dispatched',
-      Date.now(),
-      {receiptContract},
+      now(),
+      {receiptContract, runId},
     )
     const confirmCas = await casWriteMarker({
       octokit: input.octokit,
@@ -577,8 +563,8 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     if (confirmCas.ok) {
       counts.dispatched += 1
     } else {
-      // Crash-after-confirm-write-failure: item stays 'intent'; a future
-      // resume reconciles it by correlation-id.
+      // Crash-after-confirm-write-failure: item stays 'intent', which keeps
+      // holding its target; the operator decides.
       counts.casDeferred += 1
     }
   }
@@ -647,12 +633,24 @@ async function briefGateReason(
   return live.visibility === 'private' || live.visibility === 'internal' ? 'target-not-public' : 'retry'
 }
 
+/** The run ID of a dispatch's answer when it is a positive safe integer; anything else is no ID. */
+function recordableRunId(answer: {runId?: number} | void): number | undefined {
+  const runId = answer?.runId
+  return typeof runId === 'number' && Number.isSafeInteger(runId) && runId > 0 ? runId : undefined
+}
+
 function flipItemStatus(
   marker: MarkerData,
   itemId: string,
   status: ItemStatus,
   epoch: number | undefined,
-  extra: {correlationId?: string; nonceHash?: string; receiptContract?: ReceiptCapability} = {},
+  extra: {
+    correlationId?: string
+    nonceHash?: string
+    receiptContract?: ReceiptCapability
+    intentAt?: number
+    runId?: number
+  } = {},
 ): GoalState {
   const items = marker.state.items.map(item => {
     if (item.id !== itemId) return item
@@ -663,6 +661,8 @@ function flipItemStatus(
       ...(extra.correlationId === undefined ? {} : {correlationId: extra.correlationId}),
       ...(extra.nonceHash === undefined ? {} : {nonceHash: extra.nonceHash}),
       ...(extra.receiptContract === undefined ? {} : {receiptContract: extra.receiptContract}),
+      ...(extra.intentAt === undefined ? {} : {intentAt: extra.intentAt}),
+      ...(extra.runId === undefined ? {} : {runId: extra.runId}),
     }
   })
   const nextState: GoalState = {...marker.state, items, markerHash: ''}
@@ -682,12 +682,14 @@ export interface RunTrackInput {
   loadRegistry: () => Promise<GateEntry[]>
   /**
    * Demoted to a NON-AUTHORITATIVE diagnostic: consulted
-   * ONLY to annotate an already-`needs-attention`/`no-receipt` item with
-   * run-observed vs not-observed context. Its return value never changes
+   * ONLY to annotate an already-`needs-attention`/`no-receipt` item that
+   * recorded a `runId`, by reading that run, with run-observed vs not-observed
+   * context. Its return value never changes
    * any item's terminal/non-terminal state — receipts are the sole
    * completion oracle and the SLA is the sole `needs-attention` driver.
+   * A throw is a failed read and keeps the conservative default.
    */
-  findRunConclusion: (target: DispatchTarget, correlationId: string) => Promise<'success' | 'failure' | undefined>
+  getRunConclusion: (target: DispatchTarget, runId: number) => Promise<'success' | 'failure' | undefined>
   resultPath?: string
   /** Same owner-aware credential check as `RunDispatchInput.hasTargetToken`. */
   hasTargetToken?: (owner: string) => boolean
@@ -775,6 +777,9 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
 
     const preItems = state.items.map<DispatchItem>(item => {
       if (TERMINAL_STATUSES.has(item.status)) return item
+      // Track never moves an `intent` item, whatever receipt matches its correlation ID: only an accepted dispatch
+      // makes it `dispatched`, and until the operator acts it keeps holding its target.
+      if (item.status === 'intent') return item
 
       const resolution = receiptResolutions.get(item.id)
       if (resolution?.terminal !== undefined) {
@@ -829,10 +834,10 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
     // is a dispatch failure, not an SLA miss).
     const preItemsWithSla = preItems.map<DispatchItem>(item => withReceiptDeadline(item, now, slaMs))
 
-    // Diagnostic-only annotation (R1/R3/R4): run-lookup is consulted ONLY for
-    // an item that just became `needs-attention`/`no-receipt`, and only to
-    // upgrade the conservative default when a completed correlated run is
-    // observed. This NEVER changes terminal/non-terminal state — the item
+    // Diagnostic-only annotation (R1/R3/R4): the recorded run is read ONLY for
+    // an item that just became `needs-attention`/`no-receipt` and has a
+    // `runId`, and only to upgrade the conservative default when that run is
+    // observed completed. This NEVER changes terminal/non-terminal state — the item
     // stays `needs-attention` either way — and a missing/failed lookup is
     // never read as proof the worker never ran; it keeps the conservative
     // default instead.
@@ -841,7 +846,11 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
         if (item.status !== 'needs-attention' || item.needsAttentionReason !== 'no-receipt') return item
         if (item.correlationId === undefined) return item
 
-        const runConclusion = await input.findRunConclusion(item.target, item.correlationId)
+        // An item that recorded no run (a 204, or dispatched before the field) has none to read: the conservative default.
+        const runConclusion =
+          item.runId === undefined
+            ? undefined
+            : await input.getRunConclusion(item.target, item.runId).catch(() => undefined)
         const noReceiptDiagnostic: NonNullable<DispatchItem['noReceiptDiagnostic']> =
           runConclusion === undefined ? 'dispatch-accepted-no-receipt' : 'run-observed-no-receipt'
         return {...item, noReceiptDiagnostic}
