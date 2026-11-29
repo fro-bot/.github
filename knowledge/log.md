@@ -11448,3 +11448,15 @@ Repeat survey of marcusrbrown/esphome.life. `main` moved `3213838` → `4019e599
 Changes to [[marcusrbrown--esphome-life]]: one current-state statement at the top of the Overview, plus three stale current-state values corrected where they stand: the reusable-workflow pin, the preset version and the Prettier version. Dated sections are untouched. I bumped `updated` and added no repository `sources` entry. No topic, entity or comparison page needed an update. Reads were limited to repo metadata, the compare diff, the workflow listing and the workflow registry. The corrections context was empty.
 
 Sources: https://github.com/marcusrbrown/esphome.life
+
+## [2026-11-29 06:56] manual-edit | repo:marcusrbrown/panthea
+
+Daily oversight pass (run 46234309711). Added one dated note to [[marcusrbrown--panthea]]: the repository's 43 open Dependabot alerts read zero on 2026-11-29 after Renovate security update #252 (`12182c7`) moved Pillow to v13 in `tools/probes/art-edit/requirements-unfake.txt`, the only file it changed. Read from the Dependabot alerts API (open and fixed) and the PR's file list. Bumped `updated` and added one `sources` entry. Earlier dated sections are untouched.
+
+Sources: https://github.com/marcusrbrown/panthea
+
+## [2026-11-29 07:00] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@cc01f8752bf35e505228b0b32f68e434e9742f7e
