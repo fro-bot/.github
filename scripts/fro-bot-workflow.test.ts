@@ -3511,6 +3511,18 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
         )
       })
 
+      it('deduplicates attempts across roots and pages by repository, run ID, job and attempt before one takes a sample slot', () => {
+        expect(reading).toContain(
+          'One attempt can span several traces, so it can appear under several roots and on several pages: key each root by repository, run ID, job and attempt, and skip a root whose attempt was already seen, before that attempt takes a sample slot',
+        )
+        expect(reading).toContain(
+          'For each attempt not yet seen, read its earliest GENERATION through `listObservations`',
+        )
+        expect(reading.indexOf('skip a root whose attempt was already seen')).toBeLessThan(
+          reading.indexOf('stop at the newest 20 such attempts'),
+        )
+      })
+
       it('keeps the newest 20 attempts that have a generation from public repositories, and skips one with none without an error', () => {
         expect(reading).toContain(
           'An attempt with no GENERATION observation made no model call (a skipped run, for example): skip it, which is neither an error nor a missing sample',
@@ -3895,7 +3907,7 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
 
     it('copies the handoff status line and table when the lookup read a handoff comment', () => {
       expect(rule).toContain(
-        'Under "### Context and Cost", which sits right after "### Trace Findings", copy the "Status:" line and the table of the handoff\'s "### Context and Cost" section as written, when the TRACE FINDINGS LOOKUP chose one of its first four lines',
+        'Under "### Context and Cost", which sits right after "### Trace Findings", copy the "Status:" line, the "Window:" line and the table of the handoff\'s "### Context and Cost" section as written, when the TRACE FINDINGS LOOKUP chose one of its first four lines',
       )
     })
 

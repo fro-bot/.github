@@ -61,20 +61,50 @@ const body = (
     '',
   ].join('\n')
 
-/** A Context and Cost section as the trace job writes it, one row per job kind and the two fixed rows. */
-const CONTEXT_COST = [
-  '### Context and Cost',
-  'Status: complete',
-  'Window: 2026-11-27 12:00 to 2026-11-28 12:00 (UTC), public repositories only.',
-  '| Job kind | Model calls | First call p50 / p95 (tokens, n) | Cache hit | Cost (USD) |',
-  '| --- | --- | --- | --- | --- |',
-  '| fro-bot | 3,512 | 63,000 / 226,000 (20) | 93.1% | 66.30 |',
-  '| fro-bot-observe | 428 | 71,000 / 71,000 (1) | 96.0% | 10.60 |',
-  '| fro-bot-trace-audit | 0 | - | - | - |',
-  '| survey-repo | 57 | unknown | - | unknown |',
-  '| other jobs | 120 | - | 90.2% | 1.10 |',
-  '| total | 4,117 | - | 93.0% | 78.00 |',
-]
+const JOB_KINDS = (
+  JSON.parse(readFileSync(resolve(import.meta.dirname, '../trace-classes.json'), 'utf8')) as {
+    context_cost: {job_kinds: string[]}
+  }
+).context_cost.job_kinds
+
+/** Per-kind figures for the fixture: model calls, first call, cache hit and cost. A kind not listed had no calls. */
+const FIGURES: Record<string, {calls: number; first: string; cache: string; cost: number}> = {
+  'fro-bot': {calls: 3512, first: '63,000 / 226,000 (20)', cache: '93.1%', cost: 66.3},
+  'fro-bot-observe': {calls: 428, first: '71,000 / 71,000 (1)', cache: '96.0%', cost: 10.6},
+  'fro-bot-trace-audit': {calls: 96, first: '48,000 / 52,000 (4)', cache: '91.5%', cost: 0.9},
+  'survey-repo': {calls: 57, first: '39,000 / 41,000 (3)', cache: '88.8%', cost: 1.1},
+}
+const OTHER_JOBS = {calls: 120, cache: '90.2%', cost: 1.1}
+
+const money = (value: number): string => value.toFixed(2)
+
+/**
+ * A Context and Cost section as the trace job writes it: a row for every configured job kind, then `other jobs` and
+ * `total`. Its `Status:` matches its cells: `complete` when no cell is `unknown`, `partial` when one is.
+ */
+function contextCost(options: {unknownFor?: string} = {}): string[] {
+  const rows = JOB_KINDS.map(kind => {
+    if (kind === options.unknownFor) return `| ${kind} | unknown | unknown | unknown | unknown |`
+    const figures = FIGURES[kind]
+    if (figures === undefined) return `| ${kind} | 0 | - | - | - |`
+    return `| ${kind} | ${figures.calls.toLocaleString('en-US')} | ${figures.first} | ${figures.cache} | ${money(figures.cost)} |`
+  })
+  const known = Object.values(FIGURES)
+  const calls = known.reduce((sum, figures) => sum + figures.calls, OTHER_JOBS.calls)
+  const cost = known.reduce((sum, figures) => sum + figures.cost, OTHER_JOBS.cost)
+  const status =
+    options.unknownFor === undefined ? 'Status: complete' : 'Status: partial — the cost read for one job kind stopped'
+  return [
+    '### Context and Cost',
+    status,
+    'Window: 2026-11-27 12:00 to 2026-11-28 12:00 (UTC), public repositories only.',
+    '| Job kind | Model calls | First call p50 / p95 (tokens, n) | Cache hit | Cost (USD) |',
+    '| --- | --- | --- | --- | --- |',
+    ...rows,
+    `| other jobs | ${OTHER_JOBS.calls} | - | ${OTHER_JOBS.cache} | ${money(OTHER_JOBS.cost)} |`,
+    `| total | ${calls.toLocaleString('en-US')} | - | 93.0% | ${money(cost)} |`,
+  ]
+}
 
 function handoffFile(content: string | Buffer): string {
   const dir = scratch()
@@ -231,7 +261,7 @@ describe('the validate step', () => {
   })
 
   it('accepts a handoff with a full Context and Cost section under the size cap', () => {
-    const file = handoffFile(body({extra: CONTEXT_COST.join('\n')}))
+    const file = handoffFile(body({extra: contextCost().join('\n')}))
     const result = validate(file)
 
     expect(Buffer.byteLength(readFileSync(file))).toBeLessThan(60_000)
@@ -239,9 +269,23 @@ describe('the validate step', () => {
     expect(result.stderr).toBe('')
   })
 
+  it('builds a section that is contract-valid: every job kind, other jobs and total, and a status that fits its cells', () => {
+    const lines = contextCost()
+    const rowLabels = lines
+      .filter(line => line.startsWith('| ') && !line.startsWith('| Job kind') && !line.startsWith('| ---'))
+      .map(line => line.split(' | ')[0]?.slice(2))
+
+    expect(rowLabels).toStrictEqual([...JOB_KINDS, 'other jobs', 'total'])
+    expect(lines.join('\n')).not.toContain('unknown')
+    expect(lines[1]).toBe('Status: complete')
+    const partial = contextCost({unknownFor: 'survey-repo'})
+    expect(partial.join('\n')).toContain('unknown')
+    expect(partial[1]).toMatch(/^Status: partial — .+/)
+  })
+
   it('rejects a second result line inside the Context and Cost table', () => {
-    const lines = [...CONTEXT_COST]
-    lines.splice(6, 0, 'Result: complete')
+    const lines = contextCost()
+    lines.splice(lines.findIndex(line => line.startsWith('| fro-bot |')) + 1, 0, 'Result: complete')
     const result = validate(handoffFile(body({extra: lines.join('\n')})))
 
     expect(result.status).toBe(1)
@@ -250,9 +294,9 @@ describe('the validate step', () => {
   })
 
   it('does not take the section status line for a result line', () => {
-    const lines = CONTEXT_COST.map(line => (line === 'Status: complete' ? 'Status: partial — cost read stopped' : line))
+    const extra = contextCost({unknownFor: 'survey-repo'}).join('\n')
 
-    expect(validate(handoffFile(body({extra: lines.join('\n')}))).status).toBe(0)
+    expect(validate(handoffFile(body({extra}))).status).toBe(0)
   })
 
   it('rejects a handoff whose attempt is not the trace job attempt, and never prints the file', () => {
@@ -287,6 +331,21 @@ describe('the publish step', () => {
     expect(result.status).toBe(0)
     expect(result.calls).toStrictEqual(['list', `comment ${REPORT_NEW} --body-file ${file}`])
     expect(result.posted).toBe(body())
+    expect(result.outputs).toStrictEqual({posted: 'true'})
+  })
+
+  it('posts a handoff with a Context and Cost section unchanged', () => {
+    const content = body({extra: contextCost().join('\n')})
+    const result = publish(handoffFile(content), {
+      list: reports({
+        url: REPORT_NEW,
+        title: 'Daily Fro Bot Report — 2026-11-28 (UTC)',
+        createdAt: '2026-11-28T00:10:00Z',
+      }),
+    })
+
+    expect(result.status).toBe(0)
+    expect(result.posted).toBe(content)
     expect(result.outputs).toStrictEqual({posted: 'true'})
   })
 

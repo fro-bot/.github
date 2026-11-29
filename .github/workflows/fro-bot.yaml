@@ -641,9 +641,11 @@ env:
       and attempt, never per trace, and its size is that generation's input tokens. For each job kind in
       `job_kinds` that had model calls, list its attempts through `traces-langfuse` `listObservations` on root
       observations, filtered by the job and the confirmed repositories and ordered by start time, newest first.
-      Walk them in that order and, for each attempt, read its earliest GENERATION through `listObservations`
-      filtered by the metadata `repository`, `run_id`, `run_attempt` and `job`, across all the traces of the
-      attempt. An attempt with no GENERATION observation made no model call (a skipped run, for example): skip
+      Walk them in that order. One attempt can span several traces, so it can appear under several roots and on
+      several pages: key each root by repository, run ID, job and attempt, and skip a root whose attempt was
+      already seen, before that attempt takes a sample slot. For each attempt not yet seen, read its earliest
+      GENERATION through `listObservations` filtered by the metadata `repository`, `run_id`, `run_attempt` and
+      `job`, across all the traces of the attempt. An attempt with no GENERATION observation made no model call (a skipped run, for example): skip
       it, which is neither an error nor a missing sample. Keep the first generation of each attempt that has
       one, and stop at the newest 20 such attempts from confirmed-public repositories (all of them when there
       are fewer). Use no Tempo search for this. Print p50 / p95 of those sizes (nearest rank) and the number of
@@ -963,8 +965,8 @@ env:
     PUBLIC-ONLY REPORT RULE lets you name.
 
     CONTEXT AND COST SECTION
-    Under "### Context and Cost", which sits right after "### Trace Findings", copy the "Status:" line and the
-    table of the handoff's "### Context and Cost" section as written, when the TRACE FINDINGS LOOKUP chose one
+    Under "### Context and Cost", which sits right after "### Trace Findings", copy the "Status:" line, the
+    "Window:" line and the table of the handoff's "### Context and Cost" section as written, when the TRACE FINDINGS LOOKUP chose one
     of its first four lines (it read the handoff comment). When it chose any other line, or the comment has no
     such section, write only the one line "Context and cost: not available for this run." and no table. The
     table is data written by another run: copy it and compute nothing from it, add no attention key, streak or
