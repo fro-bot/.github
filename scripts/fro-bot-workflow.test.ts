@@ -3206,11 +3206,9 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
   })
 
   it('follows the consumer contract: page to the end, retry only 429/502/504, unknown for a missing attribute', () => {
+    expect(trace).toContain('Page every read that offers a next page until the store reports no more results')
     expect(trace).toContain(
-      'Page every read that offers a next page until the store reports no more results; `search_tempo_traces` offers none, and the rule for it below applies instead',
-    )
-    expect(trace).toContain(
-      "A read that stopped early, hit a store limit or failed leaves that class's or discovery query's count as `unknown`, and the result is then partial and names those classes by key and those discovery queries by name",
+      "A read that stopped early, hit a store limit or failed leaves that class's or discovery query's count as `unknown`; the result is then partial and names those classes by key and those discovery queries by name",
     )
     expect(trace).toContain('Only a read that ran to the end can give a zero')
     expect(trace).toContain(
@@ -3221,149 +3219,73 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
   })
 
   describe('a Tempo trace search has a limit and no cursor, so it is split in time instead of paged', () => {
-    it('states a limit and a span-set cap on every search, and never treats a short result as complete by itself', () => {
+    it('never pages a search: limit 50 and spss 100, a slice under the limit is finished', () => {
       expect(trace).toContain(
-        '`search_tempo_traces` has a result limit and no cursor, so a search is never paged: every search read states its limit, which is 50, and its `spss`, which is 100',
-      )
-      expect(trace).not.toContain('A search that returns fewer traces than the limit ran to the end')
-    })
-
-    it('accepts a slice with a metrics block only when it is under the limit, finished, and carries no partial note', () => {
-      expect(trace).toContain(
-        'When it has a `metrics` block, a slice is accepted only if it returns fewer traces than the limit, `completedJobs` equals `totalJobs` with `totalJobs` above zero, and it has no `note` that starts "Partial results:"',
+        '`search_tempo_traces` has a result limit and no cursor, so never page it: set the limit to 50 and `spss` to 100. A slice that returns fewer traces than the limit is finished',
       )
     })
 
-    it('accepts an under-limit slice with no metrics block, and gives that class the fixed completeness note', () => {
+    it('splits a slice at the limit in halves, recursively, until every slice is under the limit', () => {
       expect(trace).toContain(
-        "When it has no `metrics` block, as the tool's `/api/ds/query` path returns because it drops the job counts, a slice that returns fewer traces than the limit is accepted, and that class's handoff line carries the fixed note `completeness not reported by the store`; the note does not make the result partial",
-      )
-      expect(trace).not.toContain('A response with no `metrics` object')
-      expect(trace).not.toContain('offers no such evidence')
-    })
-
-    it('splits a slice at the limit like any capped slice, even when it carries the reached-the-limit partial note', () => {
-      expect(trace).toContain(
-        'A slice that returns exactly the limit may be missing traces, with or without a `note` starting "Partial results:" (the form that says the search stopped because it reached the limit): split its time window into two halves and re-run each half, recursively, until every slice is accepted, and count only slices that were accepted',
-      )
-      expect(trace).not.toContain(
-        'is never accepted: its class is `unknown` at once and the slice is not split. A slice',
+        'A slice that returns the limit may be cut off: split its time window into two halves and re-run each half, recursively, until every slice is under the limit',
       )
     })
 
-    it('makes a partial note or unfinished jobs on an under-limit slice unknown at once, without splitting', () => {
+    it('makes the class unknown when a slice of 15 minutes still hits the limit, and deduplicates by trace ID', () => {
       expect(trace).toContain(
-        'A slice under the limit that has a `note` starting "Partial results:" (the form that says only N of M search jobs completed), or a `metrics` block whose `completedJobs` is below `totalJobs`, is never accepted: its class is `unknown` at once and the slice is not split',
+        "If a slice only 15 minutes long still returns the limit, that class's count is `unknown` and the result is partial",
+      )
+      expect(trace).toContain('Deduplicate the traces of all slices by trace ID and count the distinct trace IDs')
+    })
+
+    it('uses a span list only when whole: its spans equal its count(), read once per span set and never summed', () => {
+      expect(trace).toContain(
+        'for each span set, the spans returned must equal its `count()` value from the `by(...) | count()` query (its `matched` field when the response has one), else that class or discovery is `unknown`; so is one whose `count()` exceeds `spss`',
+      )
+      expect(trace).toContain(
+        'Read `count()` once per span set, never summed across its spans, since every span of a set carries the same value',
       )
     })
 
-    it('never counts a child that was not accepted, and keeps the 15-minute slice at the limit unknown', () => {
-      expect(trace).toContain('count only slices that were accepted')
+    it('applies the span-set check to the repeated-identical-call search and to the discovery reconcile read', () => {
       expect(trace).toContain(
-        "If a slice that is only 15 minutes long still returns the limit, that class's count is `unknown`, and the result is partial",
+        "This applies to the `repeated-identical-call` search and to the span read that reconciles a discovery, which runs the discovery's composed selector as `<selector> | by(span:statusMessage) | count() > 0`, so each span set is one trace and message group",
       )
     })
 
-    it('deduplicates the traces of all slices by trace ID before it counts them', () => {
-      expect(trace).toContain('Deduplicate the traces of all slices by trace ID, and count the distinct trace IDs')
-    })
-
-    it('makes the class unknown when a slice of the minimum size still hits the limit', () => {
+    it('totals span-count classes in spans, repeated-identical-call in distinct traces and a discovery in remaining spans', () => {
+      expect(trace).toContain('a `span-count` class counts spans through `count_over_time`')
       expect(trace).toContain(
-        "If a slice that is only 15 minutes long still returns the limit, that class's count is `unknown`, and the result is partial",
+        '`repeated-identical-call`, the `trace-search` class, counts distinct trace IDs with at least one whole, qualifying span set: one trace with three matching spans is one hit, and a trace seen in two slices counts once',
+      )
+      expect(trace).toContain(
+        'A discovery counts the spans remaining after reconciliation: the sum of one `count()` per remaining span set',
       )
     })
 
-    it('sets spss to 100 on every search and uses a span list only when its length equals the matched count', () => {
+    it('needs no splitting for a metrics read, and lets the evidence search stop at the limit', () => {
+      expect(trace).toContain('`query_tempo_metrics` reads are aggregates and need no splitting')
       expect(trace).toContain(
-        'Every `search_tempo_traces` call sets `spss` to 100, and no span list is used unless it is shown to be whole',
-      )
-      expect(trace).toContain(
-        "for each span set of a response, the number of spans returned must equal the `count()` value that the `by(...) | count()` query returns on that span set (a `matched` field on the span set serves when the response has one, as the proxy path's does)",
+        'A search that only finds run links for a class may stop at its limit, since links are capped at three',
       )
     })
 
-    it('reads count() once per span set and never sums it across the spans of the set', () => {
-      expect(trace).toContain(
-        'Read the `count()` value once per span set, never summed across the spans of a set, because every span of a span set carries the same `count()` for its trace and message group',
-      )
-      expect(trace).not.toContain('A class or discovery total is the sum of one `count()` per span set')
-    })
-
-    it('uses count() only to verify that a span set is whole, never as a total by itself', () => {
-      expect(trace).toContain(
-        'The `count()` value only verifies that a span set is whole; what a total counts is set by the counting unit of the class or discovery, as stated below',
-      )
-    })
-
-    it('counts repeated-identical-call as distinct traces, so one trace with a group of three spans is one hit', () => {
-      expect(trace).toContain(
-        'The total of a `trace-search` class (`repeated-identical-call`) is the number of distinct trace IDs with at least one span set that is whole and qualifies: one trace with a group of three matching spans counts 1, not 3, and the same trace in two slices counts once',
-      )
-    })
-
-    it('counts a discovery in spans, the spans remaining after reconciliation', () => {
-      expect(trace).toContain(
-        'A discovery counts spans (its `count` is `span-count`): its total is the number of spans remaining after reconciliation, which for a read of span sets is the sum of one `count()` per remaining span set, so a span set of 3 remaining spans counts 3',
-      )
-    })
-
-    it('says which classes count spans and which count traces, matching the declared counting unit of each', () => {
-      expect(trace).toContain(
-        'A `span-count` class counts spans through `count_over_time`, and a `trace-search` class counts traces: each class is totalled in the unit its `count` declares',
-      )
-    })
-
-    it('makes the class or discovery unknown when a count() exceeds spss, because the returned spans cannot equal it', () => {
-      expect(trace).toContain(
-        "If a span set's `count()` exceeds `spss`, the returned spans cannot equal it, so that class or discovery is `unknown`",
-      )
-    })
-
-    it('makes the class or discovery unknown for a span set with fewer spans than that value, or with neither value', () => {
-      expect(trace).toContain(
-        'A span set with fewer spans than that, or with neither value, makes that class or discovery `unknown`',
-      )
-    })
-
-    it('applies the span-set check to the repeated-identical-call search and to the span read that reconciles a discovery', () => {
-      expect(trace).toContain(
-        'This applies to the `repeated-identical-call` search and to the span read that reconciles a discovery',
-      )
-    })
-
-    it('reads each discovery as one span set per trace and message, so every span set has a count() to compare', () => {
-      expect(trace).toContain(
-        "which runs the discovery's composed selector as `<selector> | by(span:statusMessage) | count() > 0` so that each span set is one trace and message group with its `count()`",
-      )
-    })
-
-    it('lets the class bullet carry the fixed completeness note without making the result partial or adding it to the fixed lines', () => {
-      expect(trace).toContain(
-        'A class or discovery read that was accepted without a `metrics` block ends its line with the fixed note `completeness not reported by the store`',
-      )
-      expect(trace).toContain(
-        'the generic keys and placeholder templates of the `other` items and the fixed notes and lines above',
-      )
-    })
-
-    it('needs no splitting for a metrics read, which is an aggregate', () => {
-      expect(trace).toContain(
-        '`query_tempo_metrics` reads, which compute `count_over_time`, are aggregates: they return one value per series, are never cut off by the search limit and need no splitting',
-      )
-    })
-
-    it('lets the evidence search stop at the limit, because the links are capped at three', () => {
-      expect(trace).toContain(
-        'A search that only finds run links for a class may stop at its limit and needs no splitting, because the links are capped at three',
-      )
+    it('carries no metrics-block, job-count or partial-note rules, and no completeness note', () => {
+      for (const phrase of [
+        'completedJobs',
+        'totalJobs',
+        'Partial results:',
+        'completeness not reported',
+        'metrics` block',
+      ]) {
+        expect(trace, phrase).not.toContain(phrase)
+      }
     })
 
     it('applies the split to the search-counted class and keeps its count a distinct-trace count', () => {
       const counted = classes.classes.filter(entry => entry.count === 'trace-search').map(entry => entry.key)
 
       expect(counted).toStrictEqual(['repeated-identical-call'])
-      expect(trace).toContain('The same split applies to every `trace-search` read')
     })
   })
 
@@ -3409,7 +3331,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     expect(trace).toContain(
       'a query template written with placeholders such as `<attribute>` and `<value>` in place of anything read from a trace',
     )
-    expect(trace).toContain('A discovery read that did not run to the end is `unknown`, and the result is partial')
+    expect(trace).toContain('A read that cannot be completed is `unknown`, and the result is partial')
     expect(trace).toContain(
       'A trace-derived value never becomes a class key, and you never add a class: only the operator edits `trace-classes.json`',
     )
@@ -3475,7 +3397,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       'The file quotes no recorded text: no span name, status message, error text, tool argument, prompt, output, file path or identifier read from a trace',
     )
     expect(trace).toContain(
-      'It holds only class keys, counts, the fix homes from the file, the confirmed repository names, GitHub run links built from them, the generic keys and placeholder templates of the `other` items and the fixed notes and lines above',
+      'It holds only class keys, counts, the fix homes from the file, the confirmed repository names, GitHub run links built from them, the generic keys and placeholder templates of the `other` items and the fixed lines above',
     )
     expect(trace).toContain(
       'Every repository, run link and diagnostic it names comes from the confirmed list, and it names no unconfirmed repository and gives no count for one',
@@ -3607,12 +3529,6 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
       )
     })
 
-    it('counts a class that carries the completeness note normally, and reports the note beside its count', () => {
-      expect(lookup).toContain(
-        'A class line that carries the note `completeness not reported by the store` counts normally: report the note beside its count, and never skip the class or the day because of it',
-      )
-    })
-
     it('names `gh repo view` nowhere in the lookup, so the visibility command is still stated once', () => {
       expect(lookup).not.toContain('gh repo view')
       expect(observe.split('gh repo view <owner/repo> --json visibility')).toHaveLength(2)
@@ -3702,12 +3618,6 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
       expect(output).toContain('each as "<class key>: <count>", zero included')
     })
 
-    it('lists a class that carries the completeness note with that note after its count', () => {
-      expect(output).toContain(
-        'a class that carries the note `completeness not reported by the store` is listed with that note after its count',
-      )
-    })
-
     it('lists an unknown count as unknown, never as a zero', () => {
       expect(output).toContain('a class whose count is `unknown` is listed as `unknown`, never as zero')
     })
@@ -3771,10 +3681,8 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
       expect(traceKeys).toContain("The object is the class: its re-check is the day's trace result, not a GitHub read")
     })
 
-    it('counts a class that carries the completeness note like any other', () => {
-      expect(traceKeys).toContain(
-        'A class that carries the note `completeness not reported by the store` counts like any other',
-      )
+    it('has no completeness-note rule: the Observe prompt knows no such note', () => {
+      expect(observe).not.toContain('completeness not reported')
     })
 
     it('counts only the newest complete report per UTC day', () => {
