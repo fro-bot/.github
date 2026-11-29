@@ -279,9 +279,11 @@ Bad split:
 ### Re-asking a domain-program part (2026-11-28)
 
 A second reader of one writer's state must either wait for the writer or read the writer's inputs
-itself. The tracker reads the dispatch marker, the state comment on the goal issue that coordinates
-the batch, and only Cross-Repo Dispatch's track job writes it. That job runs every 6 hours or on
-`workflow_dispatch`.
+itself. The tracker reads the dispatch marker (the state comment on the goal issue that coordinates
+the batch). Cross-Repo Dispatch writes it in two places: the approval job (`runDispatch`) as it sends
+items, and the track job (`runTrack`), which records receipt and timeout transitions. Track runs every
+6 hours or on `workflow_dispatch`, so a receipt or a missed deadline reaches the marker only on its
+schedule. The rollout tracker only reads the marker.
 
 In the pilot, tracker runs
 [46082513881](https://github.com/fro-bot/.github/actions/runs/46082513881) and
@@ -301,11 +303,16 @@ answers. Track marked it `needs-attention` only when a run noticed that the 24-h
 passed. The tracker now reads the same fact: for an item the marker still holds `dispatched` on an open
 goal with no authentic receipt, the part reads `needs-attention` (`no-receipt`) once its dispatch time
 plus 24 hours is strictly before the preflight's clock. The rule is `withReceiptDeadline`, which
-`runTrack` calls to write the marker, so the two cannot disagree. The approval reads the same way:
-dispatch's same-target guard settles an earlier goal's item through `settleItem` (the earliest authentic
-receipt, else the deadline), so a revision the operator approves while the old marker still says
+`runTrack` calls to write the marker and the tracker reaches through `settleItem`, so the two cannot
+disagree. The approval reads the same way: dispatch's same-target guard settles an earlier goal's item
+through `settleItem` (the earliest authentic receipt, else the deadline), so a revision the operator approves while the old marker still says
 `dispatched` is sent, and is deferred only while the earlier item is genuinely in flight. Running track
 before posting `revise <owner/repo>` is no longer needed.
+
+The two readers still differ on one input. When an authentic receipt does not parse, track marks the
+item `needs-attention` with the reason `unparseable-receipt` on its next run, while the tracker's
+reading has no terminal receipt to settle and shows the part as `no-receipt` only once the deadline
+has passed. Until then the marker can say `needs-attention` before the tracker does.
 
 One case is a time rule, not a lag: a request posted at or before the attempt ended, or one whose time
 cannot be read, is `revision-not-eligible` for good

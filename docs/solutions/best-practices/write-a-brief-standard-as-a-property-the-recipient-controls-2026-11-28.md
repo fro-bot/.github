@@ -49,10 +49,11 @@ sentences produced wrong or unmeetable work.
 1. **State the structure, not the intent.** The model sentence now requires "one expression whose tier
    conditions are mutually exclusive, and each tier falls back to FRO_BOT_MODEL inside its own
    condition" ([#4363](https://github.com/fro-bot/.github/pull/4363)).
-2. **Name the unit the recipient controls.** The checkout standard now reads: "set
-   persist-credentials: false on every checkout step defined in this repository. Checkout steps
-   defined in external reusable workflows are outside this standard"
-   ([#4367](https://github.com/fro-bot/.github/pull/4367)).
+2. **Name the unit the recipient controls.** The checkout standard now reads: "For jobs that run on pull
+   requests, issues or comments, set persist-credentials: false on every checkout step defined in this
+   repository. Checkout steps defined in external reusable workflows are outside this standard"
+   ([#4367](https://github.com/fro-bot/.github/pull/4367)). The qualifier stays: without it the rule
+   would also cover push-only jobs that may need the persisted credential.
 3. **Fix the upstream owner narrowly and separately.** Find who needs the thing the standard removes.
    In the Renovate workflow only the push-only `dorny/paths-filter` step fetches over the persisted
    credential, so [bfra-me/.github#2920](https://github.com/bfra-me/.github/pull/2920) persists it on
