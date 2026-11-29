@@ -10,7 +10,7 @@ origin: docs/brainstorms/2026-11-28-trace-audit-requirements.md
 
 ## Overview
 
-The daily trace audit gains a Context and Cost section. For each job kind it reports the day's runs, the first model call's input size, the cache hit rate and the cost, with the cost's 7-day daily median beside it. Observe copies the section into the daily report. A prompt trim can then cite a before number from one report and an after number from a later one.
+The daily trace audit gains a Context and Cost section. For each job kind it reports the day's runs, the first model call's input size, the cache hit rate and the cost. Observe copies the section into the daily report. A prompt trim can then cite a before number from one report and an after number from a later one.
 
 ## Problem Frame
 
@@ -21,7 +21,7 @@ The trace stores already hold the data. Langfuse computes a real cost for every 
 ## Requirements Trace
 
 - R1. The trace step reports, per committed job kind, the day's runs, the first call's input tokens (p50 and p95 over a bounded sample of the day's runs, with the sample size), the cache hit rate and the cost (origin: Later features 1).
-- R2. Each row also prints the cost's 7-day daily median, so a change shows against a baseline. A prompt trim's before and after first-call numbers come from the reports before and after it merges.
+- R2. The daily reports are the history: a prompt trim's before and after numbers come from the reports before and after it merges. No baseline is computed.
 - R3. Every read is limited to the step's confirmed-public candidate repositories (origin R3). A job kind with no public runs that day prints `0` runs and dashes; a failed or incomplete read prints `unknown`, never a number.
 - R4. Rows appear only for job kinds named in a committed list. Runs of any other job fold into one `other jobs` row. The only job labels in the handoff are copied from that list (origin R10).
 - R5. Observe copies the section into its report as data, with no streak, attention key or tracking issue (origin R11, R12 unchanged for classes).
@@ -117,13 +117,15 @@ None needed. Store semantics were read live through the trace MCP servers (Langf
 
 - **Prompt size is the first model call's input per run.** Every later call carries the conversation so far, so per-call input measures conversation length, not the prompt. The first call is the prompt plus tool definitions, which a trim changes.
 - **A run is repository, run ID, job and attempt.** One run can produce several Langfuse traces, so the first call is the earliest generation across every trace with that key, never per trace.
-- **First-call size uses the newest 20 runs per job kind.** A full read of the busiest job kind (`fro-bot`, about 3,500 calls a day) is at least 35 Langfuse pages, and a 7-day baseline at least 245, which does not fit the step's 30-minute limit beside the class reads. A job kind's prompt varies with its task, not run to run, so a 20-run sample shows a trim. The row prints the sample size.
+- **First-call size uses the newest 20 attempts per job kind, read exactly.** A full read of the busiest job kind (`fro-bot`, about 3,500 calls a day) is at least 35 Langfuse pages, which does not fit beside the class reads. The step lists the job kind's attempts from Langfuse root observations ordered by start time, keeps the newest 20 from confirmed-public repositories, and for each reads its earliest generation filtered by run ID, attempt and job across all its traces. No Tempo search is used, since its completeness can't be shown. The row prints the sample size.
+- **The class handoff is written first.** The step writes the full class handoff, then reads context and cost and appends the section. The cost reads stop at a fixed cutoff that leaves time to finish and exit, checked against `date -u`, so a slow read can never time the step out and lose the class handoff.
+- **Cache hit rate counts only calls that report usage.** On such a call a missing cache-read attribute is 0; a job kind with no such calls prints a dash.
 - **The section has its own status.** Observe counts a class streak only on a complete `Result:`, so tying a cost read to that line would let a slow baseline stop class tracking.
 - **Cost from Langfuse, tokens and cache from Tempo.** Langfuse prices every call (`totalCost`), including tiered prices; the plugin's own `fro_bot.usage.cost_usd` was seen at 0 where Langfuse had a cost. Tempo sums tokens by job in one query per repository. Langfuse cannot group by metadata, and its metadata filters are conjunctive, so cost takes one query per confirmed-public repository and job pair that Tempo shows had runs. The step sums only completed results.
 - **Cache hit rate is cache-read input over total input.** Tempo's `gen_ai.usage.input_tokens` includes cached tokens, and the two stores agree on it.
 - **The job-kind list lives in `trace-classes.json`.** It is the committed vocabulary the step already reads. A list keeps trace-read job names out of the handoff, and an unlisted job folds into `other jobs`.
 - **Attribute in the selector for every Tempo sum.** A sum over an attribute not constrained in the selector returned a fraction of the true total in testing, so each sum puts `<attribute> > 0` in the selector (the attribute it sums).
-- **The cost baseline is a 7-day daily median, read fresh.** No history is stored. Langfuse covers 15 days, so the same per-pair cost queries run once more over the 7 days before the window, split by day.
+- **No computed baseline.** A 7-day median would need each day's repository and job pairs found again (about 200 more reads a day), because a pair idle today still cost money earlier in the week. The daily reports already carry each day's figures.
 - **No streak or key.** Cost is a distribution with no failure meaning; trimming decisions stay with the operator.
 
 ## Open Questions
@@ -136,8 +138,7 @@ None needed. Store semantics were read live through the trace MCP servers (Langf
 
 ### Deferred to Implementation
 
-- **The read that finds the first call of the newest 20 runs.** Candidates: Langfuse `listObservations` of type `GENERATION` filtered by `metadata.job` and repository, newest first, grouped by the run key until 20 runs are complete; or a Tempo search per job kind selecting input tokens, start time and the run key. Measure the chosen read on the live step before merge. A job kind whose sample cannot be completed prints `unknown` for prompt size.
-- **The section's time budget.** The section's reads stop at a fixed share of the step's time, set from the live measurement; anything unread prints `unknown` and the section status says which read stopped.
+- **Exact page sizes and the cutoff time.** The first-call read is fixed (see Key Technical Decisions); the number of attempts listed per job kind and the cutoff minute are set from the live branch dispatch before merge.
 
 ## High-Level Technical Design
 
@@ -149,8 +150,8 @@ Handoff section, after `### Other`:
 ### Context and Cost
 Status: complete | partial — <what was not read> | failed — <the read that failed>
 Window: <start> to <end> (UTC), public repositories only.
-| Job kind | Runs | First call p50 / p95 (tokens, n) | Cache hit | Cost (USD) | 7-day median cost |
-| fro-bot | 112 | 63,000 / 226,000 (20) | 93.1% | 66.30 | 61.20 |
+| Job kind | Runs | First call p50 / p95 (tokens, n) | Cache hit | Cost (USD) |
+| fro-bot | 112 | 63,000 / 226,000 (20) | 93.1% | 66.30 |
 | fro-bot-observe | 1 | ... |
 | other jobs | ... |
 | total | ... |
@@ -198,8 +199,8 @@ A failed read puts `unknown` in its cells; a job kind with no runs prints `0` an
 - Test: `scripts/fro-bot-workflow.test.ts`, `scripts/trace-audit-publish.test.ts`
 
 **Approach:**
-- Read rules: the same window and public candidate list as the classes, the self job and excluded services or environments removed, instant Tempo reads with the summed attribute in the selector, Langfuse cost per confirmed-public repository and job pair, first call of the newest 20 runs per job kind keyed by repository, run ID, job and attempt.
-- Write the section after `### Other` in the shape above, with its own `Status:` line; `unknown` for a failed or incomplete read, never a guess.
+- Read rules: the same window and public candidate list as the classes, the self job and excluded services or environments removed, instant Tempo reads with the summed attribute in the selector, Langfuse cost per confirmed-public repository and job pair, first call of the newest 20 attempts per job kind as Key Technical Decisions describes, cache hit over calls that report usage.
+- Order: write the class handoff first, then read and append the section after `### Other`, with its own `Status:` line; stop the cost reads at the cutoff; `unknown` for a failed, incomplete or cut-off read, never a guess.
 - Amend both handoff sentences: the identifier ban admits job-kind labels copied from the committed list only, and the "contains only" list admits the section's numbers, its status line and the fixed `other jobs` and `total` rows. Recorded text stays banned.
 - The section's status never changes the `Result:` line.
 
@@ -211,6 +212,7 @@ A failed read puts `unknown` in its cells; a job kind with no runs prints `0` an
 - Edge case: the prompt says a job kind with no public runs prints `0` and dashes, and an incomplete read prints `unknown`.
 - Error path: the prompt says a failed context-cost read sets the section's `Status:` and leaves the `Result:` line to the classes.
 - Edge case: the prompt keys a run by repository, run ID, job and attempt, and takes the earliest generation across its traces.
+- Edge case: the prompt says the class handoff is written before any cost read and the cost reads stop at the cutoff.
 - Integration: a handoff fixture with a full Context and Cost table under 60000 bytes passes the publish validation; one with a second `Result:` line inside the table fails it.
 
 **Verification:** the trace-prompt and publish tests pass; the prompt stays free of Observe strings that the leak block forbids.
@@ -256,6 +258,7 @@ A failed read puts `unknown` in its cells; a job kind with no runs prints `0` an
 
 **Approach:**
 - One sentence each in the README and copilot instructions.
+- Before merge, a branch dispatch shows the class handoff published with the section, and sets the cutoff and page sizes.
 - After merge, read the first scheduled report: compare three rows (`fro-bot`, `fro-bot-observe`, `total`) against an independent read of the same window through the trace MCP servers.
 
 **Test expectation:** none -- docs only; the live check is recorded in this plan.
@@ -273,8 +276,8 @@ A failed read puts `unknown` in its cells; a job kind with no runs prints `0` an
 
 | Risk | Mitigation |
 |------|------------|
-| The section's reads crowd out the class reads in the 30-minute step | A 20-run first-call sample, a fixed time share for the section, and a live measurement before merge. |
-| Job tags start 2026-11-25, so the 7-day baseline is short until 2026-12-02 | The baseline cell says how many days it covers. |
+| The section's reads crowd out the class reads in the 30-minute step | The class handoff is written first, the cost reads stop at a cutoff, and a branch dispatch proves both before merge. |
+| A repository turns private between the trace step and Observe | Declined -- the trace step confirms each repository public in the same run, and the table names no repository. |
 | A 20-run sample misses a rare large prompt | Accepted; `token-outlier` still counts calls over 200,000 tokens. |
 | A new public job kind is not in the list | It folds into `other jobs`; the operator adds it. |
 | Observe's turn grows past its success criterion (about 192k input tokens) | The section is a copied table of about a dozen rows. |
