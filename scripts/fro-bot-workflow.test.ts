@@ -3615,7 +3615,9 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       expect(section).toContain(
         '"Status: complete" when every cell was read to the end, "Status: partial — <what was not read>" when any cell is `unknown`, or "Status: failed — <the read that failed>" when no cell could be read',
       )
-      expect(section).toContain('"Window: <start> to <end> (UTC), public repositories only."')
+      expect(section).toContain(
+        '"Window: <start> to <end> (UTC), public repositories only; model calls and cost cover the repository and job pairs Tempo shows with usage."',
+      )
       expect(section).toContain(
         '"| Job kind | Model calls | First call p50 / p95 (tokens, n) | Cache hit | Cost (USD) |"',
       )
@@ -3629,9 +3631,16 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       expect(section).toContain('A job outside `job_kinds` counts into `other jobs` and is never named')
     })
 
-    it('prints 0 and dashes for no runs and unknown for a failed, incomplete or cut-off read, never a guess', () => {
+    it('prints a dash, never 0, for a job kind Tempo shows no pair for, and 0 only where a Langfuse read returned zero', () => {
       expect(section).toContain(
-        'A job kind with no public model calls prints `0` model calls and `-` in every other cell; a failed, incomplete or cut-off read prints `unknown` in its cell, never a guess or a partial sum',
+        'A job kind with no repository and job pair that Tempo shows with usage prints `-` in Model calls and in every other cell, never `0`, because Tempo alone cannot show that Langfuse had no calls: `0` appears only where a Langfuse read for a discovered pair returned zero',
+      )
+      expect(section).not.toContain('with no public model calls prints `0`')
+    })
+
+    it('prints unknown for a failed, incomplete or cut-off read, never a guess or a partial sum', () => {
+      expect(section).toContain(
+        'A failed, incomplete or cut-off read prints `unknown` in its cell, never a guess or a partial sum',
       )
     })
 

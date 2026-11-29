@@ -67,12 +67,14 @@ const JOB_KINDS = (
   }
 ).context_cost.job_kinds
 
-/** Per-kind figures for the fixture: model calls, first call, cache hit and cost. A kind not listed had no calls. */
+/** Per-kind figures for the fixture: model calls, first call, cache hit and cost. A kind not listed has no pair Tempo shows. */
 const FIGURES: Record<string, {calls: number; first: string; cache: string; cost: number}> = {
   'fro-bot': {calls: 3512, first: '63,000 / 226,000 (20)', cache: '93.1%', cost: 66.3},
   'fro-bot-observe': {calls: 428, first: '71,000 / 71,000 (1)', cache: '96.0%', cost: 10.6},
   'fro-bot-trace-audit': {calls: 96, first: '48,000 / 52,000 (4)', cache: '91.5%', cost: 0.9},
   'survey-repo': {calls: 57, first: '39,000 / 41,000 (3)', cache: '88.8%', cost: 1.1},
+  // A discovered pair whose Langfuse read returned zero: the only place `0` appears.
+  'fro-bot-remediate': {calls: 0, first: '-', cache: '-', cost: 0},
 }
 const OTHER_JOBS = {calls: 120, cache: '90.2%', cost: 1.1}
 
@@ -86,7 +88,7 @@ function contextCost(options: {unknownFor?: string} = {}): string[] {
   const rows = JOB_KINDS.map(kind => {
     if (kind === options.unknownFor) return `| ${kind} | unknown | unknown | unknown | unknown |`
     const figures = FIGURES[kind]
-    if (figures === undefined) return `| ${kind} | 0 | - | - | - |`
+    if (figures === undefined) return `| ${kind} | - | - | - | - |`
     return `| ${kind} | ${figures.calls.toLocaleString('en-US')} | ${figures.first} | ${figures.cache} | ${money(figures.cost)} |`
   })
   const known = Object.values(FIGURES)
@@ -97,7 +99,7 @@ function contextCost(options: {unknownFor?: string} = {}): string[] {
   return [
     '### Context and Cost',
     status,
-    'Window: 2026-11-27 12:00 to 2026-11-28 12:00 (UTC), public repositories only.',
+    'Window: 2026-11-27 12:00 to 2026-11-28 12:00 (UTC), public repositories only; model calls and cost cover the repository and job pairs Tempo shows with usage.',
     '| Job kind | Model calls | First call p50 / p95 (tokens, n) | Cache hit | Cost (USD) |',
     '| --- | --- | --- | --- | --- |',
     ...rows,
@@ -278,6 +280,10 @@ describe('the validate step', () => {
     expect(rowLabels).toStrictEqual([...JOB_KINDS, 'other jobs', 'total'])
     expect(lines.join('\n')).not.toContain('unknown')
     expect(lines[1]).toBe('Status: complete')
+    // A kind with no pair Tempo shows prints dashes, and 0 appears only for a discovered pair whose Langfuse read was zero.
+    expect(lines).toContain('| fro-bot-scheduled | - | - | - | - |')
+    expect(lines).toContain('| fro-bot-remediate | 0 | - | - | 0.00 |')
+    expect(lines[2]).toContain('model calls and cost cover the repository and job pairs Tempo shows with usage.')
     const partial = contextCost({unknownFor: 'survey-repo'})
     expect(partial.join('\n')).toContain('unknown')
     expect(partial[1]).toMatch(/^Status: partial — .+/)

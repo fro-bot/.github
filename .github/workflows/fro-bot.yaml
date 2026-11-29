@@ -655,14 +655,17 @@ env:
     when every cell was read to the end, "Status: partial — <what was not read>" when any cell is `unknown`, or
     "Status: failed — <the read that failed>" when no cell could be read; when the classes were not read at all
     (an unreadable file or registry, or an empty confirmed list), it is "Status: failed — no read was made" with
-    `unknown` in every cell. Then the line "Window: <start> to <end> (UTC), public repositories only.", then a
+    `unknown` in every cell. Then the line "Window: <start> to <end> (UTC), public repositories only; model calls
+    and cost cover the repository and job pairs Tempo shows with usage.", then a
     table with the header "| Job kind | Model calls | First call p50 / p95 (tokens, n) | Cache hit | Cost (USD) |", a
     separator row and one row for each entry of `job_kinds` in the file's order, then `other jobs`, then
     `total`. Row labels are copied from the file, never from a trace. A job outside `job_kinds` counts into
     `other jobs` and is never named. `other jobs` and `total` print `-` in First call, whose sample is taken
     only for a job kind of the file; `total` sums the model calls and the cost of every row and takes Cache hit
-    over every job. A job kind with no public model calls prints `0` model calls and `-` in every other cell;
-    a failed, incomplete or cut-off read prints `unknown` in its cell, never a guess or a partial sum. The
+    over every job. A job kind with no repository and job pair that Tempo shows with usage prints `-` in Model
+    calls and in every other cell, never `0`, because Tempo alone cannot show that Langfuse had no calls: `0`
+    appears only where a Langfuse read for a discovered pair returned zero. A failed, incomplete or cut-off
+    read prints `unknown` in its cell, never a guess or a partial sum. The
     section's status never changes the Result line: a failed or partial read here sets only the section's
     `Status:` line, and the Result line is chosen by the classes alone. The section never writes a `Result:`
     line, and it names no repository.
