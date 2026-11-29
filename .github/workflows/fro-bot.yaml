@@ -528,10 +528,13 @@ env:
       "Partial results:". When it has no `metrics` block, as the tool's `/api/ds/query` path returns because it
       drops the job counts, a slice that returns fewer traces than the limit is accepted, and that class's
       handoff line carries the fixed note `completeness not reported by the store`; the note does not make the
-      result partial. A slice that has a `note` starting "Partial results:", or a `metrics` block whose
+      result partial. A slice that returns exactly the limit may be missing traces, with or without a `note`
+      starting "Partial results:" (the form that says the search stopped because it reached the limit): split
+      its time window into two halves and re-run each half, recursively, until every slice is accepted, and
+      count only slices that were accepted. A slice under the limit that has a `note` starting "Partial
+      results:" (the form that says only N of M search jobs completed), or a `metrics` block whose
       `completedJobs` is below `totalJobs`, is never accepted: its class is `unknown` at once and the slice is
-      not split. A slice that returns exactly the limit may be missing traces: split its time window into two
-      halves and re-run each half, recursively, until every slice is accepted. Deduplicate the traces of all
+      not split. Deduplicate the traces of all
       slices by trace ID, and count the distinct trace IDs. If a slice that is only 15 minutes long still
       returns the limit, that class's count is `unknown`, and the result is partial. The same split applies to
       every `trace-search` read.
@@ -542,7 +545,10 @@ env:
       value, makes that class or discovery `unknown`. This applies to the `repeated-identical-call` search and
       to the span read that reconciles a discovery, which runs the discovery's composed selector as
       `<selector> | by(span:statusMessage) | count() > 0` so that each span set is one trace and message group
-      with its `count()`.
+      with its `count()`. Read the `count()` value once per span set, never summed across the spans of a set,
+      because every span of a span set carries the same `count()` for its trace and message group. A class or
+      discovery total is the sum of one `count()` per span set. If a span set's `count()` exceeds `spss`, the
+      returned spans cannot equal it, so that class or discovery is `unknown`.
     - `query_tempo_metrics` reads, which compute `count_over_time`, are aggregates: they return one value per
       series, are never cut off by the search limit and need no splitting. A search that only finds run links
       for a class may stop at its limit and needs no splitting, because the links are capped at three.

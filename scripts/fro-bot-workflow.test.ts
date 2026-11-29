@@ -3182,15 +3182,25 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       expect(trace).not.toContain('offers no such evidence')
     })
 
-    it('never accepts a partial note or unfinished jobs: that class is unknown at once, without splitting', () => {
+    it('splits a slice at the limit like any capped slice, even when it carries the reached-the-limit partial note', () => {
       expect(trace).toContain(
-        'A slice that has a `note` starting "Partial results:", or a `metrics` block whose `completedJobs` is below `totalJobs`, is never accepted: its class is `unknown` at once and the slice is not split',
+        'A slice that returns exactly the limit may be missing traces, with or without a `note` starting "Partial results:" (the form that says the search stopped because it reached the limit): split its time window into two halves and re-run each half, recursively, until every slice is accepted, and count only slices that were accepted',
+      )
+      expect(trace).not.toContain(
+        'is never accepted: its class is `unknown` at once and the slice is not split. A slice',
       )
     })
 
-    it('splits a slice that returns exactly the limit into halves, recursively, until every slice is accepted', () => {
+    it('makes a partial note or unfinished jobs on an under-limit slice unknown at once, without splitting', () => {
       expect(trace).toContain(
-        'A slice that returns exactly the limit may be missing traces: split its time window into two halves and re-run each half, recursively, until every slice is accepted',
+        'A slice under the limit that has a `note` starting "Partial results:" (the form that says only N of M search jobs completed), or a `metrics` block whose `completedJobs` is below `totalJobs`, is never accepted: its class is `unknown` at once and the slice is not split',
+      )
+    })
+
+    it('never counts a child that was not accepted, and keeps the 15-minute slice at the limit unknown', () => {
+      expect(trace).toContain('count only slices that were accepted')
+      expect(trace).toContain(
+        "If a slice that is only 15 minutes long still returns the limit, that class's count is `unknown`, and the result is partial",
       )
     })
 
@@ -3210,6 +3220,19 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       )
       expect(trace).toContain(
         "for each span set of a response, the number of spans returned must equal the `count()` value that the `by(...) | count()` query returns on that span set (a `matched` field on the span set serves when the response has one, as the proxy path's does)",
+      )
+    })
+
+    it('reads count() once per span set and never sums it across the spans of the set', () => {
+      expect(trace).toContain(
+        'Read the `count()` value once per span set, never summed across the spans of a set, because every span of a span set carries the same `count()` for its trace and message group',
+      )
+      expect(trace).toContain('A class or discovery total is the sum of one `count()` per span set')
+    })
+
+    it('makes the class or discovery unknown when a count() exceeds spss, because the returned spans cannot equal it', () => {
+      expect(trace).toContain(
+        "If a span set's `count()` exceeds `spss`, the returned spans cannot equal it, so that class or discovery is `unknown`",
       )
     })
 
