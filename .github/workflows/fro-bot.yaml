@@ -475,7 +475,8 @@ env:
     - Read `metadata/repos.yaml` in the checkout. This job reads the default branch's copy and does not overlay
       the data branch: the list only narrows what you read, and each candidate is confirmed live below. The
       candidates are every row whose `onboarding_status` is not `archived` and that is not stored with
-      `private: true`, named `<owner>/<name>`.
+      `private: true`, named `<owner>/<name>`, plus the running repository (Repository in <run_context>), once
+      even when it is also a row.
     - Confirm each candidate with `gh repo view <owner/repo> --json visibility`. Keep only a repository that
       returns PUBLIC; any other result means not public. Your GitHub token is read-only and reads public
       repositories only: it has no access to a private repository, so `gh repo view` of one fails with a
@@ -487,7 +488,7 @@ env:
       which names none of them and gives no count. An unreadable registry also means you read no trace.
     - If the confirmed list is empty, read no trace: the result is the partial line above when a check failed,
       and otherwise "Result: failed — no public repository confirmed", never a clean zero.
-    - A repository Fro Bot runs in that is not in the registry is not audited.
+    - Any other repository Fro Bot runs in that is not in the registry is not audited.
     Every Tempo and Langfuse query carries a repository filter built from the confirmed list. A result with no
     repository, or whose repository is outside the list, is discarded before it is classified, and is never
     named or counted.
@@ -1673,6 +1674,7 @@ jobs:
             <run_context>
             Workflow run URL: ${{ env.RUN_URL }}
             Run attempt: ${{ env.TRACE_ATTEMPT }}
+            Repository: ${{ github.repository }}
             </run_context>
 
       # The handoff file sits in a dot-directory, hence include-hidden-files. A run that wrote none leaves

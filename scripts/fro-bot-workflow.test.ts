@@ -2848,13 +2848,14 @@ const composeTracePrompt = (): string => {
   const step = froBotParsed.jobs['fro-bot-trace-audit']?.steps?.find(candidate => candidate.id === 'fro-bot-agent')
   const open = '$' + '{{'
   const prompt = String(step?.with?.prompt ?? '')
-  for (const reference of ['env.TRACE_AUDIT', 'env.RUN_URL', 'env.TRACE_ATTEMPT']) {
+  for (const reference of ['env.TRACE_AUDIT', 'env.RUN_URL', 'env.TRACE_ATTEMPT', 'github.repository']) {
     if (!prompt.includes(`${open} ${reference} }}`)) throw new TypeError(`trace prompt does not embed ${reference}`)
   }
   return prompt
     .replace(`${open} env.TRACE_AUDIT }}`, () => String(froBotParsed.env?.TRACE_AUDIT ?? ''))
     .replace(`${open} env.RUN_URL }}`, () => renderStepEnvTemplate(String(step?.env?.RUN_URL ?? '')))
     .replace(`${open} env.TRACE_ATTEMPT }}`, () => '3')
+    .replace(`${open} github.repository }}`, () => 'fro-bot/.github')
 }
 
 describe('fro-bot.yaml trace-audit job: wiring', () => {
@@ -3033,7 +3034,7 @@ describe('fro-bot.yaml trace-audit job: wiring', () => {
     expect(agent?.env?.RUN_URL).toBe(remediateAgent?.env?.RUN_URL)
     expect(agent?.env?.TRACE_ATTEMPT).toBe(expression('steps.attempt.outputs.attempt'))
     expect(flat(composeTracePrompt())).toContain(
-      `<run_context> Workflow run URL: ${testRunUrl} Run attempt: 3 </run_context>`,
+      `<run_context> Workflow run URL: ${testRunUrl} Run attempt: 3 Repository: fro-bot/.github </run_context>`,
     )
   })
 })
@@ -3104,7 +3105,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     )
     expect(trace).toContain('each candidate is confirmed live below')
     expect(trace).toContain(
-      'The candidates are every row whose `onboarding_status` is not `archived` and that is not stored with `private: true`, named `<owner>/<name>`',
+      'The candidates are every row whose `onboarding_status` is not `archived` and that is not stored with `private: true`, named `<owner>/<name>`, plus the running repository (Repository in <run_context>), once even when it is also a row',
     )
     expect(trace).toContain(
       'Confirm each candidate with `gh repo view <owner/repo> --json visibility`. Keep only a repository that returns PUBLIC; any other result means not public',
@@ -3118,7 +3119,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     expect(trace).toContain(
       'The kept repositories are the confirmed list, and nothing else is ever queried, counted or named',
     )
-    expect(trace).toContain('A repository Fro Bot runs in that is not in the registry is not audited')
+    expect(trace).toContain('Any other repository Fro Bot runs in that is not in the registry is not audited')
     expect(trace.indexOf('so you confirm which repositories are public')).toBeLessThan(
       trace.indexOf('Every class and every `discovery` query is measured'),
     )

@@ -153,7 +153,7 @@ Every Fro Bot run exports traces, and nothing reads them. A one-week probe found
 - **Queries name a source.** Each class query is a TraceQL query for Tempo or a Langfuse observation filter, and the entry says which. It is written by service and attribute, so a new trace source needs no change.
 - **The job excludes its own traces.** It drops every span from a `fro-bot-trace-audit` job, so its own refused calls never count. It also drops the `health-reporter-canary` service and the `canary` environment.
 - **Visibility comes before any trace read (R3).**
-  - The candidate list is every non-archived row of `metadata/repos.yaml` in the checkout that is not stored private.
+  - The candidate list is every non-archived row of `metadata/repos.yaml` in the checkout that is not stored private, plus the running repository (`github.repository`, passed in the run context), deduplicated. The running repository is not a registry row, so without it the audit would never count its own traces.
   - The job confirms each candidate with `gh repo view <owner/repo> --json visibility` and keeps only repositories that return `PUBLIC`. This confirmed list is the only input to the trace queries.
   - Every Tempo and Langfuse query carries a repository filter built from the confirmed list. Where a store cannot filter by repository in one query, the job queries once per confirmed repository.
   - Any result whose repository is outside the list is discarded before it is classified.
