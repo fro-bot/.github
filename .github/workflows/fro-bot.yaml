@@ -550,9 +550,17 @@ env:
       to the span read that reconciles a discovery, which runs the discovery's composed selector as
       `<selector> | by(span:statusMessage) | count() > 0` so that each span set is one trace and message group
       with its `count()`. Read the `count()` value once per span set, never summed across the spans of a set,
-      because every span of a span set carries the same `count()` for its trace and message group. A class or
-      discovery total is the sum of one `count()` per span set. If a span set's `count()` exceeds `spss`, the
-      returned spans cannot equal it, so that class or discovery is `unknown`.
+      because every span of a span set carries the same `count()` for its trace and message group. The
+      `count()` value only verifies that a span set is whole; what a total counts is set by the counting unit
+      of the class or discovery, as stated below. If a span set's `count()` exceeds `spss`, the returned spans
+      cannot equal it, so that class or discovery is `unknown`.
+    - A `span-count` class counts spans through `count_over_time`, and a `trace-search` class counts traces:
+      each class is totalled in the unit its `count` declares. The total of a `trace-search` class
+      (`repeated-identical-call`) is the number of distinct trace IDs with at least one span set that is whole
+      and qualifies: one trace with a group of three matching spans counts 1, not 3, and the same trace in two
+      slices counts once. A discovery counts spans (its `count` is `span-count`): its total is the number of
+      spans remaining after reconciliation, which for a read of span sets is the sum of one `count()` per
+      remaining span set, so a span set of 3 remaining spans counts 3.
     - `query_tempo_metrics` reads, which compute `count_over_time`, are aggregates: they return one value per
       series, are never cut off by the search limit and need no splitting. A search that only finds run links
       for a class may stop at its limit and needs no splitting, because the links are capped at three.

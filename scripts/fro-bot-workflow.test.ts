@@ -3287,7 +3287,31 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       expect(trace).toContain(
         'Read the `count()` value once per span set, never summed across the spans of a set, because every span of a span set carries the same `count()` for its trace and message group',
       )
-      expect(trace).toContain('A class or discovery total is the sum of one `count()` per span set')
+      expect(trace).not.toContain('A class or discovery total is the sum of one `count()` per span set')
+    })
+
+    it('uses count() only to verify that a span set is whole, never as a total by itself', () => {
+      expect(trace).toContain(
+        'The `count()` value only verifies that a span set is whole; what a total counts is set by the counting unit of the class or discovery, as stated below',
+      )
+    })
+
+    it('counts repeated-identical-call as distinct traces, so one trace with a group of three spans is one hit', () => {
+      expect(trace).toContain(
+        'The total of a `trace-search` class (`repeated-identical-call`) is the number of distinct trace IDs with at least one span set that is whole and qualifies: one trace with a group of three matching spans counts 1, not 3, and the same trace in two slices counts once',
+      )
+    })
+
+    it('counts a discovery in spans, the spans remaining after reconciliation', () => {
+      expect(trace).toContain(
+        'A discovery counts spans (its `count` is `span-count`): its total is the number of spans remaining after reconciliation, which for a read of span sets is the sum of one `count()` per remaining span set, so a span set of 3 remaining spans counts 3',
+      )
+    })
+
+    it('says which classes count spans and which count traces, matching the declared counting unit of each', () => {
+      expect(trace).toContain(
+        'A `span-count` class counts spans through `count_over_time`, and a `trace-search` class counts traces: each class is totalled in the unit its `count` declares',
+      )
     })
 
     it('makes the class or discovery unknown when a count() exceeds spss, because the returned spans cannot equal it', () => {
@@ -3398,7 +3422,8 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     ])
     for (const entry of classes.discovery) {
       expect(entry.query, entry.name).not.toContain(classes.self_job)
-      expect(['span-count', 'trace-search'], entry.name).toContain(entry.count)
+      // The prompt totals a discovery in spans, so a discovery that declared trace-search would contradict it.
+      expect(entry.count, entry.name).toBe('span-count')
     }
   })
 
