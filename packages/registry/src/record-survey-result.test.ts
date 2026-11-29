@@ -560,6 +560,18 @@ describe('runRecordSurveyResult for an unconfirmed write', () => {
     expect(err[0]).toContain('SERVER_ERROR_UNCONFIRMED')
   })
 
+  it('keeps the diagnostic and exit 1 when GITHUB_OUTPUT cannot be written', async () => {
+    await withOutputFile(async path => {
+      const commit = vi.fn<typeof commitMetadata>().mockRejectedValue(unconfirmedError())
+      const {io, err} = sinks()
+
+      expect(await runRecordSurveyResult({...SURVEY_ENV, GITHUB_OUTPUT: `${path}/missing/output`}, io, commit)).toBe(1)
+      expect(err).toEqual([
+        '::error::record-survey-result: SERVER_ERROR_UNCONFIRMED: the write to metadata/repos.yaml may have landed; check the data branch before re-running\n',
+      ])
+    })
+  })
+
   it.each([
     [
       'another commitMetadata code',

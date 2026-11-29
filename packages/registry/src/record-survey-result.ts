@@ -310,8 +310,8 @@ export async function runRecordSurveyResult(
     // recorder does not overwrite a landed result with `failure`, and fail with one fixed line:
     // the error text carries no GitHub body.
     if (error instanceof CommitMetadataError && error.code === 'SERVER_ERROR_UNCONFIRMED') {
-      await appendOutput(env, 'unconfirmed=true\n')
       io.stderr(UNCONFIRMED_WRITE_ERROR_LINE)
+      await appendOutput(env, 'unconfirmed=true\n').catch(() => undefined)
       return 1
     }
     const nonFatalOutcome = formatRecordSurveyResultNonFatalOutcome(error, env)
