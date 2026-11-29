@@ -101,9 +101,11 @@ the mutation gate exists to catch.
 - For each directive removed in favor of a test: prove red→green — apply the mutant the directive used to
   suppress, confirm the new test fails with the exact divergence the mutant would cause, restore, confirm
   green.
-- After the file's directives are finalized, run the full `bun run check:mutation-guards` and confirm the
-  module's own per-mutant counts (0 Survived / 0 NoCoverage / 0 Timeout, only genuinely-equivalent
-  `Ignored` mutants remaining).
+- After the file's directives are finalized, read the pull request's `mutation-report` artifact from
+  the required `Check Mutation Guards` check and confirm the module's own per-mutant counts
+  (0 Survived / 0 NoCoverage / 0 Timeout, only genuinely-equivalent `Ignored` mutants remaining). An
+  agent run never runs the gate itself, because it takes about 30 minutes, longer than the run's time
+  limit; a person at a terminal may run `bun run check:mutation-guards`.
 
 ## Related
 
