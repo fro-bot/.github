@@ -624,7 +624,7 @@ export function withReceiptDeadline(item: DispatchItem, now: number, slaMs: numb
  * The item as its goal's own comments and the clock say it stands, for a marker that lags them: the earliest authentic
  * receipt (`resolveReceipts`' gates: author, correlation id, nonce hash) gives the status and reason track would write
  * (`itemOutcomeForReceipt`); with none, `withReceiptDeadline`. A terminal item is never changed. Pure, and nothing is
- * written: dispatch's track job stays the only writer of a marker. It is the one reading the rollout tracker uses for
+ * written: dispatch's approval job and its track job write the marker, and a reader of this function only reads it. It is the one reading the rollout tracker uses for
  * a part and `runDispatch`'s same-target guard uses for another goal's item, so the two cannot disagree about whether
  * an earlier attempt is still in flight.
  */

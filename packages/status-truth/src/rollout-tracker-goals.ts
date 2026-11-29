@@ -822,7 +822,7 @@ function batchOf(body: string, program: string): string | null {
 
 /**
  * The item as the goal's own receipt, or its missed receipt deadline, says it stands, for a marker that lags them:
- * dispatch's track job is the only writer of the marker and resolves a receipt, or flags a missed deadline, on its own schedule, so a part
+ * dispatch's approval job and its track job write the marker, and the tracker only reads it; track resolves a receipt, or flags a missed deadline, on its own schedule, so a part
  * can have answered, or have run out of time, while the marker still shows it dispatched. Only an item on an open goal is
  * read this way, the set track reads: a goal the operator closed keeps what its marker records, so a late receipt cannot
  * undo the closure. An item the marker already holds terminal (`completed`, `failed`, `blocked`) is never changed.
