@@ -25,7 +25,8 @@ const DEFAULT_MAX_RETRIES = 3
 const METADATA_PATH_PATTERN = /^metadata\/[a-z][a-z0-9-]*\.yaml$/
 
 /**
- * Update a metadata file on the data branch with retry-on-conflict semantics.
+ * Update a metadata file on the data branch, retrying a 409 conflict or a transient GitHub 5xx
+ * (500, 502, 503, 504).
  *
  * The helper enforces three guards by default:
  * 1. Path must match `metadata/<name>.yaml` (no arbitrary file writes).
@@ -240,7 +241,7 @@ export async function commitMetadata(params: CommitMetadataParams): Promise<Comm
     },
     {
       attempts: maxRetries,
-      shouldRetry: error => isBootstrapRecoverable(error) || isConflictError(error),
+      shouldRetry: error => isBootstrapRecoverable(error) || isConflictError(error) || isTransientServerError(error),
       onRetry: async error => {
         if (isBootstrapRecoverable(error)) await bootstrapDataBranch()
       },
@@ -437,6 +438,17 @@ function serializeYaml(value: unknown): string {
 
 function isConflictError(error: unknown): boolean {
   return isRecord(error) && typeof error.status === 'number' && error.status === 409
+}
+
+const TRANSIENT_SERVER_STATUSES: ReadonlySet<number> = new Set([500, 502, 503, 504])
+
+/**
+ * A GitHub 5xx that may clear on its own. Retrying is safe: each attempt re-reads the file and
+ * sends its sha, so a write that landed despite the error turns the retry into a 409 or an
+ * unchanged-content no-op instead of a second commit.
+ */
+function isTransientServerError(error: unknown): boolean {
+  return isRecord(error) && typeof error.status === 'number' && TRANSIENT_SERVER_STATUSES.has(error.status)
 }
 
 function isApiErrorStatus(error: unknown, status: number): boolean {
