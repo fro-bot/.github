@@ -61,6 +61,21 @@ const body = (
     '',
   ].join('\n')
 
+/** A Context and Cost section as the trace job writes it, one row per job kind and the two fixed rows. */
+const CONTEXT_COST = [
+  '### Context and Cost',
+  'Status: complete',
+  'Window: 2026-11-27 12:00 to 2026-11-28 12:00 (UTC), public repositories only.',
+  '| Job kind | Model calls | First call p50 / p95 (tokens, n) | Cache hit | Cost (USD) |',
+  '| --- | --- | --- | --- | --- |',
+  '| fro-bot | 3,512 | 63,000 / 226,000 (20) | 93.1% | 66.30 |',
+  '| fro-bot-observe | 428 | 71,000 / 71,000 (1) | 96.0% | 10.60 |',
+  '| fro-bot-trace-audit | 0 | - | - | - |',
+  '| survey-repo | 57 | unknown | - | unknown |',
+  '| other jobs | 120 | - | 90.2% | 1.10 |',
+  '| total | 4,117 | - | 93.0% | 78.00 |',
+]
+
 function handoffFile(content: string | Buffer): string {
   const dir = scratch()
   const file = join(dir, 'handoff.md')
@@ -213,6 +228,31 @@ describe('the validate step', () => {
     expect(result.status).toBe(1)
     expect(result.stderr).toBe(`::error::trace-audit-publish: ${message}\n`)
     expect(result.stdout).toBe('')
+  })
+
+  it('accepts a handoff with a full Context and Cost section under the size cap', () => {
+    const file = handoffFile(body({extra: CONTEXT_COST.join('\n')}))
+    const result = validate(file)
+
+    expect(Buffer.byteLength(readFileSync(file))).toBeLessThan(60_000)
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+  })
+
+  it('rejects a second result line inside the Context and Cost table', () => {
+    const lines = [...CONTEXT_COST]
+    lines.splice(6, 0, 'Result: complete')
+    const result = validate(handoffFile(body({extra: lines.join('\n')})))
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toBe('::error::trace-audit-publish: the file does not hold exactly one result line\n')
+    expect(result.stdout).toBe('')
+  })
+
+  it('does not take the section status line for a result line', () => {
+    const lines = CONTEXT_COST.map(line => (line === 'Status: complete' ? 'Status: partial — cost read stopped' : line))
+
+    expect(validate(handoffFile(body({extra: lines.join('\n')}))).status).toBe(0)
   })
 
   it('rejects a handoff whose attempt is not the trace job attempt, and never prints the file', () => {
