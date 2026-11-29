@@ -818,8 +818,7 @@
       "packages/wiki-ops/src/wiki-change-detect-core.ts",
       "packages/wiki-ops/src/wiki-handoff-core.ts",
       "packages/wiki-write-core/src/corrections-survival.ts",
-      "packages/wiki-write-core/src/corrections.ts",
-      "packages/reports/src/trace-audit-handoff.ts"
+      "packages/wiki-write-core/src/corrections.ts"
     ],
     [
       "packages/ci-checks/src/check-mutation-guards-cli.ts",
@@ -841,8 +840,7 @@
       "packages/wiki-ops/src/knowledge-mcp.ts",
       "packages/wiki-ops/src/wiki-context-safety.ts",
       "packages/wiki-write-core/src/private-leak.ts",
-      "scripts/build-wiki-write-core.ts",
-      "packages/reports/src/trace-audit-handoff-cli.ts"
+      "scripts/build-wiki-write-core.ts"
     ],
     [
       "packages/ci-checks/src/barrel-exports.ts",
