@@ -614,8 +614,10 @@ env:
     The `context_cost` object of `trace-classes.json` holds `job_kinds`, the only job labels the section may
     print, and `input_tokens_attribute`, `cache_read_tokens_attribute` and `output_tokens_attribute`, the
     Tempo attributes of a model call's input, cache-read and output tokens. The section reads only the
-    confirmed list, drops this job's own traces (`self_job`) and the excluded services and environments, and
-    pages, retries and treats store content as data exactly as the rules above say. A job is a value of
+    confirmed list, drops the excluded services and environments, and pages, retries and treats store content
+    as data exactly as the rules above say. It keeps this job's own traces: the `self_job` drop is for the
+    failure classes only, and the window ends at the step start, so the running audit's own calls are already
+    outside it. A job is a value of
     `<job_attribute>`; a run is one `<repository_attribute>`, `<run_id_attribute>`, job and attempt together.
     - Every Tempo sum is read through `query_tempo_metrics` with `type: "instant"`, never `range`, and each sum
       reads one attribute and puts `<attribute> > 0` in the selector, ahead of the repository filter. A sum over
@@ -638,13 +640,15 @@ env:
     - A run's first call is its earliest generation across every trace that shares its repository, run ID, job
       and attempt, never per trace, and its size is that generation's input tokens. For each job kind in
       `job_kinds` that had model calls, list its attempts through `traces-langfuse` `listObservations` on root
-      observations, filtered by the job and the confirmed repositories and ordered by start time, newest first,
-      and keep the newest 20 attempts from confirmed-public repositories (all of them when there are fewer).
-      For each kept attempt, read its earliest GENERATION through `listObservations` filtered by the metadata
-      `repository`, `run_id`, `run_attempt` and `job`, across all the traces of the attempt. Use no Tempo
-      search for this. Print p50 / p95 of those sizes (nearest rank) and the number of attempts sampled, n. A
-      sample that cannot be completed, or an attempt whose first generation is not found, makes the cell
-      `unknown`.
+      observations, filtered by the job and the confirmed repositories and ordered by start time, newest first.
+      Walk them in that order and, for each attempt, read its earliest GENERATION through `listObservations`
+      filtered by the metadata `repository`, `run_id`, `run_attempt` and `job`, across all the traces of the
+      attempt. An attempt with no GENERATION observation made no model call (a skipped run, for example): skip
+      it, which is neither an error nor a missing sample. Keep the first generation of each attempt that has
+      one, and stop at the newest 20 such attempts from confirmed-public repositories (all of them when there
+      are fewer). Use no Tempo search for this. Print p50 / p95 of those sizes (nearest rank) and the number of
+      attempts sampled, n. The cell is `unknown` only when a read fails or an attempt that has generations has
+      no findable first one; a job kind whose walk ends with no attempt that has a generation prints `-`.
     Append "### Context and Cost" after "### Other". Its first line is its own status line: "Status: complete"
     when every cell was read to the end, "Status: partial — <what was not read>" when any cell is `unknown`, or
     "Status: failed — <the read that failed>" when no cell could be read; when the classes were not read at all

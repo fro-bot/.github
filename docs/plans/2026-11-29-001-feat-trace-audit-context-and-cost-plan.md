@@ -164,7 +164,7 @@ A failed read puts `unknown` in its cells; a job kind with no calls prints `0` a
 
 ## Implementation Units
 
-- [ ] **Unit 1: Committed job kinds and usage attributes**
+- [x] **Unit 1: Committed job kinds and usage attributes**
 
 **Goal:** `trace-classes.json` names the job kinds the section reports and the usage attributes the step reads.
 
@@ -189,7 +189,7 @@ A failed read puts `unknown` in its cells; a job kind with no calls prints `0` a
 
 **Verification:** the class tests pass with the new block and the eight class keys unchanged.
 
-- [ ] **Unit 2: Trace step reads and writes the section**
+- [x] **Unit 2: Trace step reads and writes the section**
 
 **Goal:** `TRACE_AUDIT` gains CONTEXT AND COST reading rules and the handoff section.
 
@@ -220,7 +220,7 @@ A failed read puts `unknown` in its cells; a job kind with no calls prints `0` a
 
 **Verification:** the trace-prompt and publish tests pass; the prompt stays free of Observe strings that the leak block forbids.
 
-- [ ] **Unit 3: Observe reports the section**
+- [x] **Unit 3: Observe reports the section**
 
 **Goal:** Observe copies the section into the daily report.
 
@@ -267,6 +267,11 @@ A failed read puts `unknown` in its cells; a job kind with no calls prints `0` a
 **Test expectation:** none -- docs only; the live check is recorded in this plan.
 
 **Verification:** cost and cache figures match the independent read within rounding, and no private repository appears.
+
+**Results:**
+- 2026-11-29, branch dispatch of run 46287993562 (`feat/trace-context-cost`): the class handoff published with `Result: complete`, the Context and Cost section followed (step time 4.5 of 30 minutes), and Observe copied it into report #4404. The section was `partial` only for the `fro-bot` first call: 2 of its newest 20 root attempts were skipped runs (outcome `skipped`: `duplicate`, `bot_not_requested`, `draft_pr`) with no GENERATION observation. An independent read through the trace MCP servers matched the `fro-bot`, `fro-bot-observe` and `total` rows exactly (model calls, cache hit, cost).
+- Two fixes followed from the dispatch: the first-call sample keeps the newest 20 attempts that have at least one generation and skips one with none (`unknown` only for a failed read or an attempt that has generations but no findable first one), and the section counts the `fro-bot-trace-audit` job (the `self_job` drop stays for the failure classes; the window ends at the step start, so the running audit's own calls are outside it), which had printed 0 on every row.
+- Owed: the post-merge check of the first scheduled report against an independent read. Unit 4 stays open until then.
 
 ## System-Wide Impact
 

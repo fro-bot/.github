@@ -3,7 +3,7 @@
  * (`traces-langfuse`, `traces-grafana`) are put into the trace-audit job's `opencode-config`. The shell cases
  * run the action's `run:` text under real bash and real `jq` (`@fro-bot/test-kit/workflow-step`), so they cost
  * no network. Each server entry is checked against a copy of the rules fro-bot/agent applies to a remote server
- * (`src/services/setup/mcp-servers-v2.ts` at 31f36006, the pinned v0.153.0): `parseServer`, then `planMcpBrokerV2`,
+ * (`src/services/setup/mcp-servers-v2.ts` at b0d35f18, the pinned v0.155.0; the file is unchanged since 31f36006, v0.153.0): `parseServer`, then `planMcpBrokerV2`,
  * which refuses a remote server whose headers it cannot broker and fails the whole run.
  */
 
