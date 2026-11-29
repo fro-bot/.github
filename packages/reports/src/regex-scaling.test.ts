@@ -2,7 +2,7 @@
  * Scaling guards for the patterns that GitHub-controlled or agent-controlled text reaches through an
  * exported function of this package: the previous report issue body (version marker, edge checklist),
  * issue titles and solution-doc titles and modules (tokenizer), solution-doc frontmatter, the server URL
- * a run stamp prints, and the metadata file the daily digest parses.
+ * a run stamp prints, the metadata file the daily digest parses, and the handoff file the trace-audit agent writes.
  *
  * Each case builds an input that is the worst shape for a pattern with adjacent or overlapping
  * quantifiers, in one long run and as many separate matches in one document, and asserts that
@@ -24,6 +24,7 @@
  * for each case, so a case cannot pass because its input was rejected before the pattern ran.
  */
 
+import {Buffer} from 'node:buffer'
 import process from 'node:process'
 import {makePublicOutputTokens} from '@fro-bot/privacy/status-truth-public-output'
 import {afterEach, describe, expect, it, vi} from 'vitest'
@@ -38,6 +39,7 @@ import {
 } from './improvement-metrics-core.ts'
 import {splitFrontmatter, tokenizeText} from './improvement-metrics-detect.ts'
 import {renderReportBody} from './improvement-metrics-report.ts'
+import {MAX_HANDOFF_BYTES, validateHandoffGrammar} from './trace-audit-handoff.ts'
 
 const BEST_OF = 3
 const READABLE_MILLISECONDS = 50
@@ -472,4 +474,95 @@ describe('reach: each scaling input reaches the pattern it measures', () => {
     const text = `repos:\n${'  - {private: false, last_survey_at: 2026-10-31}\n'.repeat(5)}`
     expect(deriveCounts(text, '2026-11-01')).toMatchObject({repos_tracked: 5, surveys_today: 5, count_status: 'ok'})
   })
+})
+
+// ---------------------------------------------------------------------------------------------------------------
+// The trace-audit handoff: a file the agent writes, capped at MAX_HANDOFF_BYTES, so the sizes stay under the cap
+// ---------------------------------------------------------------------------------------------------------------
+const HANDOFF_SIZE = 5_000
+const HANDOFF_CONTEXT = {
+  classes: [{key: 'alpha-class', fixHome: 'fro-bot/agent'}],
+  runUrl: 'https://github.com/fro-bot/.github/actions/runs/1',
+  attempt: '1',
+}
+
+function handoffWith(classLine: string, other = 'None.'): string {
+  return `${[
+    'Trace audit handoff — 2026-11-28 (UTC)',
+    HANDOFF_CONTEXT.runUrl,
+    'Attempt: 1',
+    'Result: partial — a class read did not run to the end',
+    '',
+    '### Classes',
+    classLine,
+    '',
+    '### Other',
+    other,
+  ].join('\n')}\n`
+}
+
+const ALPHA = '- alpha-class: 1 — fix home fro-bot/agent — repositories'
+const LINKED = `${ALPHA} fro-bot/.github — `
+
+/** Each case ends in the code the scan reaches only after it has gone through the whole long part. */
+const HANDOFF_CASES = [
+  {
+    name: 'a long repository list',
+    make: (size: number) => handoffWith(`${ALPHA} ${repeat('a/b, ')(size)}`),
+    code: 'repository',
+  },
+  {
+    name: 'one very long repository name',
+    make: (size: number) => handoffWith(`${ALPHA} a/${'b'.repeat(size)}`),
+    code: 'repository',
+  },
+  {
+    name: 'many run links',
+    make: (size: number) =>
+      handoffWith(`${LINKED}${repeat('https://github.com/fro-bot/.github/actions/runs/1 ')(size)}`),
+    code: 'run-link',
+  },
+  {
+    name: 'one link followed by a long run of spaces',
+    make: (size: number) => handoffWith(`${LINKED}https://${' '.repeat(size)}`),
+    code: 'run-link',
+  },
+  {
+    name: 'many field separators',
+    make: (size: number) => handoffWith(`${ALPHA} none${repeat(' — x')(size)}`),
+    code: 'class-line',
+  },
+  {
+    name: 'a long template of placeholders',
+    make: (size: number) =>
+      handoffWith(
+        '- alpha-class: 0 — fix home fro-bot/agent — repositories none',
+        `- other-1: 1 — repositories none — query \`${repeat('<value> ')(size)}\``,
+      ),
+    code: 'other-line',
+  },
+] as const
+
+describe('the trace-audit handoff grammar scales linearly', {timeout: SUITE_TIMEOUT_MILLISECONDS}, () => {
+  it.each(HANDOFF_CASES)('$name', ({make}) => {
+    expect(
+      growthRatio(make, HANDOFF_SIZE, text => {
+        validateHandoffGrammar(text, HANDOFF_CONTEXT)
+      }),
+    ).toBeLessThan(CEILING)
+  })
+
+  it.each(HANDOFF_CASES)(
+    '$name reaches the scan at both sizes, and ends in the rejection the whole line earns',
+    ({make, code}) => {
+      for (const size of [HANDOFF_SIZE, HANDOFF_SIZE * GROWTH]) {
+        const input = make(size)
+        const result = validateHandoffGrammar(input, HANDOFF_CONTEXT)
+
+        expect(Buffer.byteLength(input), String(size)).toBeLessThan(MAX_HANDOFF_BYTES)
+        expect(result.ok, String(size)).toBe(false)
+        expect(result.ok ? undefined : result.rejection.code, String(size)).toBe(code)
+      }
+    },
+  )
 })
