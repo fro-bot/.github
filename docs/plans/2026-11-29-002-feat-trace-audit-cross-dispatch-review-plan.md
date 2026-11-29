@@ -10,7 +10,7 @@ origin: docs/brainstorms/2026-11-28-trace-audit-requirements.md
 
 ## Overview
 
-The dispatcher records the target repository's run ID on each goal item when it dispatches. The daily trace audit reads open and recent goal items, follows each one into its target run's traces, and reports what the target agent did in a `### Dispatches` section that Observe copies into the daily report. An item a crash left in `intent` stops being silent: after an hour it reads `needs-attention`.
+The dispatcher records the target repository's run ID, as GitHub returns it, on each goal item when it dispatches. The daily trace audit reads open and recent goal items, follows each one into its target run's traces, and reports what the target agent did in a `### Dispatches` section that Observe copies into the daily report. An item a crash left in `intent` stays `intent`, holding its target, and the daily report lists it.
 
 ## Problem Frame
 
@@ -20,8 +20,8 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 
 ## Requirements Trace
 
-- R1. At dispatch, the dispatcher records the target run's ID on the item when one run matches; otherwise the item carries no run ID.
-- R2. The no-receipt diagnostic reads the recorded run, never a run-title match. An `intent` item older than an hour reads `needs-attention` with reason `dispatch-unconfirmed`; nothing flips it to `dispatched` without an accepted dispatch.
+- R1. At dispatch, the dispatcher records the run ID GitHub returns for the dispatch; a dispatch that returns none leaves the item without one.
+- R2. The no-receipt diagnostic reads the recorded run, never a run-title match. An `intent` item keeps its state and its same-target hold, and the Dispatches section lists it with its age.
 - R3. The trace step reports each goal item dispatched in its window or still on an open goal: the goal, the target, the settled item state, the target run link and one agent outcome from a closed list.
 - R4. The agent outcome comes from the target run's traces and the target's pull requests; the item's state stays settled by its marker and receipts (origin R10, and the receipt authority in `docs/solutions/best-practices/worker-authored-hash-bound-receipts-2026-07-06.md`).
 - R5. Only targets `gh repo view` confirms public in the run are listed; no receipt summary, nonce, prompt or recorded text is quoted (origin R3, R10).
@@ -101,12 +101,12 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 
 ## Key Technical Decisions
 
-- **The run is found by time, once, at dispatch.** After `createWorkflowDispatch`, the dispatcher lists the target's `fro-bot.yaml` runs with event `workflow_dispatch` created at or after the dispatch call (allowing a few seconds of clock skew) and records the earliest as `runId`. GitHub may register the run a few seconds late, so the lookup retries briefly before giving up. No match leaves `runId` unset; the item is still `dispatched`.
-- **`intent` gets a timestamp, and a stuck one gets a signal.** The intent write records `intentAt`. A time match cannot prove a run came from this dispatch (a dispatch call can fail after the intent write, and a manual run can land in the window), so nothing reconciles `intent` to `dispatched` by time. Instead, track turns an `intent` item whose `intentAt` is over an hour old into `needs-attention` with the new reason `dispatch-unconfirmed`, and the operator decides. A legacy `intent` item with no `intentAt` is left as it is.
+- **The run ID comes from GitHub's dispatch response.** The workflow dispatch API returns the created run's ID when the request sets `return_run_details: true` ([changelog, 2026-02-19](https://github.blog/changelog/2026-02-19-workflow-dispatch-api-now-returns-run-ids/)). The dispatcher sets it and records `workflow_run_id` as `runId` on the confirmed item. No time match is used for new items, so a manual dispatch in the same minute is never taken for the goal's run. An accepted dispatch that returns no ID leaves `runId` unset.
+- **`intent` keeps its state and its hold.** The intent write records `intentAt`. A crash between the dispatch and the confirm leaves the item `intent`, which `planDispatch` keeps in flight, so the target stays held for other goals until the operator resolves it. The Dispatches section lists it with its age, which replaces the silent stuck state. Nothing reconciles it by time.
 - **The no-receipt diagnostic reads the recorded run.** `run-observed-no-receipt` becomes reachable: track reads the run by ID when the item has one.
 - **`findWorkflowRunByCorrelationId` is removed.** It cannot match, and a dead path that reads as a safety net misleads.
 - **The run is the recorded one, else a time match.** Items dispatched before this change have no `runId`. For them the trace step takes the target's `workflow_dispatch` runs of `fro-bot.yaml` created within a minute of the item's epoch: one run is used, two or more print `ambiguous`, none prints `no-run-found`.
-- **Agent outcome is a closed list, decided in this order:** `answered` (settled `blocked` with an authentic decline or counter receipt, whatever the run lookup found), `no-run-found`, `ambiguous`, `no-model-call` (the run's traces hold no generation), `delivered` (a `fro-bot` pull request opened in the target during the run), `credential-refused` (a push or a pull request or comment creation the run attempted was refused, including Git's remote rejections such as a missing `workflow` scope, and the run delivered nothing), `edited-not-delivered` (successful edit, patch or write tool calls to paths in the repository, outside `.git` and scratch directories, and no such pull request), `no-edit-calls` (none of those; shell edits are not seen), `unknown` (any read failed or the run's traces are not readable).
+- **Agent outcome is a closed list, decided in this order:** `answered` (settled `blocked` with an authentic decline or counter receipt, whatever the run lookup found), `no-run-found`, `ambiguous`, `no-model-call` (the run's traces hold no generation), `delivered` (the run's own traces show a successful pull request creation, whose number is a public pull request in the target), `credential-refused` (a push or a pull request or comment creation the run attempted was refused, including Git's remote rejections such as a missing `workflow` scope, and the run delivered nothing), `edited-not-delivered` (successful edit, patch or write tool calls to paths in the repository, outside `.git` and scratch directories, and no such pull request), `no-edit-calls` (none of those; shell edits are not seen), `unknown` (any read failed or the run's traces are not readable).
 - **The trace step classifies text but never quotes it.** It may read a tool output to decide `credential-refused`; the handoff carries only the outcome word.
 - **Items read are open goals plus items dispatched in the last 24 hours.** Older closed goals are history and stay out.
 
@@ -120,7 +120,7 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 ### Deferred to Implementation
 
 - **Whether the audit job's token can list issue comments.** The job is pinned to `contents: read`. If reading the goal issues needs `issues: read`, add it and update the permissions pin.
-- **The lookup's retry count and window.** Set from a live dispatch; the plan requires only that a missed lookup leaves `runId` unset.
+- **Passing `return_run_details` through Octokit.** The pinned `@octokit/rest` may not type the field; pass it as a request parameter and read `workflow_run_id` from the 200 response, with a 204 treated as no ID.
 
 ## Implementation Units
 
@@ -139,21 +139,19 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 
 **Approach:**
 - Optional `runId` and `intentAt` on the item; markers without them parse unchanged.
-- A `findDispatchedRun(target, since)` collaborator replaces the correlation-ID lookup: workflow `fro-bot.yaml`, event `workflow_dispatch`, created at or after `since` minus a small skew, earliest first, with a short retry.
-- Confirm writes `runId` when found. Track's diagnostic reads the run by ID, and track turns an `intent` item with `intentAt` over an hour old into `needs-attention` / `dispatch-unconfirmed`. The resume pass no longer looks up runs.
+- `createWorkflowDispatch` sends `return_run_details: true` and returns the run ID or none. Confirm writes `runId` when present.
+- A `getRunConclusion(target, runId)` collaborator replaces the correlation-ID lookups; track's diagnostic uses it. The resume pass no longer looks up runs, and an `intent` item stays `intent`.
 
 **Execution note:** Add characterization tests for today's dispatch, confirm and track paths before changing them.
 
 **Patterns to follow:** the existing collaborator factories in `dispatch-github.ts` and their fakes.
 
 **Test scenarios:**
-- Happy path: a dispatch whose run appears on the first list records that run's ID on the confirmed item.
-- Edge case: the run appears only on a retry; it is recorded.
-- Edge case: no run appears; the item is `dispatched` with no `runId` and an epoch.
-- Edge case: two runs after the dispatch; the earliest is recorded.
+- Happy path: a dispatch whose response carries `workflow_run_id` records that ID on the confirmed item.
+- Edge case: a manual dispatch to the same target in the same minute is never recorded; only the returned ID is.
+- Edge case: a 204 response or a response with no ID leaves the item `dispatched` with no `runId` and an epoch.
 - Edge case: a marker written before this change (no `runId`, no `intentAt`) parses and settles as before.
-- Error path: the run list fails; the item is confirmed without `runId` and the dispatch is not retried.
-- Integration: an item left in `intent` with `intentAt` over an hour old reads `needs-attention` / `dispatch-unconfirmed` after track, even when a run exists in the window; under an hour it stays `intent`; a legacy `intent` item with no `intentAt` is unchanged.
+- Integration: an item left in `intent` stays `intent` after track at any age, and a second goal for the same target is still deferred by the same-target guard.
 - Integration: a `dispatched` item past 24 hours with a recorded, completed run gets `run-observed-no-receipt`.
 
 **Verification:** the dispatch tests pass, and no caller of `findWorkflowRunByCorrelationId` remains.
@@ -185,6 +183,8 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 - Edge case: a declined or countered item prints `answered` even when no run is found.
 - Edge case: edits under `.git` or a scratch directory do not count toward `edited-not-delivered`.
 - Edge case: a push rejected for a missing `workflow` scope, with nothing delivered, prints `credential-refused`.
+- Edge case: an unrelated `fro-bot` pull request opened in the target during the run, while the audited run's push was refused, never makes the row `delivered`.
+- Edge case: an `intent` item is listed with its state and age.
 - Error path: a failed goal or trace read prints `unknown` and sets the section's `Status:`, never the `Result:` line.
 - Error path: the prompt forbids quoting receipt summaries, nonces, prompts and tool output.
 - Integration: a handoff with Classes, Context and Cost and Dispatches under 60,000 bytes passes the publish validation, and a `Result:` line inside the section fails it.
@@ -245,8 +245,8 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 
 | Risk | Mitigation |
 |------|------------|
-| A manual dispatch to the same target lands in the lookup window | The recorded run is the earliest after the call and only feeds the diagnostic and the outcome, never the item's state; the trace step's fallback prints `ambiguous` on two candidates. |
-| A crashed dispatch's item is stuck in `intent` | Track marks it `needs-attention` after an hour; the operator decides. |
+| A manual dispatch to the same target lands in the same minute | New items record the ID GitHub returns; only legacy items use the time match, which prints `ambiguous` on two candidates. |
+| A crashed dispatch's item is stuck in `intent` | It keeps its same-target hold and the Dispatches section lists it with its age; the operator resolves it. |
 | The audit token cannot read goal issues | Checked in implementation; add `issues: read` if needed. |
 | Trace reads crowd the class reads | The section runs last behind its own cutoff. |
 | The raw nonce appears in the target agent's trace input | Declined -- the receipt publishes the nonce on the goal issue, so it is not secret after use. |
