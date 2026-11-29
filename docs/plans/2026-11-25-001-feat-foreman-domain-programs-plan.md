@@ -1,7 +1,7 @@
 ---
 title: "feat: run domain programs through repository agents that answer before they work"
 type: feat
-status: active
+status: complete
 date: 2026-11-25
 origin: docs/brainstorms/2026-11-25-foreman-domain-programs-requirements.md
 ---
@@ -186,7 +186,7 @@ sequenceDiagram
 
 ## Implementation Units
 
-- [ ] **Unit 1: Domain file and its checks**
+- [x] **Unit 1: Domain file and its checks**
 
 **Goal:** A reviewed `program-domains.json` names domains, their repositories and briefs, and a program config can name its domain.
 
@@ -216,7 +216,7 @@ sequenceDiagram
 
 **Verification:** The parser and committed-file test pass; the mutation gate covers the new module with no surviving mutants.
 
-- [ ] **Unit 2: Part issues carry the brief and the answer protocol**
+- [x] **Unit 2: Part issues carry the brief and the answer protocol**
 
 **Goal:** The tracker's bootstrap files each domain program's part issue with a fixed body the repository agent can act on; for a Part 0 repository the first ask is Part 0.
 
@@ -244,7 +244,7 @@ sequenceDiagram
 
 **Verification:** Prompt pins pass; #3512's golden hash test is unchanged.
 
-- [ ] **Unit 3: The tracker reads answers, holds and stalls**
+- [x] **Unit 3: The tracker reads answers, holds and stalls**
 
 **Goal:** For domain programs, the tracker shows each part's answer and reason, wakes when an answer changes, and lists held, stalled and unknown parts.
 
@@ -276,7 +276,7 @@ sequenceDiagram
 
 **Verification:** Snapshot tests pass; a dry run against a fixture program with one answer of each kind prints the expected lists.
 
-- [ ] **Unit 4: Decline and counter end the dispatch attempt**
+- [x] **Unit 4: Decline and counter end the dispatch attempt**
 
 **Goal:** A repository agent's decline or counter is a verified, attempt-bound receipt that ends the item without completing it or raising a missing-receipt alert.
 
@@ -303,7 +303,7 @@ sequenceDiagram
 
 **Verification:** Dispatch tests and the flow test pass; existing goals' behaviour is unchanged.
 
-- [ ] **Unit 5: Program start links dispatch to the tracker**
+- [x] **Unit 5: Program start links dispatch to the tracker**
 
 **Goal:** After a domain program's start PR merges, the tracker opens one goal per batch with its checklist, adds each goal to the program's Project, and opens a repository's parity goal only after its Part 0 merges.
 
@@ -334,7 +334,7 @@ sequenceDiagram
 
 **Verification:** Skill and workflow pins pass; the flow test proves seeding of a fro-bot-authored goal.
 
-- [ ] **Unit 6: Observe proposes domain programs**
+- [x] **Unit 6: Observe proposes domain programs**
 
 **Goal:** Observe turns a recurring domain-wide gap into at most one open proposal, and the operator's approval label starts the program through a small workflow.
 
@@ -407,7 +407,7 @@ sequenceDiagram
 **Results (2026-11-28, final result, program `harness-parity`, tracker #4357): every part answered and merged.**
 - Outcome: seven of seven parts have a merged pull request: `fro-bot/space-bus#301`, `marcusrbrown/mothership#208`, `marcusrbrown/dev-like#252`, `marcusrbrown/opencode-copilot-delegate#618` and `marcusrbrown/metacogs#132` (merged 2026-11-27), `marcusrbrown/systematic#1551` (merged 2026-11-28T02:13Z) and `fro-bot/dashboard#942`. No part ended as a no-op; the operator merged all seven. From the start pull request (#4358, merged 2026-11-27T11:47Z) to the last merge (2026-11-28T21:42Z) the program took about 34 hours, most of it waiting for a human or for the 24-hour receipt deadline.
 - The last part: `fro-bot/dashboard`'s first attempt (goal #4359, dispatched 2026-11-27T12:06Z) applied `part-accepted` and commented on its part issue, then never posted a receipt, so the item went `needs-attention` (`no-receipt`) after the 24-hour deadline. The cause of the missing receipt was not established. The operator wrote `revise fro-bot/dashboard` on #4357 (2026-11-28T15:44Z), the tracker cleared the label and opened revision goal #4381 (16:15Z), the operator applied `dispatch-approved` at 20:34:03Z, the dashboard agent applied `part-accepted` at 20:36:07Z, opened #942 at 20:41:05Z and posted the `success` receipt at 20:41:18Z, and the operator merged #942 at 21:42:39Z. Cross-Repo Dispatch run 46199858186 (a `workflow_dispatch` at 23:05Z) closed #4381 with `completed=1 failed=0 blocked=0`, and tracker run 46199908612 then set every part issue (`systematic#1544`, `space-bus#300`, `dashboard#929`, `metacogs#130`, `opencode-copilot-delegate#617`, `dev-like#251`, `mothership#207`) to Done on Project `fro-bot/2`; the revision goals #4365, #4366, #4369, #4371 and #4381 are Done too.
-- Still open at this record, on purpose: goal #4359, whose only remaining item is dashboard's first attempt, superseded by #4381 and never to receive a receipt, and tracker issue #4357. Both wait for the operator's close-out (`.agents/skills/cross-repo-program/SKILL.md`, Close a program out).
+- Still open at this record, on purpose: goal #4359, whose only remaining item is dashboard's first attempt, superseded by #4381 and never to receive a receipt, and tracker issue #4357. Both wait for the operator's close-out (`.agents/skills/cross-repo-program/SKILL.md`, Close a program out). The close-out change removes the `harness-parity` entry from `program-trackers.json` and its tracker-issue clause from the `fro-bot` job's `if` in `fro-bot.yaml`; the operator closes #4359 and #4357 once it merges.
 - Answers, across twelve attempts (seven initial, five revision): seven `success` receipts (one per part: four on the first dispatch, three on revisions), one `declined` (systematic), three `countered` (metacogs on the first dispatch, systematic on #4365 and #4369) and one with no receipt (dashboard). Each decline or counter named a conflict between the ask and the repository's own rules: the one-comment conflict (systematic, metacogs), the upstream reusable Renovate workflow's checkout (systematic countered; metacogs accepted and noted it) and the Connect sweep that pins `repo-skills: "false"` (systematic).
 - Avoided rework: the four declined or countered attempts' receipts name no pull request, and each pointed at a defect in the ask or the brief that was corrected in one place (the answer protocol, the checkout standard, the systematic exception) before the next ask, instead of in a pull request per repository. This counts attempts, not hours: whether a pull request built on the old ask would have needed rework was not measured. One ask defect did reach a pull request: the old model sentence led `marcusrbrown/dev-like#252` to a tier fall-through expression (see the 2026-11-27 note above).
 - Operator actions, counted from the repositories' records: 1 start pull request merge, 6 `dispatch-approved` labels (one per goal: #4359, #4365, #4366, #4369, #4371, #4381), 4 `revise` comments (five requests: one comment named systematic and metacogs) and 7 merges of the repository pull requests, 18 in all. Not counted here: Part 0 and the offering of the program, which this record did not verify.
