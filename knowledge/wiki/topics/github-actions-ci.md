@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-11-26
+updated: 2026-11-29
 sources:
+  - url: https://github.com/marcusrbrown/sparkle/blob/2ab62d3d5cc40499301c8b8168fa7a6d9bea0119/.github/workflows/fro-bot.yaml
+    sha: 2ab62d3d5cc40499301c8b8168fa7a6d9bea0119
+    accessed: 2026-11-29
   - url: https://github.com/fro-bot/agent/blob/4747184bebcff2887592a2bc7cd20fa71d5c1f5f/.github/workflows/connect.yaml
     sha: 4747184bebcff2887592a2bc7cd20fa71d5c1f5f
     accessed: 2026-11-26
@@ -3041,6 +3044,8 @@ Three supporting decisions worth copying:
 - **Workflow-level `permissions: contents: read`, job-level escalation.** The write grant is scoped to the one job that needs it rather than inherited by the file.
 - **`persist-credentials: false` on checkout, credential restored conditionally afterward.** The PAT never lands in `.git/config` on the fork-PR-head comment path, and lands there only for runs that will actually push. Written to `.git/config` rather than passed by env because the agent scrubs its child environment — a harness detail that must be encoded in the caller or the fix silently fails.
 - **Write capability follows prompt intent, not trigger type.** Review is read-only; maintenance updates a perpetual issue the API token already covers; only autoheal delivers fixes. The mode that *can* write is the smallest one that *must*.
+
+**Update (2026-11-29, `marcusrbrown/sparkle` at `2ab62d3`):** sparkle no longer has the credential half. Between `1a6b44e` and `2ab62d3`, `fro-bot.yaml` dropped the `Enable authenticated git push for branch-pr delivery` step. The gate comment now says only the agent's `output-mode` reads the gate, and the agent step sets `isolate-agent: 'true'`. Checkout keeps `persist-credentials: false`. The 2026-09-13 description above was accurate for that snapshot. In the current workflow, no caller step supplies a push credential for `branch-pr` runs. This survey read only the workflow, not run results, so it does not show whether autoheal runs still push. See [[marcusrbrown--sparkle]].
 
 ### A Red Check Between Two Category Definitions (2026-09-13)
 

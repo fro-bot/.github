@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/sparkle
 created: 2026-04-28
-updated: 2026-11-14
+updated: 2026-11-29
 sources:
   - url: https://github.com/marcusrbrown/sparkle
     sha: 1a6b44ef092a5c0fac52497250bf1e65edfa55d2
@@ -85,6 +85,8 @@ node_id: MDEwOlJlcG9zaXRvcnkzMTYxMDA5ODY=
 # marcusrbrown/sparkle
 
 **Sparkle** — a TypeScript playground and monorepo showcasing cross-platform web and mobile development. React component library, design token system, Expo/React Native mobile app, Astro Starlight documentation site, and comprehensive build tooling via Turborepo and pnpm workspaces.
+
+Current state: `fro-bot.yaml` no longer has the branch-pr credential-restore step (no `http.extraheader` write). The `Resolve delivery mode` gate now feeds only the agent's `output-mode`, and the agent runs with `isolate-agent: 'true'`. Checkout still sets `persist-credentials: false`.
 
 ## 2026-11-14 Limited Re-survey — A Pure Bump Interval and a Lockfile-Only Security Fix
 

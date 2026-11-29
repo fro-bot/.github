@@ -11460,3 +11460,15 @@ Sources: https://github.com/marcusrbrown/panthea
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@cc01f8752bf35e505228b0b32f68e434e9742f7e
+
+## [2026-11-29 14:21] ingest | repo:marcusrbrown/sparkle
+
+Surveyed marcusrbrown/sparkle and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/sparkle. `main` is at `2ab62d3`, 42 commits past the last recorded source `1a6b44e`. 40 of them are Renovate bumps. The other two are operator CI commits: #2251 (run Fro Bot with `isolate-agent`) and #2276 (send Fro Bot run traces to the collector). Reads were limited to repo metadata, the compare commit list, the compare patches for manifests and workflows, the workflow listing and `fro-bot.yaml`. The repo is still public, MIT, TypeScript, default branch `main`, not archived, with the same seven workflows. Fro Bot and Renovate are both present, so no missing-workflow note is needed.
+
+Nothing material changed. `fro-bot.yaml` dropped the branch-pr credential-restore step (`http.extraheader`). The `Resolve delivery mode` gate now feeds only `output-mode`, and the agent sets `isolate-agent: 'true'` plus a trace endpoint. Checkout keeps `persist-credentials: false`. Pin bumps: `fro-bot/agent` v0.141.0 → v0.155.0 (20 bump PRs), pnpm 11.28.11 → 11.29.0, turbo 2.11.13, Prettier 3.10.1, vite 8.4.0, Playwright 1.65.1, `bfra-me/.github` v4.43.1, Renovate preset `#5.2.17`. Two more `@bfra.me/*` versions were added to `minimumReleaseAgeExclude`.
+
+Changes to [[marcusrbrown--sparkle]]: one current-state statement under the intro about the removed credential step. The only description of that step sits in dated sections, which are untouched. I bumped `updated`, added no repository `sources` entry and added no dated note. [[github-actions-ci]]: added a dated update under "Gate the Delivery Mode and the Credential on One Computed Value" saying sparkle no longer has the credential half, plus one `sources` entry. I did not read run results, issue bodies or the lockfile. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/sparkle
