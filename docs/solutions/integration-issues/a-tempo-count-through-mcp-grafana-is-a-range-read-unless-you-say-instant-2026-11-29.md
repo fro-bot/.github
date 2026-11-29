@@ -33,6 +33,7 @@ The daily trace audit (#4387) is a job that counts agent failures in Tempo trace
 ## Symptoms
 
 - Scheduled run 46234309711 reported `tool-permission-refused` as 21 across seven public repositories. Re-running the agent's exact query and window as an instant read, with the inputs taken from the audit's own trace, returns 20. The extra span is one `marcusrbrown/infra` rejection from the bucket before the window.
+- The prompt did not name a type, so the result depended on the model's choice. In the earlier branch run 46228808943 the agent passed `type: "instant"` on its own and counted correctly (15, matching an instant re-read).
 - On this deployment's `/api/ds/query` path, `search_tempo_traces` returns `{"traces": [...]}` with no `metrics` block and no partial-results note.
 
 ## What Didn't Work
