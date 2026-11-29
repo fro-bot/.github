@@ -167,7 +167,7 @@ jobs:
       # a credential.
       - name: 🤖 Author proposal bodies
         id: agent
-        uses: fro-bot/agent@b6755b086673fc53acc26ac6db595274687042ee # v0.155.1
+        uses: fro-bot/agent@430b3a2148fce234131bb094f038cfb1c0fff863 # v0.156.0
         env:
           TASK_PROMPT: |
             You are authoring learning-proposal bodies. Each body distills a reusable
