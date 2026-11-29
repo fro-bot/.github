@@ -11472,3 +11472,15 @@ Nothing material changed. `fro-bot.yaml` dropped the branch-pr credential-restor
 Changes to [[marcusrbrown--sparkle]]: one current-state statement under the intro about the removed credential step. The only description of that step sits in dated sections, which are untouched. I bumped `updated`, added no repository `sources` entry and added no dated note. [[github-actions-ci]]: added a dated update under "Gate the Delivery Mode and the Credential on One Computed Value" saying sparkle no longer has the credential half, plus one `sources` entry. I did not read run results, issue bodies or the lockfile. The corrections context was empty.
 
 Sources: https://github.com/marcusrbrown/sparkle
+
+## [2026-11-29 14:26] ingest | repo:bfra-me/renovate-action
+
+Surveyed bfra-me/renovate-action and updated the control-plane wiki.
+
+Surveyed bfra-me/renovate-action and updated the control-plane wiki.
+
+Repeat survey of `bfra-me/renovate-action`. `main` moved `6b29f189` → `ce699803` in 48 commits. 47 are `bfra-me[bot]` Renovate bumps. The one operator commit is #4085 (`ci: run Fro Bot with isolate-agent`): `fro-bot.yaml` checkout went from the event-scoped `persist-credentials` expression to an unconditional `false`, and the agent step gained `isolate-agent: true`. The repo is still public, MIT, unarchived, default branch `main`. It is still a composite action that runs Renovate in Docker, built with tsup and released by semantic-release. Fro Bot and Renovate are both still set up, so no onboarding follow-up is needed. Nothing material changed, so I added no dated note. Version moves: Renovate 44.239.1 → 44.264.1, Fro Bot agent v0.144.1 → v0.155.0, pnpm 11.29.0, ESLint 10.15.0, Prettier 3.10.1, `bfra-me/.github` v4.43.1, app-token v3.4.0, CodeQL v4.39.5, Dependency Review v5.0.1, Scorecard v2.6.0, Starlight `^0.43.0`.
+
+Changes to [[bfra-me--renovate-action]]: the top current-state line now has the new versions, and there is a new current-state line on the credential change, because the old expression is described only in dated sections. Four stale undated values were fixed where they stand: last push, app-token v3.4.0, CodeQL v4.39.5 and Dependency Review v5.0.1. Dated sections are untouched. I bumped `updated` and added no repository `sources` entry. [[github-actions-ci]]: added a dated update under "Audit admission, prompt routing, and credentials per event" saying the 2026-10-18 credential matrix no longer applies to this repo, plus one `sources` entry. Still true: there is no `output-mode` on the Fro Bot step. Reads were limited to repo metadata, the compare commit list, compare patches for workflows/manifests/`action.yaml`, and `fro-bot.yaml`. The corrections context was empty.
+
+Sources: https://github.com/bfra-me/renovate-action

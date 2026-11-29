@@ -4,6 +4,9 @@ title: GitHub Actions CI
 created: 2026-04-18
 updated: 2026-11-29
 sources:
+  - url: https://github.com/bfra-me/renovate-action/blob/ce699803fbb1725758b0581c71bca4fd93ac9754/.github/workflows/fro-bot.yaml
+    sha: ce699803fbb1725758b0581c71bca4fd93ac9754
+    accessed: 2026-11-29
   - url: https://github.com/marcusrbrown/sparkle/blob/2ab62d3d5cc40499301c8b8168fa7a6d9bea0119/.github/workflows/fro-bot.yaml
     sha: 2ab62d3d5cc40499301c8b8168fa7a6d9bea0119
     accessed: 2026-11-29
@@ -814,6 +817,15 @@ custom prompt nor a credential setting establishes the action's effective
 behavior without its contract or execution evidence; a workflow-only survey
 should preserve that uncertainty rather than infer a broken response or an
 unauthorized write. The matrix complements the separate delivery checks below.
+
+**Update (2026-11-29, `main` at `ce699803`):** [[bfra-me--renovate-action]]
+no longer has the event-scoped expression. #4085 replaced it with an
+unconditional `persist-credentials: false` and added `isolate-agent: true` to
+the agent step, which still takes `FRO_BOT_PAT` as `github-token` and sets no
+`output-mode`. The credential column of the matrix above is now "No" on every
+admitted event, including the two comment families that used to keep it. The
+2026-10-18 analysis was accurate for `1fedb47e`. This survey read only the
+workflow, so it does not show whether scheduled autoheal still pushes.
 
 Source: [Fro Bot workflow](https://github.com/bfra-me/renovate-action/blob/1fedb47e67fdf65dea1f3acc7590b4e0761fe28a/.github/workflows/fro-bot.yaml).
 
