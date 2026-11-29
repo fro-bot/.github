@@ -118,7 +118,7 @@ None needed. Store semantics were read live through the trace MCP servers (Langf
 - **Prompt size is the first model call's input per run.** Every later call carries the conversation so far, so per-call input measures conversation length, not the prompt. The first call is the prompt plus tool definitions, which a trim changes.
 - **A run is repository, run ID, job and attempt.** One run can produce several Langfuse traces, so the first call is the earliest generation across every trace with that key, never per trace.
 - **First-call size uses the newest 20 attempts per job kind, read exactly.** A full read of the busiest job kind (`fro-bot`, about 3,500 calls a day) is at least 35 Langfuse pages, which does not fit beside the class reads. The step lists the job kind's attempts from Langfuse root observations ordered by start time, keeps the newest 20 from confirmed-public repositories, and for each reads its earliest generation filtered by run ID, attempt and job across all its traces. No Tempo search is used, since its completeness can't be shown. The row prints the sample size.
-- **The class handoff is written first.** The step writes the full class handoff, then reads context and cost and appends the section. The cost reads stop at a fixed cutoff that leaves time to finish and exit, checked against `date -u` before each read. Every MCP call is already bounded by the timeout the `traces-mcp-config` composite sets, so the cutoff leaves at least one call timeout plus the time to write the section, and a slow read can never time the step out and lose the class handoff.
+- **The class handoff is written first.** The step writes the full class handoff, then reads context and cost and appends the section. The cost reads stop at a fixed cutoff that leaves time to finish and exit, checked against `date -u` before each read. The composite does not bound a call today: it keeps an operator's `mcp.timeout` and sets none of its own. Implementation establishes the effective per-call bound for both trace servers at the pinned agent, and pins one in `traces-mcp-config` if none holds. No cost read or retry starts unless the time left covers that bound plus writing the section and exiting, so a slow read can never time the step out and lose the class handoff.
 - **Cache hit rate counts only calls that report usage.** On such a call a missing cache-read attribute is 0; a job kind with no such calls, or zero input tokens, prints a dash.
 - **Model calls, not runs.** The row counts the day's model calls from Langfuse, an exact count. Counting distinct runs would need every attempt listed over the whole window, which the first-call sample avoids; the sample size sits in its own column.
 - **Public-only at collection, like the class counts.** The table follows the rule the handoff's class counts already follow: every figure comes from repositories `gh repo view` confirmed public in the same run, and the table names none of them. Observe copies it as it copies the class counts.
@@ -140,6 +140,7 @@ None needed. Store semantics were read live through the trace MCP servers (Langf
 
 ### Deferred to Implementation
 
+- **The effective per-call timeout of the trace servers.** Read from the pinned agent and OpenCode source, or measured; if no bound holds, pin one in `.github/actions/traces-mcp-config/action.yaml` with its test.
 - **Exact page sizes and the cutoff time.** The first-call read is fixed (see Key Technical Decisions); the number of attempts listed per job kind and the cutoff minute are set from the live branch dispatch before merge.
 
 ## High-Level Technical Design
@@ -197,8 +198,8 @@ A failed read puts `unknown` in its cells; a job kind with no calls prints `0` a
 **Dependencies:** Unit 1
 
 **Files:**
-- Modify: `.github/workflows/fro-bot.yaml` (`TRACE_AUDIT`)
-- Test: `scripts/fro-bot-workflow.test.ts`, `scripts/trace-audit-publish.test.ts`
+- Modify: `.github/workflows/fro-bot.yaml` (`TRACE_AUDIT`); `.github/actions/traces-mcp-config/action.yaml` only if a call timeout must be pinned
+- Test: `scripts/fro-bot-workflow.test.ts`, `scripts/trace-audit-publish.test.ts`, the composite's test if it changes
 
 **Approach:**
 - Read rules: the same window and public candidate list as the classes, the self job and excluded services or environments removed, instant Tempo reads with the summed attribute in the selector, Langfuse cost per confirmed-public repository and job pair, first call of the newest 20 attempts per job kind as Key Technical Decisions describes, cache hit over calls that report usage.
@@ -211,7 +212,7 @@ A failed read puts `unknown` in its cells; a job kind with no calls prints `0` a
 **Test scenarios:**
 - Happy path: the prompt names the section heading, the columns, the `other jobs` and `total` rows, and that rows come only from `job_kinds`.
 - Happy path: the prompt requires instant reads and the summed attribute in the selector, and Langfuse for cost.
-- Edge case: the prompt says a job kind with no public runs prints `0` and dashes, and an incomplete read prints `unknown`.
+- Edge case: the prompt says a job kind with no public model calls prints `0` and dashes, and an incomplete read prints `unknown`.
 - Error path: the prompt says a failed context-cost read sets the section's `Status:` and leaves the `Result:` line to the classes.
 - Edge case: the prompt keys a run by repository, run ID, job and attempt, and takes the earliest generation across its traces.
 - Edge case: the prompt says the class handoff is written before any cost read and the cost reads stop at the cutoff.
