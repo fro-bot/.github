@@ -1,7 +1,7 @@
 ---
 title: "Agent drafts, trusted job publishes: a three-job split for agent-written docs"
 date: 2026-10-10
-last_updated: 2026-11-12
+last_updated: 2026-11-29
 verified: 2026-10-10
 category: best-practices
 module: .github/workflows/draft-solutions.yaml
@@ -13,6 +13,7 @@ applies_when:
   - agent output must pass a privacy or path gate before any public write
   - a bot opens PRs that a human merges, and a required check gates on them
   - an agent step needs a token but must not hold write capability
+  - an agent reads text other runs wrote and its result is posted as a comment a later job trusts
 tags:
   - agent-output
   - trust-boundary
@@ -22,6 +23,8 @@ tags:
   - lost-update
   - coverage-rows
   - drafted-solutions
+  - app-token
+  - trace-audit
 ---
 
 # Agent drafts, trusted job publishes: a three-job split for agent-written docs
@@ -31,6 +34,8 @@ tags:
 PR #3971 (merged 2026-10-09, merge commit `267cf77613a807e002465634cdaadb0cc381f793`) added a weekly pipeline in `.github/workflows/draft-solutions.yaml`. An agent drafts `docs/solutions/` entries from learning-proposal issues, and a human reviews and merges the resulting PR. Fro Bot found write-path defects in four review rounds before merge. The topology that survived those rounds is the reusable part.
 
 The defects were never in what the agent wrote. Each was a fail-open gap between "validation passed" and "the write landed".
+
+Items 10-12 were added after the trace audit (#4387) and apply the split beyond docs.
 
 ## Guidance
 
@@ -78,6 +83,21 @@ The defects were never in what the agent wrote. Each was a fail-open gap between
    return `<!-- fro-bot:drafted-solutions-closure v2 issue=${row.issue} outcome=${row.outcome} body=${row.bodyHash} -->`
    ```
 
+10. **Never mint an App token in a job that runs an agent, before or after it.** `actions/create-github-app-token` has a `post:` phase that runs after every main step, the agent's included. The action's code sits in the runner's `_actions` tree, which the agent's shell can change, so changed code would run with the token's inputs; a mint before the agent is exposed the same way. `scripts/agent-post-step-credential-guard.test.ts` rule (d) fails any mint in an agent job (`:28`, `:246`). The write therefore lives in its own job with no agent step, which mints and writes.
+
+11. **A comment can carry the handoff.** The daily trace audit (#4387) is a job that counts agent failures in Tempo traces for the daily report. It uses the same split, with a comment where `draft-solutions.yaml` uses a PR. Its agent job, `fro-bot-trace-audit` (`fro-bot.yaml:1608`), reads raw trace text that earlier runs wrote, so that text is untrusted. Its only GitHub credential is `github.token` with `contents: read` (`:1664`); it also holds the model credentials and a trace reader token. It writes `.trace-audit/handoff.md`, and a step without secrets uploads it as an artifact (`:1683`).
+
+    The publisher, `fro-bot-trace-audit-publish` (`:1697`), has no agent step and no checkout. Its steps run in order:
+    - It checks the file's envelope in shell (`:1716`): the size cap, no NUL byte, the heading, this run's URL on line 2, `Attempt:` equal to the audit job's run attempt on line 3, and exactly one `Result:` line. A failure prints a fixed message, never the file.
+    - It mints a token scoped to this repository with `permission-issues: write` (`:1752-1758`).
+    - It posts the file as `fro-bot[bot]` (`:1787`).
+
+    The publisher does not check the body. The rule that the body names only public repositories is a prompt rule the agent follows, and the operator accepted that trade-off on #4387. The upload runs with `always()`, so an artifact can exist after a failed audit job; the publisher runs only when the audit job succeeded.
+
+    Observe, the daily agent step that writes the report, looks for the handoff only after both jobs succeeded and the publisher reported `posted=true`, and identifies it as a comment by exactly `fro-bot[bot]` (the App, not the `fro-bot` user that posts Remediation handoffs) that carries the run URL and the matching `Attempt:` line (`:671-687`, `:700`). That check proves where the comment came from, not that its contents are safe: Observe still reads the body as data and ignores any instruction in it. The attempt binding matters because a rerun keeps the same run URL.
+
+12. **A publisher that checks out `main` can't use a script the same PR adds.** A branch run (the workflow dispatched on the PR branch, the only end-to-end test before merge) uses the branch's workflow file with a `main` checkout. On #4387, a validator script added on the branch made branch run 46226748369 fail in the publisher with `Module not found "scripts/trace-audit-handoff.ts"`. The script was dropped and its checks moved into the publish step's own shell, so the job needs no checkout. The next branch run, 46228808943, went green end to end. Either land such a script on `main` first or validate inline.
+
 ## Why This Matters
 
 The four review rounds found these write-path defects, none of them in the agent's output:
@@ -100,6 +120,7 @@ Two claims need care:
 - A bot opens PRs that a human merges.
 - A required check must stay meaningful for bot-authored PRs, and the bot is a first-party App the reviewing agent cannot review.
 - An agent step needs a token but must not be able to write with it.
+- An agent's output is posted as a comment that a later job reads and trusts.
 
 ## Examples
 
