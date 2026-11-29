@@ -309,10 +309,11 @@ through `settleItem` (the earliest authentic receipt, else the deadline), so a r
 `dispatched` is sent, and is deferred only while the earlier item is genuinely in flight. Running track
 before posting `revise <owner/repo>` is no longer needed.
 
-The two readers still differ on one input. When an authentic receipt does not parse, track marks the
-item `needs-attention` with the reason `unparseable-receipt` on its next run, while the tracker's
-reading has no terminal receipt to settle and shows the part as `no-receipt` only once the deadline
-has passed. Until then the marker can say `needs-attention` before the tracker does.
+The two readers still differ on one input, and only while the marker lags. When an authentic receipt
+does not parse and the marker still says `dispatched`, the tracker has no terminal receipt to settle
+and shows the part as `no-receipt` only once the deadline has passed. Track marks the item
+`needs-attention` with the reason `unparseable-receipt` on its next run; from then on `settleItem`
+keeps that recorded state and reason, before the deadline too, and the two agree.
 
 One case is a time rule, not a lag: a request posted at or before the attempt ended, or one whose time
 cannot be read, is `revision-not-eligible` for good
