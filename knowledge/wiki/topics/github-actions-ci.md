@@ -2,8 +2,14 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-11-26
+updated: 2026-11-29
 sources:
+  - url: https://github.com/bfra-me/renovate-action/blob/ce699803fbb1725758b0581c71bca4fd93ac9754/.github/workflows/fro-bot.yaml
+    sha: ce699803fbb1725758b0581c71bca4fd93ac9754
+    accessed: 2026-11-29
+  - url: https://github.com/marcusrbrown/sparkle/blob/2ab62d3d5cc40499301c8b8168fa7a6d9bea0119/.github/workflows/fro-bot.yaml
+    sha: 2ab62d3d5cc40499301c8b8168fa7a6d9bea0119
+    accessed: 2026-11-29
   - url: https://github.com/fro-bot/agent/blob/4747184bebcff2887592a2bc7cd20fa71d5c1f5f/.github/workflows/connect.yaml
     sha: 4747184bebcff2887592a2bc7cd20fa71d5c1f5f
     accessed: 2026-11-26
@@ -811,6 +817,15 @@ custom prompt nor a credential setting establishes the action's effective
 behavior without its contract or execution evidence; a workflow-only survey
 should preserve that uncertainty rather than infer a broken response or an
 unauthorized write. The matrix complements the separate delivery checks below.
+
+**Update (2026-11-29, `main` at `ce699803`):** [[bfra-me--renovate-action]]
+no longer has the event-scoped expression. #4085 replaced it with an
+unconditional `persist-credentials: false` and added `isolate-agent: true` to
+the agent step, which still takes `FRO_BOT_PAT` as `github-token` and sets no
+`output-mode`. The credential column of the matrix above is now "No" on every
+admitted event, including the two comment families that used to keep it. The
+2026-10-18 analysis was accurate for `1fedb47e`. This survey read only the
+workflow, so it does not show whether scheduled autoheal still pushes.
 
 Source: [Fro Bot workflow](https://github.com/bfra-me/renovate-action/blob/1fedb47e67fdf65dea1f3acc7590b4e0761fe28a/.github/workflows/fro-bot.yaml).
 
@@ -3041,6 +3056,8 @@ Three supporting decisions worth copying:
 - **Workflow-level `permissions: contents: read`, job-level escalation.** The write grant is scoped to the one job that needs it rather than inherited by the file.
 - **`persist-credentials: false` on checkout, credential restored conditionally afterward.** The PAT never lands in `.git/config` on the fork-PR-head comment path, and lands there only for runs that will actually push. Written to `.git/config` rather than passed by env because the agent scrubs its child environment — a harness detail that must be encoded in the caller or the fix silently fails.
 - **Write capability follows prompt intent, not trigger type.** Review is read-only; maintenance updates a perpetual issue the API token already covers; only autoheal delivers fixes. The mode that *can* write is the smallest one that *must*.
+
+**Update (2026-11-29, `marcusrbrown/sparkle` at `2ab62d3`):** sparkle no longer has the credential half. Between `1a6b44e` and `2ab62d3`, `fro-bot.yaml` dropped the `Enable authenticated git push for branch-pr delivery` step. The gate comment now says only the agent's `output-mode` reads the gate, and the agent step sets `isolate-agent: 'true'`. Checkout keeps `persist-credentials: false`. The 2026-09-13 description above was accurate for that snapshot. In the current workflow, no caller step supplies a push credential for `branch-pr` runs. This survey read only the workflow, not run results, so it does not show whether autoheal runs still push. See [[marcusrbrown--sparkle]].
 
 ### A Red Check Between Two Category Definitions (2026-09-13)
 
