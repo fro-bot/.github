@@ -982,6 +982,9 @@ env:
        Each stale pin is one attention item ending "key: <owner/repo> —
        stale-pin:<dependency>". It names the pin, the oldest overdue release with
        its age in days, the newest release, and one reason, the first that applies:
+       `config-invalid` (an open issue in the repository titled "Action Required:
+       Fix Renovate Configuration", which Renovate opens when it rejects the
+       configuration and then skips the repository on every run; link that issue),
        `pending` (the Dependency Dashboard lists the update as pending, awaiting
        schedule or rate-limited), `ignored` (a Renovate PR for it was closed without
        merging), `dashboard-stale` (the dashboard was not updated in 7 days),

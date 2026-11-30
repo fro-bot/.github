@@ -2534,7 +2534,7 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
   it('adds the paragraph to category 5 after the Detect list, as prompt text only', () => {
     expect(oversight).toContain('STALE DEPENDENCIES')
     expect(oversight.indexOf('STALE DEPENDENCIES')).toBeGreaterThan(oversight.indexOf('Detect:'))
-    expect(stale.length).toBeLessThan(2800)
+    expect(stale.length).toBeLessThan(3000)
   })
 
   it('checks public, non-archived repositories that have a Renovate workflow and configuration', () => {
@@ -2578,11 +2578,21 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
   })
 
   it('names one reason from the closed list, in order', () => {
-    const reasons = ['`pending`', '`ignored`', '`dashboard-stale`', '`repository-problem`', '`no-signal`']
+    const reasons = [
+      '`config-invalid`',
+      '`pending`',
+      '`ignored`',
+      '`dashboard-stale`',
+      '`repository-problem`',
+      '`no-signal`',
+    ]
     const positions = reasons.map(reason => stale.indexOf(reason))
 
     expect(positions.every(position => position >= 0)).toBe(true)
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
+    expect(stale).toContain(
+      '`config-invalid` (an open issue in the repository titled "Action Required: Fix Renovate Configuration", which Renovate opens when it rejects the configuration and then skips the repository on every run; link that issue)',
+    )
     expect(stale).toContain('`dashboard-stale` (the dashboard was not updated in 7 days)')
     expect(stale).toContain('`ignored` (a Renovate PR for it was closed without merging)')
     expect(stale).toContain('key: <owner/repo> — stale-pin:<dependency>')
