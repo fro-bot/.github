@@ -386,7 +386,7 @@ Fro Bot control plane:
 
 | Workflow | Purpose | Trigger |
 | --- | --- | --- |
-| **Fro Bot** | Core agent: PR review (including PRs by the `fro-bot` user, reviewed on the review model), issue triage, scheduled oversight, manual tasks | Trusted-author issues (opened/edited; OWNER/MEMBER/COLLABORATOR), PR events, schedule, dispatch, workflow_call |
+| **Fro Bot** | Core agent: PR review (including PRs by the `fro-bot` user, reviewed on the review model), issue triage, scheduled oversight (Observe's Oversight category also reports a `fro-bot/agent` or reusable Renovate workflow pin that stays more than 4 days behind a release with no Renovate PR, and a Renovate failure with no success for 24 hours), manual tasks | Trusted-author issues (opened/edited; OWNER/MEMBER/COLLABORATOR), PR events, schedule, dispatch, workflow_call |
 | **Capture Learnings** | Capture and commit knowledge-wiki learnings to the `data` branch | Schedule, dispatch |
 | **Draft Solutions** | Draft `docs/solutions/` entries from open `learning-proposal` issues into one `docs/drafted-solutions` PR; reviewed and merged manually | Monday 06:00 UTC, dispatch |
 | **Capture Patterns** | Detect recurring correction patterns across accepted learnings and solution docs, then draft human-reviewed pattern proposals | Manual dispatch |
