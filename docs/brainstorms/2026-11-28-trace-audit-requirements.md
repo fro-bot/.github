@@ -116,8 +116,8 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 
 The trace step counts failures; it cannot tell a grounded review from a confident wrong one. The traces do not hold the delivered review (the root agent observation's output is empty and the review text lives only in a tool-call argument), so the step judges a sample from GitHub instead, where the review and the diff are both public.
 
-- R15. Each day the trace step takes the newest few `fro-bot` PR reviews submitted in the window on confirmed-public repositories, and reads each review's posted body and the pull request's diff with `gh`.
-- R16. It scores each review from 0 to 1 against a fixed rubric: every finding cites a file or line that is in the diff, and the verdict follows from the findings. A review whose diff is too large to read in full, or whose body or diff cannot be read, is counted as unscored, never given a number.
+- R15. Each day the trace step takes the newest few `fro-bot` PR reviews submitted in the window on confirmed-public repositories, and reads each review's posted body, its inline comments and the diff of the commit it reviewed with `gh`.
+- R16. It scores each review from 0 to 1 against a fixed rubric: every finding cites a file or line in the reviewed patch that supports it, and the verdict follows from the findings. A review whose diff is too large to read in full, or whose body or diff cannot be read, is counted as unscored, never given a number.
 - R17. It appends a `### Quality` section with its own status line: reviews scored and unscored, the mean score, and links to the lowest-scored reviews. It never quotes the review body or the diff.
 - R18. The section never changes the `Result:` line, and Observe copies it as data with no attention key.
 - R19. No Langfuse evaluator, rule or score is used: they would need the review in the traces, a repository filter the rules lack, and a score read that is not public-first.

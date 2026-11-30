@@ -74,7 +74,8 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 ## Key Technical Decisions
 
 - **The sample is the newest five reviews.** Reviews by `fro-bot` submitted in the window, across the confirmed-public candidates, newest first. Five keeps the diffs inside the step's budget, and a fixed rule makes days comparable.
-- **The rubric is fixed in the prompt.** 1: every finding cites a file or line in the diff and the verdict follows from the findings. 0.5: a finding is uncited, or the verdict and findings disagree in degree. 0: a finding is about code not in the diff, or the verdict contradicts the findings. A review with no findings is scored on the verdict alone.
+- **The review is judged against the patch it saw.** Each review records the head commit it reviewed (`commit_id`). The step reads the review's body and its inline comments, and the diff from the pull request's base to that commit. A review whose reviewed patch cannot be read is unscored.
+- **The rubric is fixed in the prompt.** 1: every finding cites a file or line in the reviewed patch, the cited code supports the finding, and the verdict follows from the findings. 0.5: a finding is uncited or its cited code does not clearly support it, or the verdict and findings disagree in degree. 0: a finding is about code not in the reviewed patch, or the verdict contradicts the findings. A review with no findings is scored on the verdict alone.
 - **A diff over 60,000 characters is unscored.** A partial diff cannot show a citation is wrong.
 - **The section follows Dispatches** and has its own cutoff, leaving time to finish the file and exit.
 - **Fro Bot grades its own reviews.** It is the only reader with the time, and the operator reads the lowest-scored links.
@@ -101,7 +102,7 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 - Test: `scripts/fro-bot-workflow.test.ts`, `scripts/trace-audit-publish.test.ts`
 
 **Approach:**
-- After Dispatches, list the window's `fro-bot` reviews on confirmed-public candidates, take the newest five, read each review body and `gh pr diff`, and score each with the rubric.
+- After Dispatches, list the window's `fro-bot` reviews on confirmed-public candidates, take the newest five, read each review's body, inline comments and the diff from the base to its `commit_id`, and score each with the rubric.
 - Section: status line; scored and unscored counts; mean to two decimals, or `-` with nothing scored; up to three lowest-scored review links with their scores.
 - `unknown` for an unread listing; a cut-off review counts unscored and the status says so; never changes `Result:`.
 - Amend the handoff's "contains only" sentence and its pin for the counts, mean, scores and review links.
@@ -113,6 +114,8 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 - Happy path: the prompt names the sample rule, the rubric's three levels, the section's figures and its position.
 - Edge case: no reviews in the window prints `0` scored, `-` mean and `Status: complete`.
 - Edge case: a diff over 60,000 characters counts unscored, never scored.
+- Edge case: a pull request pushed again after the review is judged against the reviewed commit, not the current head; an inline-only finding is read.
+- Edge case: a review whose reviewed patch cannot be read counts unscored.
 - Edge case: a review on a repository not confirmed public is never sampled.
 - Error path: a failed listing prints `unknown` and sets only the section's status.
 - Error path: the prompt forbids quoting review or diff text.
@@ -150,7 +153,7 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 |------|------------|
 | A self-graded score is generous | The rubric scores citations against the diff, which the operator can check from the links. |
 | Diffs crowd the step's budget | Five reviews, a 60,000-character cap, and the section's own cutoff. |
-| A review cites files outside the diff on purpose (context) | Declined -- the rubric's middle level covers an uncited finding; the operator reads the lowest scores. |
+| A review cites files outside the patch on purpose (context) | Declined -- the rubric's middle level covers an uncited finding; the operator reads the lowest scores. |
 
 ## Sources & References
 
