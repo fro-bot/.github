@@ -1778,7 +1778,7 @@ jobs:
           trace-headers: 'Authorization: Bearer ${{ secrets.FRO_BOT_TRACE_TOKEN }}'
           repo-skills: 'true'
           # Standing context rides in the system prompt of the root session; `prompt` carries the task. Only
-          # static text and the default-branch persona go here (never event payloads or PR-head files).
+          # static text and the persona from the run's checkout go here (never event payloads or PR-head files).
           system-prompt-append: |
             <persona>
             ${{ env.PERSONA }}
@@ -2218,7 +2218,7 @@ jobs:
           # Observe runs 20-30 minutes; the job's 60-minute limit stays the backstop.
           timeout: '2700000'
           # Standing context rides in the system prompt of the root session; `prompt` carries the task. Only
-          # static text and the default-branch persona go here (never event payloads or PR-head files).
+          # static text and the persona from the run's checkout go here (never event payloads or PR-head files).
           system-prompt-append: |
             <persona>
             ${{ env.PERSONA }}
@@ -2240,6 +2240,8 @@ jobs:
             Do not edit `knowledge/index.md`: the trusted ingest job maintains it from the
             wiki pages. Keep changes additive, preserve contradictions with dates and
             sources, and leave the wiki untouched when the signal is weak.
+            If the task restricts writes, those restrictions win: a read-only task leaves
+            the wiki and log untouched.
             </knowledge_persistence>
           prompt: |
             ${{ env.PROGRAM_NOTE }}
