@@ -29,6 +29,7 @@ interface WorkflowStep {
   env?: Record<string, unknown>
   with?: Record<string, unknown>
   'continue-on-error'?: boolean
+  'timeout-minutes'?: number
 }
 
 interface WorkflowJob {
@@ -2948,6 +2949,20 @@ describe('fro-bot.yaml trace-audit job: wiring', () => {
       expect(traceJob?.permissions).toStrictEqual({contents: 'read'})
     })
 
+    it('bounds the preflight so the agent keeps its time: the setup step 4 minutes, the report step 3, inside the job timeout', () => {
+      const agentLimitMinutes = 30
+      const setupMinutes = steps[setupAt]?.['timeout-minutes']
+      const reportMinutes = report?.['timeout-minutes']
+
+      expect(setupMinutes).toBe(4)
+      expect(reportMinutes).toBe(3)
+      expect(agent?.with).not.toHaveProperty('timeout')
+      // The preflight, the agent's own 30 minutes and ten more for the resolver, the config step and the upload.
+      expect((setupMinutes ?? Infinity) + (reportMinutes ?? Infinity) + agentLimitMinutes + 10).toBeLessThanOrEqual(
+        traceJob?.['timeout-minutes'] ?? 0,
+      )
+    })
+
     it('can never cost the class handoff: both steps continue on error and the prompt falls back to a failed report', () => {
       expect(steps[setupAt]?.['continue-on-error']).toBe(true)
       expect(report?.['continue-on-error']).toBe(true)
@@ -3905,39 +3920,39 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
         expect(outcomes).not.toContain("- `no-model-call`: the run's traces hold no GENERATION observation.")
       })
 
-      it("counts delivered only on a successful create against the target whose number is in the run's own output", () => {
+      it('counts delivered only on a successful create against the target whose own output holds the pull request URL', () => {
         expect(outcomes).toContain(
-          "- `delivered`: the run's own traces show a successful pull request creation against the target: a `gh pr create` with `--repo` the target, or a `gh api` POST to `/repos/<target>/pulls`, that succeeded, and its pull request number is in that call's own output (the pull request URL `https://github.com/<target>/pull/<number>` or the API's `number`)",
+          "- `delivered`: the run's own traces show a successful pull request creation against the target (a `gh pr create` with `--repo` the target, or a `gh api` POST to `/repos/<target>/pulls`, that succeeded) whose own output contains the pull request URL `https://github.com/<target>/pull/<number>`, and that URL read with `gh api repos/<target>/pulls/<number>` is a pull request of the target, its `html_url` being that URL",
         )
       })
 
-      it("accepts a read-back only when it returns exactly one pull request matching the create call's head and base and created inside the run", () => {
+      it('makes a successful create whose output holds no URL unknown, never edited-not-delivered, and has no read-back fallback', () => {
         expect(outcomes).toContain(
-          "When the output does not hold it (a pipe such as `| tail -1` can drop the URL), a read-back in the same run by `gh pr view` or `gh pr list --repo <target>` counts only when it returns exactly one pull request whose head branch and base branch match the head and base of that run's own create call and whose `created_at` falls between the run's start and its end",
+          'A successful create whose own output holds no such URL (a pipe such as `| tail -1` can drop it) proves nothing and ends the row as `unknown`, never as `edited-not-delivered`',
         )
-        expect(outcomes).toContain(
-          'a read-back that returns none, two or more, another head or base, or a time outside the run proves nothing',
-        )
+        for (const phrase of [
+          'read-back',
+          'gh pr view',
+          'gh pr list',
+          'exactly one pull request',
+          'head branch and base branch',
+          "the API's `number`",
+        ]) {
+          expect(dispatches, phrase).not.toContain(phrase)
+        }
       })
 
-      it('reads the pull request back as the exact URL of a pull request of the target', () => {
-        expect(outcomes).toContain(
-          'The pull request is then read with `gh api repos/<target>/pulls/<number>`, and its `html_url` must be `https://github.com/<target>/pull/<number>`',
-        )
-      })
-
-      it('never counts a pull request found by repository, author or time, or a receipt or comment URL, and falls through when unproven', () => {
+      it('never counts a pull request found by repository, author or time, or a receipt or comment URL, and falls through when the URL is not a pull request of the target', () => {
         expect(outcomes).toContain(
           'A pull request found only by repository, author or time (an unrelated `fro-bot` pull request opened in the target during the run, for one), and a receipt or comment URL, never count, whatever else the run did',
         )
         expect(outcomes).toContain(
-          'a creation whose number is not proven as above, or that is not a pull request of the target, leaves `delivered` unproven, and the row falls through to the next word',
+          'a URL that does not read back as a pull request of the target leaves `delivered` unproven, and the row falls through to the next word',
         )
       })
 
       it('never lists the target pull requests by author or time on its own', () => {
         expect(dispatches).not.toContain('opened in the target during the run, newest first')
-        expect(outcomes).not.toContain('filtered on the head branch that same create used')
       })
 
       it('prints credential-refused for a refused push or creation, Git remote rejections included, when nothing was delivered', () => {

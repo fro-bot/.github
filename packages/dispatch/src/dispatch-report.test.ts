@@ -63,9 +63,25 @@ interface FakeGoal {
 }
 
 /** A client over scripted goals: the `open` list, the `all` list with `since`, and per-goal comments. */
-function fakeClient(goals: Readonly<Record<number, FakeGoal>>, options: {unreadable?: readonly number[]} = {}) {
+function fakeClient(
+  goals: Readonly<Record<number, FakeGoal>>,
+  options: {
+    unreadable?: readonly number[]
+    /** Targets the token reads as not public (private, or a 404): `owner/name`. */
+    nonPublic?: readonly string[]
+    /** Targets whose read throws: `owner/name`. */
+    failing?: readonly string[]
+  } = {},
+) {
   const listed: {state: string; since?: string}[] = []
+  const checked: string[] = []
   const client: DispatchReportClient = {
+    isPublicRepository: async target => {
+      const name = `${target.owner}/${target.name}`
+      checked.push(name)
+      if (options.failing?.includes(name) === true) throw new Error('404 Not Found')
+      return options.nonPublic?.includes(name) !== true
+    },
     listGoalIssues: async query => {
       listed.push(query)
       return Object.entries(goals)
@@ -77,7 +93,7 @@ function fakeClient(goals: Readonly<Record<number, FakeGoal>>, options: {unreada
       return goals[number]?.comments ?? []
     },
   }
-  return {client, listed}
+  return {client, listed, checked}
 }
 
 const rowsOf = (report: DispatchReport) => report.rows.map(row => [row.goal, row.item, row.status])
@@ -428,6 +444,89 @@ describe('the rows', () => {
   })
 })
 
+describe('only a target the token reads as public right now is a row', () => {
+  const priv = {owner: 'fro-bot', name: 'secret-repo'}
+
+  it('drops a stored target that is private now, or that 404s now, or whose read fails, with no name and no count', async () => {
+    const items = [
+      item('item-1'),
+      item('item-2', {target: priv}),
+      item('item-3', {target: {owner: 'fro-bot', name: 'gone-repo'}}),
+      item('item-4', {target: {owner: 'fro-bot', name: 'flaky-repo'}}),
+    ]
+    const {client} = fakeClient(
+      {4359: {comments: [marker(items)]}},
+      {nonPublic: ['fro-bot/secret-repo'], failing: ['fro-bot/gone-repo', 'fro-bot/flaky-repo']},
+    )
+
+    const report = await buildDispatchReport(client, REPO, NOW)
+    const text = serializeReport(report)
+
+    expect(report.rows.map(row => row.item)).toStrictEqual(['item-1'])
+    expect(report.status).toBe('complete')
+    expect(report.truncated).toBe(false)
+    expect(report.unreadGoals).toBe(0)
+    for (const leak of ['secret-repo', 'gone-repo', 'flaky-repo']) expect(text, leak).not.toContain(leak)
+  })
+
+  it('applies before the cap, so a dropped row never sets truncated and never takes a slot', async () => {
+    const hidden = Array.from({length: 10}, (_, index) =>
+      item(`item-${index + 1}`, {target: priv, epoch: NOW - (index + 1) * 1000}),
+    )
+    const shown = Array.from({length: MAX_REPORT_ROWS}, (_, index) =>
+      item(`item-${index + 11}`, {epoch: NOW - HOUR - index * 1000}),
+    )
+    const {client} = fakeClient(
+      {4359: {comments: [marker([...hidden, ...shown])]}},
+      {nonPublic: ['fro-bot/secret-repo']},
+    )
+
+    const report = await buildDispatchReport(client, REPO, NOW)
+
+    expect(report.rows).toHaveLength(MAX_REPORT_ROWS)
+    expect(report.truncated).toBe(false)
+    expect(report.rows.every(row => row.target === 'fro-bot/dashboard')).toBe(true)
+  })
+
+  it('still truncates when more public rows than the cap qualify', async () => {
+    const hidden = [item('item-1', {target: priv})]
+    const shown = Array.from({length: MAX_REPORT_ROWS + 1}, (_, index) =>
+      item(`item-${index + 2}`, {epoch: NOW - HOUR - index}),
+    )
+    const {client} = fakeClient(
+      {4359: {comments: [marker([...hidden, ...shown])]}},
+      {nonPublic: ['fro-bot/secret-repo']},
+    )
+
+    const report = await buildDispatchReport(client, REPO, NOW)
+
+    expect(report.rows).toHaveLength(MAX_REPORT_ROWS)
+    expect(report.truncated).toBe(true)
+  })
+
+  it('reads each distinct target once per run, across items and goals', async () => {
+    const other = {owner: 'marcusrbrown', name: 'metacogs'}
+    const {client, checked} = fakeClient({
+      4359: {comments: [marker([item('item-1'), item('item-2'), item('item-3', {target: other})])]},
+      4400: {comments: [marker([item('item-1'), item('item-2', {target: other})])]},
+    })
+
+    await buildDispatchReport(client, REPO, NOW)
+
+    expect(checked.toSorted()).toStrictEqual(['fro-bot/dashboard', 'marcusrbrown/metacogs'])
+  })
+
+  it('reads no target for a goal with no row left to check, and none for an item that is not listed', async () => {
+    const {client, checked} = fakeClient({
+      4359: {comments: [marker([item('item-1', {status: 'pending', epoch: undefined})])]},
+    })
+
+    await buildDispatchReport(client, REPO, NOW)
+
+    expect(checked).toStrictEqual([])
+  })
+})
+
 describe('a failed read is a fixed status, never a guess', () => {
   it('is failed with no rows when the goals cannot be listed', async () => {
     const client: DispatchReportClient = {
@@ -435,6 +534,7 @@ describe('a failed read is a fixed status, never a guess', () => {
         throw new Error('503 SECRET-TEXT')
       },
       listComments: async () => [],
+      isPublicRepository: async () => true,
     }
 
     const report = await buildDispatchReport(client, REPO, NOW)
@@ -526,11 +626,23 @@ describe('createReportClient', () => {
     user: {login: string} | null
   }
 
-  function octokitOver(options: {issues?: Record<string, Issue[][]>; comments?: Comment[][]}) {
+  function octokitOver(options: {
+    issues?: Record<string, Issue[][]>
+    comments?: Comment[][]
+    repository?: unknown
+    repositoryError?: boolean
+  }) {
     const calls: Record<string, unknown>[] = []
     return {
       calls,
       rest: {
+        repos: {
+          get: async (params: Record<string, unknown>) => {
+            calls.push({route: 'repo', ...params})
+            if (options.repositoryError === true) throw new Error('404 Not Found')
+            return {data: options.repository}
+          },
+        },
         issues: {
           listForRepo: async (params: Record<string, unknown>) => {
             calls.push({route: 'issues', ...params})
@@ -587,6 +699,30 @@ describe('createReportClient', () => {
         page: 2,
       },
     ])
+  })
+
+  it.each([
+    ['private false and visibility public', {private: false, visibility: 'public'}, true],
+    ['private false and no visibility field', {private: false}, true],
+    ['private true', {private: true, visibility: 'private'}, false],
+    ['private false with visibility private', {private: false, visibility: 'private'}, false],
+    ['visibility internal', {private: false, visibility: 'internal'}, false],
+    ['no private field', {visibility: 'public'}, false],
+    ['an empty answer', {}, false],
+    ['no data', undefined, false],
+  ])('reads a repository as public only on %s', async (_label, repository, expected) => {
+    const octokit = octokitOver({repository})
+
+    expect(await createReportClient(octokit, REPO).isPublicRepository({owner: 'fro-bot', name: 'dashboard'})).toBe(
+      expected,
+    )
+    expect(octokit.calls).toStrictEqual([{route: 'repo', owner: 'fro-bot', repo: 'dashboard'}])
+  })
+
+  it('reads a repository whose read throws, such as a 404, as not public', async () => {
+    const octokit = octokitOver({repositoryError: true})
+
+    expect(await createReportClient(octokit, REPO).isPublicRepository({owner: 'fro-bot', name: 'gone'})).toBe(false)
   })
 
   it('omits since when the query has none', async () => {
@@ -671,6 +807,7 @@ describe('runDispatchReportCli', () => {
         throw new Error('boom')
       },
       listComments: async () => [],
+      isPublicRepository: async () => true,
     }
 
     const result = await run({GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'fro-bot/.github'}, {client, now: () => NOW})

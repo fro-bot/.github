@@ -29,6 +29,9 @@ export const MAX_REPORT_BYTES = 16 * 1024
 
 const PAGE_SIZE = 100
 
+/** Every request is bounded, so a hung read cannot hold the step. */
+const REQUEST_TIMEOUT_MS = 15_000
+
 /** The states an item with an `epoch` is listed in. An item in `intent` is listed too, and no other state is. */
 const CONFIRMED_STATES: ReadonlySet<ItemStatus> = new Set([
   'dispatched',
@@ -47,6 +50,8 @@ export interface ReportGoalIssue {
 export interface DispatchReportClient {
   readonly listGoalIssues: (query: {state: 'open' | 'all'; since?: string}) => Promise<readonly ReportGoalIssue[]>
   readonly listComments: (issueNumber: number) => Promise<readonly TrackerComment[]>
+  /** Whether the token reads `owner/name` as a public repository right now. A read that fails is not public. */
+  readonly isPublicRepository: (target: {readonly owner: string; readonly name: string}) => Promise<boolean>
 }
 
 export interface DispatchReportRow {
@@ -171,7 +176,10 @@ export async function buildDispatchReport(
     }
   }
 
-  const ordered = candidates.toSorted(newestFirst)
+  // Only a target the token reads as public now is a row. The check runs before the cap, so a dropped row never takes a
+  // slot or sets `truncated`, and it leaves no name or count behind.
+  const visible = await keepPublicTargets(client, candidates)
+  const ordered = visible.toSorted(newestFirst)
   return {
     status: unreadGoals === 0 ? 'complete' : 'partial',
     generatedAt: now,
@@ -179,6 +187,24 @@ export async function buildDispatchReport(
     unreadGoals,
     rows: ordered.slice(0, MAX_REPORT_ROWS).map(candidate => candidate.row),
   }
+}
+
+/** The candidates whose target is public now, one read per distinct target; a read that fails drops its rows. */
+async function keepPublicTargets(client: DispatchReportClient, candidates: readonly Candidate[]): Promise<Candidate[]> {
+  const reads = new Map<string, Promise<boolean>>()
+  const publicNow = async (target: string): Promise<boolean> => {
+    const known = reads.get(target)
+    if (known !== undefined) return known
+    const [owner = '', name = ''] = target.split('/')
+    const read = client.isPublicRepository({owner, name}).catch(() => false)
+    reads.set(target, read)
+    return read
+  }
+  const kept: Candidate[] = []
+  for (const candidate of candidates) {
+    if (await publicNow(candidate.row.target)) kept.push(candidate)
+  }
+  return kept
 }
 
 /** The report as one line of JSON. Past `maxBytes` the oldest rows are dropped and `truncated` is set. */
@@ -202,6 +228,9 @@ export function serializeReport(report: DispatchReport, maxBytes: number = MAX_R
 /** The part of Octokit the report calls, so a test supplies a fake and the real client fits as it is. */
 export interface ReportOctokit {
   readonly rest: {
+    readonly repos: {
+      readonly get: (params: {owner: string; repo: string}) => Promise<{data: unknown}>
+    }
     readonly issues: {
       readonly listForRepo: (params: {
         owner: string
@@ -226,6 +255,16 @@ export interface ReportOctokit {
 /** The client over Octokit: pages of 100 until a short page, and pull requests are not goals. */
 export function createReportClient(octokit: ReportOctokit, repo: ReportRepository): DispatchReportClient {
   return {
+    isPublicRepository: async target => {
+      try {
+        const {data} = await octokit.rest.repos.get({owner: target.owner, repo: target.name})
+        if (data === null || typeof data !== 'object') return false
+        const answer = data as Record<string, unknown>
+        return answer.private === false && (answer.visibility === undefined || answer.visibility === 'public')
+      } catch {
+        return false
+      }
+    },
     listGoalIssues: async query => {
       const goals: ReportGoalIssue[] = []
       for (let page = 1; ; page += 1) {
@@ -287,8 +326,10 @@ function statusLine(report: DispatchReport): string {
 }
 
 async function defaultClient(token: string, repo: ReportRepository): Promise<DispatchReportClient> {
-  const {createOctokit} = await import('@fro-bot/core/github')
-  return createReportClient(await createOctokit(token), repo)
+  const {createOctokit, noopLog} = await import('@fro-bot/core/github')
+  // Octokit logs a failed request with its URL to stderr, and the step log is public: a repository the token cannot read
+  // is dropped without a trace, so the log stays silent. Every request is bounded.
+  return createReportClient(await createOctokit(token, {log: noopLog(), timeoutMs: REQUEST_TIMEOUT_MS}), repo)
 }
 
 /**

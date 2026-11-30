@@ -714,19 +714,15 @@ env:
     - `no-model-call`: the run's own telemetry is readable (its action trace exists), the generation check ran to
       the end, and the run's traces hold no GENERATION observation; with no action trace, or a generation check
       that did not finish, the row is `unknown`, never `no-model-call`.
-    - `delivered`: the run's own traces show a successful pull request creation against the target: a `gh pr create`
-      with `--repo` the target, or a `gh api` POST to `/repos/<target>/pulls`, that succeeded, and its pull request
-      number is in that call's own output (the pull request URL `https://github.com/<target>/pull/<number>` or the
-      API's `number`). When the output does not hold it (a pipe such as `| tail -1` can drop the URL), a read-back
-      in the same run by `gh pr view` or `gh pr list --repo <target>` counts only when it returns exactly one pull
-      request whose head branch and base branch match the head and base of that run's own create call and whose
-      `created_at` falls between the run's start and its end; a read-back that returns none, two or more, another
-      head or base, or a time outside the run proves nothing. The pull request is then read with
-      `gh api repos/<target>/pulls/<number>`, and its `html_url` must be `https://github.com/<target>/pull/<number>`.
-      A pull request found only by repository, author or time (an unrelated `fro-bot` pull request opened in the
-      target during the run, for one), and a receipt or comment URL, never count, whatever else the run did; a
-      creation whose number is not proven as above, or that is not a pull request of the target, leaves `delivered`
-      unproven, and the row falls through to the next word.
+    - `delivered`: the run's own traces show a successful pull request creation against the target (a `gh pr create`
+      with `--repo` the target, or a `gh api` POST to `/repos/<target>/pulls`, that succeeded) whose own output
+      contains the pull request URL `https://github.com/<target>/pull/<number>`, and that URL read with
+      `gh api repos/<target>/pulls/<number>` is a pull request of the target, its `html_url` being that URL. A
+      successful create whose own output holds no such URL (a pipe such as `| tail -1` can drop it) proves nothing
+      and ends the row as `unknown`, never as `edited-not-delivered`. A pull request found only by repository,
+      author or time (an unrelated `fro-bot` pull request opened in the target during the run, for one), and a
+      receipt or comment URL, never count, whatever else the run did; a URL that does not read back as a pull
+      request of the target leaves `delivered` unproven, and the row falls through to the next word.
     - `credential-refused`: the run tried to push or to create a pull request or a comment and was refused,
       including Git's remote rejections such as a missing `workflow` scope, and `delivered` does not fit.
     - `edited-not-delivered`: the run made successful edit, patch or write tool calls to paths in the repository,
@@ -1811,15 +1807,18 @@ jobs:
         run: echo "attempt=${RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
       # The goal items the Dispatches section reports are read here, with the dispatcher's own code, so the agent never
-      # re-derives a marker or a receipt. Both steps hold no secret beyond the workflow token and continue on error:
-      # a failed read is a `failed` report in the prompt, and it never costs the class handoff.
+      # re-derives a marker or a receipt. Both steps hold no secret beyond the workflow token, continue on error and
+      # are bounded (4 and 3 minutes, so the agent keeps its own 30 inside the job's 60): a failed or timed-out read is
+      # a `failed` report in the prompt, and it never costs the class handoff.
       - name: Set up
         continue-on-error: true
+        timeout-minutes: 4
         uses: ./.github/actions/setup
 
       - name: Read the goal dispatches
         id: dispatch-report
         continue-on-error: true
+        timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: bun scripts/dispatch-report.ts

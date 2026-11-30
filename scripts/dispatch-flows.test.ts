@@ -1325,7 +1325,18 @@ describe('dispatch-report (bun, the trace audit step of fro-bot.yaml)', () => {
       [
         issuesOpen(4359),
         issuesAll({number: 4359, state: 'open'}, {number: 4400, state: 'closed'}),
-        goalComments(4359, marker([goalItem()]), receipt),
+        route('GET', '/repos/fro-bot/dashboard', {b: {private: false, visibility: 'public'}}),
+        route('GET', '/repos/fro-bot/hidden', {b: {private: true, visibility: 'private'}}),
+        route('GET', '/repos/fro-bot/gone', {s: 404, b: {message: 'Not Found'}}),
+        goalComments(
+          4359,
+          marker([
+            goalItem(),
+            goalItem({id: 'item-2', target: {owner: 'fro-bot', name: 'hidden'}}),
+            goalItem({id: 'item-3', target: {owner: 'fro-bot', name: 'gone'}}),
+          ]),
+          receipt,
+        ),
         goalComments(4400, marker([goalItem({status: 'completed', epoch: Date.now() - 30 * HOUR})])),
       ],
       {env},
@@ -1352,6 +1363,9 @@ describe('dispatch-report (bun, the trace audit step of fro-bot.yaml)', () => {
         epoch: expect.any(Number) as number,
       },
     ])
+    expect(result.githubOutput).not.toContain('hidden')
+    expect(result.githubOutput).not.toContain('gone')
+    expect(requests().filter(line => line.startsWith('GET /repos/fro-bot/dashboard '))).toHaveLength(1)
     expect(result.githubOutput).not.toContain('SECRET')
     expect(result.githubOutput).not.toContain(NONCE)
     expect(requests().every(line => line.startsWith('GET ') && line.includes('auth=tok-report'))).toBe(true)
