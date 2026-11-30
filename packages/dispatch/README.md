@@ -1,8 +1,8 @@
 # `@fro-bot/dispatch`
 
-The two dispatchers of the Fro Bot control plane: `cross-repo-dispatch`, which runs an approved multi-repository goal item by item and tracks its receipts, and `dispatch-renovate`, which plans and dispatches Renovate runs. The package is private (`"private": true`), is never published, and exports `.ts` source with no build step, so Bun, Node strip-only loading, `tsc` and Vitest all load it as written.
+The dispatchers of the Fro Bot control plane: `cross-repo-dispatch`, which runs an approved multi-repository goal item by item and tracks its receipts, and `dispatch-renovate`, which plans and dispatches Renovate runs. `dispatch-report` is the read-only view of the goal items for the daily trace audit. The package is private (`"private": true`), is never published, and exports `.ts` source with no build step, so Bun, Node strip-only loading, `tsc` and Vitest all load it as written.
 
-It depends on `@fro-bot/core` (the Octokit client factory, retry, and the goke runner for the two CLI modules), `@fro.bot/wiki-write-core` (the `schemas` subpath, for the registry read), `@octokit/rest` and `yaml`. It depends on no other package in the workspace.
+It depends on `@fro-bot/core` (the Octokit client factory, the `$GITHUB_OUTPUT` writer, retry, and the goke runner for the three CLI modules), `@fro.bot/wiki-write-core` (the `schemas` subpath, for the registry read), `@octokit/rest` and `yaml`. It depends on no other package in the workspace.
 
 Each CLI keeps a `scripts/<name>.ts` entrypoint of six lines: `main` from the package's `-cli` module under the entry guard. Workflows run the same paths as before.
 
@@ -21,6 +21,8 @@ Each CLI keeps a `scripts/<name>.ts` entrypoint of six lines: `main` from the pa
 | `@fro-bot/dispatch/dispatch-cli` | `runDispatchCli`, `runTrackCli`, `crossRepoDispatchCli`, `main` | The production composition and the goke CLI. The only module here that imports the runner for this CLI. |
 | `@fro-bot/dispatch/dispatch-renovate` | `buildDispatchPlan`, `planDispatchRepositories`, `runPlanMode`, `dispatchRenovate`, `runRenovatePlanCli`, `runRenovateDispatchCli` | Renovate plan and dispatch. The plan drops every repository an archived row of `metadata/repos.yaml` identifies (restored from `data` by the workflow), matched by node or database ID and, for a row with neither, by owner and name; an unreadable or invalid registry plans nothing and fails the step. |
 | `@fro-bot/dispatch/dispatch-renovate-cli` | `dispatchRenovateCli`, `main` | The goke CLI over the two Renovate modes. |
+| `@fro-bot/dispatch/dispatch-report` | `buildDispatchReport`, `serializeReport`, `createReportClient`, `runDispatchReportCli`, `MAX_REPORT_ROWS`, `REPORT_WINDOW_MS` | The goal items as the dispatcher reads them: it lists the open `cross-repo-goal` issues and those updated in the last 24 hours, picks each goal's state with `selectStateMarker` and settles each item with `settleItem` at the step's clock. Rows carry a goal URL, item ID, target, settled status (with `blockedReason` or `needsAttentionReason`), `runId`, `epoch` and `intentAt`, and no receipt summary, nonce, hash, prompt or comment text. A row is kept only when its target reads as a public repository right now (one `GET /repos/{owner}/{repo}` per distinct target; a 404, error or non-public answer drops the row silently, before the cap, with no name, count or log line). A closed goal keeps only the items inside the 24-hour window; at most 40 rows, newest first, with `truncated`; a failed read is a fixed `failed` or `partial` status. |
+| `@fro-bot/dispatch/dispatch-report-cli` | `dispatchReportCli`, `main` | The goke CLI over the report: no argument, `readOnly`. |
 
 ## CLIs
 
@@ -32,6 +34,7 @@ Each command declares `readOnly`, a static capability: `true` unless the command
 | `cross-repo-dispatch track` | `cross-repo-dispatch.yaml`: argv `track` | Bun | `false` | The result file `.counts.{goalsProcessed,itemsCompleted,itemsFailed,itemsBlocked,itemsStillOpen,goalsClosed,idempotentNoop,casDeferred}`. |
 | `dispatch-renovate plan` | `dispatch-renovate.yaml`: argv `plan` | Bun | `true` | `repositories=a,b` on `$GITHUB_OUTPUT`. Throws `GITHUB_OUTPUT is required in plan mode` when the variable is unset. With an unreadable registry it writes `repositories=`, then exits 1 with `dispatch-renovate: registry unreadable; planning no repositories` on stderr. |
 | `dispatch-renovate` | `dispatch-renovate.yaml`: no argv, step-if `plan.outputs.repositories != ''` | Bun | `false` | A JSON summary on stdout; `dispatch-renovate: failed <name>: <error>` on stderr for each failed dispatch. |
+| `dispatch-report` | `fro-bot.yaml`, the `Read the goal dispatches` step of `fro-bot-trace-audit`: no argv, token `github.token` | Bun | `true` | One `rows=<json>` line (at most 16 KiB) on `$GITHUB_OUTPUT` and `dispatch-report: <status>, <n> rows` on stdout. A missing token or repository, or a failed read, is a `failed` report and exit 0; any argv is a usage error that reads nothing. |
 
 `cross-repo-dispatch` declares one optional `mode` positional. A missing or unknown mode keeps the message `cross-repo-dispatch: expected argv[2] to be "dispatch" or "track"` on stderr and exits 1. Extra positionals, `--help` and unknown flags are usage errors.
 
@@ -71,6 +74,8 @@ C4Component
     Component(cli, "dispatch-cli", "TypeScript", "goke CLI: dispatch and track")
     Component(renovate, "dispatch-renovate", "TypeScript", "Renovate plan and dispatch")
     Component(renovatecli, "dispatch-renovate-cli", "TypeScript", "goke CLI: plan and dispatch")
+    Component(report, "dispatch-report", "TypeScript", "Read-only goal item report for the trace audit")
+    Component(reportcli, "dispatch-report-cli", "TypeScript", "goke CLI: the report")
   }
 
   System_Ext(entrypoints, "scripts/<name>.ts", "Six-line entrypoints run by workflows")
@@ -80,6 +85,7 @@ C4Component
 
   Rel(entrypoints, cli, "main")
   Rel(entrypoints, renovatecli, "main")
+  Rel(entrypoints, reportcli, "main")
   Rel(marker, model, "imports")
   Rel(receipts, model, "imports")
   Rel(plan, marker, "imports")
@@ -96,6 +102,10 @@ C4Component
   Rel(cli, receipts, "imports")
   Rel(cli, run, "imports")
   Rel(renovatecli, renovate, "runs")
+  Rel(reportcli, report, "runs")
+  Rel(report, marker, "imports")
+  Rel(report, model, "imports")
+  Rel(report, receipts, "imports")
   Rel(run, core, "runs on")
   Rel(github, core, "runs on")
   Rel(cli, core, "runs on")
@@ -140,8 +150,8 @@ C4Component
 ## Verification
 
 - `packages/dispatch/src/cross-repo-dispatch.test.ts` pins the pure modules and the executors against injected clients.
-- `packages/dispatch/src/dispatch-cli.test.ts` and `dispatch-renovate-cli.test.ts` pin the two CLI configs and their argv rules.
-- `scripts/dispatch-flows.test.ts` runs the real `scripts/<name>.ts` shims in a child process against a fake GitHub API: the result-file keys the workflow reads, the per-owner token on each lookup, the mode errors and the Renovate usage errors.
+- `packages/dispatch/src/dispatch-cli.test.ts`, `dispatch-renovate-cli.test.ts` and `dispatch-report-cli.test.ts` pin the three CLI configs and their argv rules. `dispatch-report.test.ts` pins the report against injected clients: a newer invalid marker falls back to the older valid one (`selectStateMarker`), a receipt with a numeric `pr` leaves the item unsettled (`settleItem`), the closed-goal window and the cap.
+- `scripts/dispatch-flows.test.ts` runs the real `scripts/<name>.ts` shims in a child process against a fake GitHub API: the result-file keys the workflow reads, the per-owner token on each lookup, the mode errors, the Renovate usage errors and the `dispatch-report` output.
 
 ## Adding a module
 

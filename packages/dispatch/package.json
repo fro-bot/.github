@@ -13,6 +13,8 @@
     "./dispatch-receipts": "./src/dispatch-receipts.ts",
     "./dispatch-renovate": "./src/dispatch-renovate.ts",
     "./dispatch-renovate-cli": "./src/dispatch-renovate-cli.ts",
+    "./dispatch-report": "./src/dispatch-report.ts",
+    "./dispatch-report-cli": "./src/dispatch-report-cli.ts",
     "./dispatch-run": "./src/dispatch-run.ts"
   },
   "dependencies": {

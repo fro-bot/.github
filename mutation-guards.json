@@ -361,12 +361,24 @@
       "reason": "The goke entrypoint of dispatch-renovate: `plan` and a no-argument root command, nothing else. Argv that matches neither is a usage error and dispatches nothing. Pinned by packages/dispatch/src/dispatch-renovate-cli.test.ts and, through the shim, by scripts/dispatch-flows.test.ts. Not in the mutate list: it declares two commands, so a mutation run would score only the config object."
     },
     {
+      "path": "packages/dispatch/src/dispatch-report.ts",
+      "reason": "The read-only report behind the trace audit's Dispatches section: it lists the goal issues, picks each goal's state with selectStateMarker, settles each item with settleItem at the step's clock, applies the closed-goal 24-hour window and the 40-row cap, and serializes one line of JSON. It writes only one $GITHUB_OUTPUT line and never GitHub, data or main. Pinned by packages/dispatch/src/dispatch-report.test.ts (the marker fallback, the receipt gates, the window, the cap, the failed and partial statuses, the no-leak rule) and, through the shim, by scripts/dispatch-flows.test.ts. Not in the mutate list: like the other dispatch modules its decisions are the dispatcher's own selectStateMarker and settleItem, which are pinned in their modules, and the rest is selection over injected clients."
+    },
+    {
+      "path": "packages/dispatch/src/dispatch-report-cli.ts",
+      "reason": "The goke entrypoint of dispatch-report: one read-only root command that takes no argument; any argv, --help included, is a usage error that reads nothing. Pinned by packages/dispatch/src/dispatch-report-cli.test.ts and, through the shim, by scripts/dispatch-flows.test.ts. Not in the mutate list: it declares one command, so a mutation run would score only the config object."
+    },
+    {
       "path": "scripts/cross-repo-dispatch.ts",
       "reason": "Entrypoint shim: it imports main from @fro-bot/dispatch/dispatch-cli and runs it under the entry guard. The behaviour is in packages/dispatch/src/dispatch-*.ts, pinned by packages/dispatch/src/cross-repo-dispatch.test.ts. The shim's surface, including the mode errors, a usage error on unmatched argv and that importing it runs nothing, is pinned by scripts/dispatch-flows.test.ts."
     },
     {
       "path": "scripts/dispatch-renovate.ts",
       "reason": "Entrypoint shim: it imports main from @fro-bot/dispatch/dispatch-renovate-cli and runs it under the entry guard. The behaviour is in packages/dispatch/src/dispatch-renovate.ts and dispatch-renovate-cli.ts, each pinned by its own tests. The shim's surface, including a usage error on unmatched argv and that importing it runs nothing, is pinned by scripts/dispatch-flows.test.ts."
+    },
+    {
+      "path": "scripts/dispatch-report.ts",
+      "reason": "Entrypoint shim: it imports main from @fro-bot/dispatch/dispatch-report-cli and runs it under the entry guard. The behaviour is in packages/dispatch/src/dispatch-report.ts and dispatch-report-cli.ts, each pinned by its own tests. The shim's surface, including a usage error on any argv and that importing it runs nothing, is pinned by scripts/dispatch-flows.test.ts."
     },
     {
       "path": "packages/status-truth/src/rollout-tracker-goals.ts",
