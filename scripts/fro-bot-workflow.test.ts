@@ -2559,7 +2559,7 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
   })
 
   it('names one reason from the closed list, in order', () => {
-    const reasons = ['`held`', '`ignored`', '`dashboard-stale`', '`repository-problem`', '`no-signal`']
+    const reasons = ['`pending`', '`ignored`', '`dashboard-stale`', '`repository-problem`', '`no-signal`']
     const positions = reasons.map(reason => stale.indexOf(reason))
 
     expect(positions.every(position => position >= 0)).toBe(true)
