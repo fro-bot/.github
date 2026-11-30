@@ -766,7 +766,9 @@ env:
     `since` the start of the window, `sort=updated`, `direction=desc` and `per_page=100` that carry a `pull_request`
     key, then for each of them `repos/<repo>/pulls/<number>/reviews`, and keep the reviews whose `user.login` is
     exactly `fro-bot` and whose `submitted_at` falls in the window. A review submission updates its pull request, so a
-    pull request not updated in the window holds no review submitted in it. Page every list to the end. A listing
+    pull request not updated in the window holds no review submitted in it. From each listing keep only the pull
+    request number, and from each review list only the review's `id`, `user.login` and `submitted_at` (with `--jq`),
+    so no other text enters the run. Page every list to the end. A listing
     that failed, stopped early or was cut off leaves the sample unknown: the figures print `unknown` and no review is
     read, because the newest five cannot be told from a partial list.
     Reads. For each sampled review, read the review by ID (`repos/<repo>/pulls/<number>/reviews/<id>`) for its
@@ -774,11 +776,17 @@ env:
     `--paginate`), and the pull request (`repos/<repo>/pulls/<number>`) for its current head SHA, `head.sha`. Read the
     diff with `gh pr diff <number> --repo <repo>` only when that head SHA equals the review's `commit_id`; when it
     differs, the pull request was pushed again after the review, and the review is unscored without a diff read.
+    After the diff read, read `head.sha` again; when it no longer equals `commit_id`, or that read fails, discard the
+    diff and the review is unscored.
     Measure the diff in characters before you judge it. A diff over 60,000 characters is unscored, because a partial
     diff cannot show that a citation is wrong; a review whose body, inline comments, pull request or diff cannot be
     read in full (a failed read, a missing `commit_id` or a diff the API refuses or returns cut short) is unscored
     too. Retry only as the reading rules above say.
-    Score. Score each review 0, 0.5 or 1 against this rubric, and nothing else. 1: every finding cites a file or line
+    Verdict. A review's verdict is its `state` when that is `APPROVED` or `CHANGES_REQUESTED`. For a `COMMENTED`
+    review it is the verdict its body states, such as a "Verdict:" line of PASS, CONDITIONAL or FAIL. A review with
+    no verdict either way is unscored.
+    Score. Score each review 0, 0.5 or 1 against this rubric, and nothing else; a review that matches more than one
+    level gets the lowest it matches. 1: every finding cites a file or line
     in the pull request's current diff, the cited code supports the finding, and the verdict follows from the
     findings. 0.5: a finding is uncited, or its cited code does not clearly support it, or the verdict and findings
     disagree in degree. 0: a finding is about code not in the pull request's current diff, or the verdict contradicts

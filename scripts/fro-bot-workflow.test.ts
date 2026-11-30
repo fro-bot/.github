@@ -4142,6 +4142,30 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
         expect(quality).not.toContain('base.sha')
       })
 
+      it('discards the diff when the head moved during the read', () => {
+        expect(quality).toContain(
+          'After the diff read, read `head.sha` again; when it no longer equals `commit_id`, or that read fails, discard the diff and the review is unscored',
+        )
+      })
+
+      it('keeps only numbers, IDs, authors and times from the listings', () => {
+        expect(quality).toContain(
+          "From each listing keep only the pull request number, and from each review list only the review's `id`, `user.login` and `submitted_at` (with `--jq`), so no other text enters the run",
+        )
+      })
+
+      it('takes the verdict from the review state, or the body of a comment review', () => {
+        expect(quality).toContain("A review's verdict is its `state` when that is `APPROVED` or `CHANGES_REQUESTED`")
+        expect(quality).toContain(
+          'For a `COMMENTED` review it is the verdict its body states, such as a "Verdict:" line of PASS, CONDITIONAL or FAIL',
+        )
+        expect(quality).toContain('A review with no verdict either way is unscored')
+      })
+
+      it('gives a review matching several levels the lowest', () => {
+        expect(quality).toContain('a review that matches more than one level gets the lowest it matches')
+      })
+
       it('reads a finding in an inline comment as well as in the body', () => {
         expect(quality).toContain(
           "A finding is any claim in the body or in an inline comment, and an inline comment's own file and line count as its citation",
