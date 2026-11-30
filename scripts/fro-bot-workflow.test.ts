@@ -2516,6 +2516,83 @@ describe('fro-bot.yaml wiki context in the rendered prompts', () => {
   })
 })
 
+describe('fro-bot.yaml stale-dependency check in Oversight', () => {
+  const env = froBotParsed.env as Record<string, string>
+  const categories = flat(env.OBSERVE_CATEGORIES ?? '')
+  const oversight = categories.slice(categories.indexOf('5. OVERSIGHT'), categories.indexOf('6. CROSS-PROJECT'))
+  const stale = oversight.slice(oversight.indexOf('STALE DEPENDENCIES'))
+  const output = flat(env.OBSERVE_OUTPUT ?? '')
+
+  it('adds the paragraph to category 5 after the Detect list, as prompt text only', () => {
+    expect(oversight).toContain('STALE DEPENDENCIES')
+    expect(oversight.indexOf('STALE DEPENDENCIES')).toBeGreaterThan(oversight.indexOf('Detect:'))
+    expect(stale.length).toBeLessThan(2400)
+  })
+
+  it('checks public, non-archived repositories that have a Renovate workflow and configuration', () => {
+    expect(stale).toContain('`gh repo view` confirms PUBLIC in this run')
+    expect(stale).toContain('is not archived')
+    expect(stale).toContain('has a Renovate workflow and a Renovate configuration')
+  })
+
+  it('reads the two pins and the releases of each dependency', () => {
+    expect(stale).toContain('contents API')
+    expect(stale).toContain('the `fro-bot/agent` action pin')
+    expect(stale).toContain('`bfra-me/.github/.github/workflows/renovate.yaml@<sha> # vX` pin')
+    expect(stale).toContain('`gh api repos/<dependency>/releases?per_page=100`')
+    expect(stale).toContain('`published_at`')
+  })
+
+  it('calls a pin stale after 4 days with no open Renovate PR that names the dependency', () => {
+    expect(stale).toContain('any release newer than it was published more than 4 days ago')
+    expect(stale).toContain('no open Renovate PR in that repository names the dependency in its body or changed files')
+    expect(stale).toContain('a grouped PR counts')
+    expect(stale).toContain('the oldest overdue release with its age in days, the newest release')
+  })
+
+  it('takes a hold only from the effective configuration, and the shared preset harness rule is not one', () => {
+    expect(stale).toContain("the repository's effective Renovate configuration")
+    expect(stale).toContain('its own file and the presets it extends')
+    expect(stale).toContain('excludes the overdue release by a version ceiling or a disabled rule for that dependency')
+    expect(stale).toContain('list it under Oversight as held with the bound and open no item')
+    expect(stale).toContain("such as the shared preset's `!/harness\\./` on `fro-bot/agent`, is not a hold")
+  })
+
+  it('names one reason from the closed list, in order', () => {
+    const reasons = ['`held`', '`ignored`', '`dashboard-stale`', '`repository-problem`', '`no-signal`']
+    const positions = reasons.map(reason => stale.indexOf(reason))
+
+    expect(positions.every(position => position >= 0)).toBe(true)
+    expect(positions).toEqual([...positions].sort((a, b) => a - b))
+    expect(stale).toContain('`dashboard-stale` (the dashboard was not updated in 7 days)')
+    expect(stale).toContain('`ignored` (a Renovate PR for it was closed without merging)')
+    expect(stale).toContain('key: <owner/repo> — stale-pin:<dependency>')
+  })
+
+  it('counts a failed Renovate run only after 24 hours without a success', () => {
+    expect(stale).toContain(
+      'A failed Renovate run counts only when the repository has had no successful Renovate run for 24 hours',
+    )
+    expect(stale).toContain('key: <owner/repo> — renovate-run-failed')
+    expect(stale).toContain("the failed run's link")
+  })
+
+  it('reports an unreadable source as could-not-check, never as current', () => {
+    expect(stale).toContain(
+      'whose workflows, configuration, dashboard or releases cannot be read is could-not-check, never current',
+    )
+  })
+
+  it('keeps the attention rules, the public-only rule and the Renovate-owned exclusion off these items', () => {
+    expect(stale).toContain('follow the attention rules in the output section and the PUBLIC-ONLY REPORT RULE')
+    expect(stale).toContain('list every qualifying item')
+    expect(stale).toContain('They are not Renovate-owned fixes: Renovate proposed none')
+    expect(output).toContain(
+      'Renovate-owned fixes (a `stale-pin:` or `renovate-run-failed` item is not one: Renovate proposed no fix)',
+    )
+  })
+})
+
 describe('fro-bot.yaml archived repositories in the daily pass', () => {
   const env = froBotParsed.env as Record<string, string>
   const remediateJob = froBotParsed.jobs['fro-bot-remediate']

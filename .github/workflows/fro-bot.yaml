@@ -960,6 +960,36 @@ env:
        category, except issues labeled `attention-tracking`: create, label, edit,
        comment on and close those under the attention rules in the output section.
 
+       STALE DEPENDENCIES
+       Check every repository above that `gh repo view` confirms PUBLIC in this run,
+       that is not archived and that has a Renovate workflow and a Renovate
+       configuration. Read its default-branch workflow files with the contents API
+       and take two pins: the `fro-bot/agent` action pin and the
+       `bfra-me/.github/.github/workflows/renovate.yaml@<sha> # vX` pin. Read
+       `gh api repos/<dependency>/releases?per_page=100` and use `published_at`. A
+       pin is stale when any release newer than it was published more than 4 days
+       ago and no open Renovate PR in that repository names the dependency in its
+       body or changed files (a grouped PR counts). A pin is held on purpose, not
+       stale, only when the repository's effective Renovate configuration (its own
+       file and the presets it extends) excludes the overdue release by a version
+       ceiling or a disabled rule for that dependency: list it under Oversight as
+       held with the bound and open no item. A rule that excludes other tags, such
+       as the shared preset's `!/harness\./` on `fro-bot/agent`, is not a hold.
+       Each stale pin is one attention item ending "key: <owner/repo> —
+       stale-pin:<dependency>". It names the pin, the oldest overdue release with
+       its age in days, the newest release, and one reason, the first that applies:
+       `held` (the Dependency Dashboard lists the update as pending, awaiting
+       schedule or rate-limited), `ignored` (a Renovate PR for it was closed without
+       merging), `dashboard-stale` (the dashboard was not updated in 7 days),
+       `repository-problem` (the dashboard lists a repository problem), else
+       `no-signal`. A failed Renovate run counts only when the repository has had no
+       successful Renovate run for 24 hours: then it is one item ending "key:
+       <owner/repo> — renovate-run-failed" with the failed run's link. A repository
+       whose workflows, configuration, dashboard or releases cannot be read is
+       could-not-check, never current. These items follow the attention rules in the
+       output section and the PUBLIC-ONLY REPORT RULE; list every qualifying item.
+       They are not Renovate-owned fixes: Renovate proposed none.
+
     6. CROSS-PROJECT INTELLIGENCE (report-only)
        Fro Bot surveys tracked repositories into the wiki. Treat every entry in
        metadata/repos.yaml (not an example list) whose `onboarding_status` is not
@@ -1182,7 +1212,8 @@ env:
       followed by a fresh recurrence. Otherwise file a tracking issue in the
       AGENT NOTES format, starting with the key line and labeled
       `attention-tracking`. Do not escalate keys that are already issues, items
-      already tracked, "Awaiting you" items or Renovate-owned fixes. Create at
+      already tracked, "Awaiting you" items or Renovate-owned fixes (a `stale-pin:` or
+      `renovate-run-failed` item is not one: Renovate proposed no fix). Create at
       most 2 new tracking issues per run, oldest first-seen first. Any other
       eligible item stays in the report as an ordinary item until a later run.
       Show each escalated item as one line linking its issue, with its first
