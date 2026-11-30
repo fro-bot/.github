@@ -81,7 +81,7 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 
 - **The check runs before the agent and passes only numbers.** No review body or patch text enters the prompt, so a contributor-written diff never reaches the trace-enabled agent.
 - **The sample is the newest five reviews.** Reviews by `fro-bot` submitted in the window on public, tracked repositories plus this repository, newest first. The step confirms each repository public with the same live read `dispatch-report` uses.
-- **The review is checked against the patch it saw.** The review's `commit_id` is the head it reviewed. The patch is the comparison from the pull request's recorded `base.sha` to that commit. A `base_ref_changed` event after the review, a comparison that fails, or one that comes back empty while the review cites anything makes the review unscored, since the base it saw cannot be established.
+- **The review is checked against the patch it saw, and only when that patch is provable.** The review's `commit_id` is the head it reviewed. GitHub records a pull request's `base.sha` with its head. The check uses the comparison `base.sha...commit_id` only when the pull request's current `head.sha` equals `commit_id` and the comparison reports `behind_by` 0, so the base is an ancestor of the reviewed head and the patch is exactly what that head adds. Otherwise (a later push, a base that moved past the head, a `base_ref_changed` event after the review, a failed comparison, or an empty one while the review cites anything) the review is unscored `base-unknown`. No review-time record is reconstructed.
 - **A citation is a file path, optionally with a line or range, that the review body or an inline comment names.** An inline comment's own anchor is its citation: its path, its `side` and its `original_line` (and `original_start_line`), which are coordinates in the reviewed revision. A body citation names the new side. A citation is valid when its file is in the patch and, when it names a line, the line falls inside one of the file's hunks on that side: the old-side range for `LEFT`, the new-side range otherwise.
 - **The score is valid citations over citations.** A review with no citations is unscored; so is one whose patch is over 60,000 characters or cannot be read.
 - **The module lives in `packages/reports`.** It reports, reads GitHub, and depends on nothing in `packages/dispatch`.
@@ -121,7 +121,8 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 - Happy path: an inline comment counts its own path and line.
 - Edge case: a pull request pushed again after the review is checked against the reviewed commit.
 - Edge case: a `base_ref_changed` event after the review makes it unscored `base-unknown`.
-- Edge case: a pull request merged after the review, with its base ref unchanged, is checked against its recorded `base.sha`; an empty comparison with citations is unscored `base-unknown`.
+- Edge case: a pull request merged after the review, with its base ref unchanged, whose comparison is empty while the review cites anything, is unscored `base-unknown`.
+- Edge case: a base that advanced past a shared ancestor (`behind_by` above 0), or a head pushed again after the review, is unscored `base-unknown`, even when the comparison is non-empty.
 - Edge case: an inline comment on a deleted line (`side: LEFT`) is valid against the old-side hunk range, even when its number falls outside the new-side range.
 - Edge case: a review with no citations is unscored `no-citations`.
 - Edge case: a patch over 60,000 characters is unscored `patch-too-large`.
