@@ -2534,7 +2534,7 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
   it('adds the paragraph to category 5 after the Detect list, as prompt text only', () => {
     expect(oversight).toContain('STALE DEPENDENCIES')
     expect(oversight.indexOf('STALE DEPENDENCIES')).toBeGreaterThan(oversight.indexOf('Detect:'))
-    expect(stale.length).toBeLessThan(3000)
+    expect(stale.length).toBeLessThan(3400)
   })
 
   it('checks public, non-archived repositories that have a Renovate workflow and configuration', () => {
@@ -2591,7 +2591,13 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
     expect(positions.every(position => position >= 0)).toBe(true)
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
     expect(stale).toContain(
-      '`config-invalid` (an open issue in the repository titled "Action Required: Fix Renovate Configuration", which Renovate opens when it rejects the configuration and then skips the repository on every run; link that issue)',
+      '`config-invalid` (the confirmed rejection above; Renovate then skips the repository on every run; link that issue)',
+    )
+    expect(stale).toContain(
+      'Before judging holds, list the repository\'s open issues to the end: an open issue titled exactly "Action Required: Fix Renovate Configuration" opened by the account that authors its Renovate PRs confirms Renovate rejected the configuration',
+    )
+    expect(stale).toContain(
+      'every stale pin there takes `config-invalid` with no hold, dashboard or effective-configuration read needed. An incomplete issue list is could-not-check',
     )
     expect(stale).toContain('`dashboard-stale` (the dashboard was not updated in 7 days)')
     expect(stale).toContain('`ignored` (a Renovate PR for it was closed without merging)')
