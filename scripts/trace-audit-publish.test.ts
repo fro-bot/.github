@@ -140,6 +140,29 @@ function dispatches(options: {rows?: number} = {}): string[] {
   ]
 }
 
+/**
+ * A Quality section as the trace job writes it: its own status line, the three figures, then the lowest-scored review
+ * links with their scores, or `none.`. Nothing in it is a `Result:` line.
+ */
+function quality(options: {status?: string; scored?: boolean} = {}): string[] {
+  const scored = options.scored ?? true
+  return [
+    '### Quality',
+    options.status ?? 'Status: complete; scores are against the current diff',
+    scored ? 'Scored: 4' : 'Scored: 0',
+    scored ? 'Unscored: 1' : 'Unscored: 0',
+    scored ? 'Mean: 0.88' : 'Mean: -',
+    ...(scored
+      ? [
+          'Lowest scored:',
+          '- https://github.com/fro-bot/.github/pull/4401#pullrequestreview-4100000001 — 0.5',
+          '- https://github.com/fro-bot/dashboard/pull/212#pullrequestreview-4100000002 — 1',
+          '- https://github.com/fro-bot/.github/pull/4399#pullrequestreview-4100000003 — 1',
+        ]
+      : ['Lowest scored: none.']),
+  ]
+}
+
 function handoffFile(content: string | Buffer): string {
   const dir = scratch()
   const file = join(dir, 'handoff.md')
@@ -366,6 +389,55 @@ describe('the validate step', () => {
     expect(validate(handoffFile(body({extra: [...contextCost(), ...lines].join('\n')}))).status).toBe(0)
   })
 
+  it('builds a Quality fixture the prompt describes: its own status line first, three figures, then up to three lowest links', () => {
+    const lines = quality()
+
+    expect(lines.slice(0, 5)).toStrictEqual([
+      '### Quality',
+      'Status: complete; scores are against the current diff',
+      'Scored: 4',
+      'Unscored: 1',
+      'Mean: 0.88',
+    ])
+    expect(lines.filter(line => line.startsWith('- https://github.com/'))).toHaveLength(3)
+    expect(lines.every(line => !line.startsWith('Result:'))).toBe(true)
+    expect(quality({scored: false}).slice(2)).toStrictEqual([
+      'Scored: 0',
+      'Unscored: 0',
+      'Mean: -',
+      'Lowest scored: none.',
+    ])
+  })
+
+  it('accepts a handoff with all four sections under the size cap', () => {
+    const file = handoffFile(body({extra: [...contextCost(), ...dispatches({rows: 40}), ...quality()].join('\n')}))
+    const result = validate(file)
+
+    expect(Buffer.byteLength(readFileSync(file))).toBeLessThan(60_000)
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+  })
+
+  it('rejects a Result line inside the Quality section', () => {
+    const lines = quality()
+    lines.splice(3, 0, 'Result: complete')
+    const result = validate(handoffFile(body({extra: [...contextCost(), ...dispatches(), ...lines].join('\n')})))
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toBe('::error::trace-audit-publish: the file does not hold exactly one result line\n')
+    expect(result.stdout).toBe('')
+  })
+
+  it('does not take the Quality status line for a result line', () => {
+    const extra = [
+      ...contextCost(),
+      ...dispatches(),
+      ...quality({status: 'Status: partial — a review was cut off; scores are against the current diff'}),
+    ].join('\n')
+
+    expect(validate(handoffFile(body({extra}))).status).toBe(0)
+  })
+
   it('does not take the section status line for a result line', () => {
     const extra = contextCost({unknownFor: 'survey-repo'}).join('\n')
 
@@ -424,6 +496,21 @@ describe('the publish step', () => {
 
   it('posts a handoff with Context and Cost and Dispatches sections unchanged', () => {
     const content = body({extra: [...contextCost(), ...dispatches()].join('\n')})
+    const result = publish(handoffFile(content), {
+      list: reports({
+        url: REPORT_NEW,
+        title: 'Daily Fro Bot Report — 2026-11-28 (UTC)',
+        createdAt: '2026-11-28T00:10:00Z',
+      }),
+    })
+
+    expect(result.status).toBe(0)
+    expect(result.posted).toBe(content)
+    expect(result.outputs).toStrictEqual({posted: 'true'})
+  })
+
+  it('posts a handoff with all four sections unchanged', () => {
+    const content = body({extra: [...contextCost(), ...dispatches(), ...quality()].join('\n')})
     const result = publish(handoffFile(content), {
       list: reports({
         url: REPORT_NEW,

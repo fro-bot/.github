@@ -110,7 +110,7 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 
 **Patterns to follow:** the Dispatches section and its copy rule.
 
-**Test scenarios:**
+**Test scenarios:** (prompt text and the existing publish validation only; no script, package, workflow step or validator is added)
 - Happy path: the prompt names the sample rule, the rubric's three levels, the section's figures and its position.
 - Edge case: no reviews in the window prints `0` scored, `-` mean and `Status: complete`.
 - Edge case: a diff over 60,000 characters counts unscored, never scored.
@@ -153,6 +153,7 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 |------|------------|
 | A self-graded score is generous | The rubric scores citations against the diff, which the operator can check from the links. |
 | Diffs crowd the step's budget | Five reviews, a 60,000-character cap, and the section's own cutoff. |
+| The trace agent reads contributor-written public diffs and the publisher checks only the handoff envelope | Accepted by operator decision; the counts-and-links-only rule relies on the prompt. |
 | A review cites files outside the patch on purpose (context) | Declined -- the rubric's middle level covers an uncited finding; the operator reads the lowest scores. |
 
 ## Sources & References
