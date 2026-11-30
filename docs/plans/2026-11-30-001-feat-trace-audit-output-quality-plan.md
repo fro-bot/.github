@@ -81,8 +81,8 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 
 - **The check runs before the agent and passes only numbers.** No review body or patch text enters the prompt, so a contributor-written diff never reaches the trace-enabled agent.
 - **The sample is the newest five reviews.** Reviews by `fro-bot` submitted in the window on public, tracked repositories plus this repository, newest first. The step confirms each repository public with the same live read `dispatch-report` uses.
-- **The review is checked against the patch it saw.** The review's `commit_id` is the head it reviewed; the patch is the comparison from the pull request's base to that commit. A `base_ref_changed` event after the review makes it unscored, since the base it saw cannot be recovered.
-- **A citation is a file path, optionally with a line or range, that the review body or an inline comment names.** An inline comment's own path and line count as its citation. A citation is valid when its file is in the patch and, when it names a line, the line falls inside one of the file's hunks on the new side.
+- **The review is checked against the patch it saw.** The review's `commit_id` is the head it reviewed. The patch is the comparison from the pull request's recorded `base.sha` to that commit. A `base_ref_changed` event after the review, a comparison that fails, or one that comes back empty while the review cites anything makes the review unscored, since the base it saw cannot be established.
+- **A citation is a file path, optionally with a line or range, that the review body or an inline comment names.** An inline comment's own anchor is its citation: its path, its `side` and its `original_line` (and `original_start_line`), which are coordinates in the reviewed revision. A body citation names the new side. A citation is valid when its file is in the patch and, when it names a line, the line falls inside one of the file's hunks on that side: the old-side range for `LEFT`, the new-side range otherwise.
 - **The score is valid citations over citations.** A review with no citations is unscored; so is one whose patch is over 60,000 characters or cannot be read.
 - **The module lives in `packages/reports`.** It reports, reads GitHub, and depends on nothing in `packages/dispatch`.
 
@@ -109,7 +109,7 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 - Modify: `packages/reports/README.md`, `README.md`, `.github/copilot-instructions.md` (CLI counts), `mutation-guards.json`, `scripts/package-layout.test.ts` if it pins the CLI list
 
 **Approach:**
-- Rows: review URL, repository, citations, valid citations, score or unscored with a closed reason (`no-citations`, `retargeted`, `patch-unreadable`, `patch-too-large`).
+- Rows: review URL, repository, citations, valid citations, score or unscored with a closed reason (`no-citations`, `base-unknown`, `patch-unreadable`, `patch-too-large`).
 - Status `complete`, `partial` (some reads failed) or `failed`; one JSON line under a size cap; no review or patch text in the output; `noopLog` and per-request timeouts.
 
 **Execution note:** Implement test-first.
@@ -120,7 +120,9 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 - Happy path: a review citing two lines inside the patch's hunks and one outside scores 2/3.
 - Happy path: an inline comment counts its own path and line.
 - Edge case: a pull request pushed again after the review is checked against the reviewed commit.
-- Edge case: a `base_ref_changed` event after the review makes it unscored `retargeted`.
+- Edge case: a `base_ref_changed` event after the review makes it unscored `base-unknown`.
+- Edge case: a pull request merged after the review, with its base ref unchanged, is checked against its recorded `base.sha`; an empty comparison with citations is unscored `base-unknown`.
+- Edge case: an inline comment on a deleted line (`side: LEFT`) is valid against the old-side hunk range, even when its number falls outside the new-side range.
 - Edge case: a review with no citations is unscored `no-citations`.
 - Edge case: a patch over 60,000 characters is unscored `patch-too-large`.
 - Error path: a failed patch read is unscored `patch-unreadable` and the status is `partial`; a failed review listing is `failed` with no rows.
