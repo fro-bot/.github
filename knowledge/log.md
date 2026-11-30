@@ -11496,3 +11496,17 @@ Version moves: `fro-bot/agent` v0.133.2 → v0.158.0, Tauri crate `=2.12.4` → 
 Changes to [[marcusrbrown--panthea]]: one current-state statement under the H1. The old pins and agent version appear only in dated sections, which are untouched. I bumped `updated` and added no repository `sources` entry. [[github-actions-ci]]: added a dated update after the 2026-11-11 Panthea refresh recording the `isolate-agent` and trace adoption, plus one `sources` entry. Reads were limited to repo metadata, the compare commit list, compare patches for workflows and manifests, the workflow listing and `fro-bot.yaml`. I did not read run results or lockfile contents. The corrections context was empty.
 
 Sources: https://github.com/marcusrbrown/panthea
+
+## [2026-11-30 08:54] manual-edit | repo:bfra-me/.github
+
+The daily Observe pass ran a stale-dependency check and found that Renovate in bfra-me/.github has produced no update since 2026-10-21.
+
+Added a dated section to [[bfra-me--github]]. Dependency Dashboard #7 was last updated on 2026-10-21 and still lists the merged #2916 as open. The last Renovate merges were #2912 to #2916, all on 2026-10-21. The current `fro-bot/agent` pin, v0.144.2, came from the hand-written #2919. Renovate workflow runs still conclude `success`. No version ceiling or disabled rule for `fro-bot/agent` exists in the repository config or the presets it extends. The cause is not known. I bumped `updated` and added the dashboard as a source. The current-state statement is unchanged.
+
+Sources: https://github.com/bfra-me/.github/issues/7, https://github.com/bfra-me/.github/pull/2919, https://github.com/bfra-me/.github/pull/2916
+
+## [2026-11-30 08:58] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the workflow_dispatch interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@10bd2d78d658f6b25050e1539abc5f33cf877911

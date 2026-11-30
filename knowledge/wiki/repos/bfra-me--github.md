@@ -2,8 +2,10 @@
 type: repo
 title: bfra-me/.github
 created: 2026-05-20
-updated: 2026-11-25
+updated: 2026-11-30
 sources:
+  - url: https://github.com/bfra-me/.github/issues/7
+    accessed: 2026-11-30
   - url: https://github.com/bfra-me/.github
     sha: 737d27ff96c848836cd46f38c7c6ac81cf488d53
     accessed: 2026-11-12
@@ -69,6 +71,17 @@ node_id: R_kgDOHBEXpg
 # bfra-me/.github
 
 Current state (2026-11-25, `main` at `7b018e2a`): `fro-bot.yaml` checks out with an unconditional `persist-credentials: false`, so the omitted `pull_request_review_comment` and `discussion_comment` triggers noted below no longer persist credentials. The agent is pinned to v0.144.2 with `isolate-agent: true` (#2919). The workflow still ends at `Run Fro Bot`, sets no `output-mode`, and its prompt still carries the agent-owned DELIVERY CONTRACT.
+
+## Renovate has produced no update since 2026-10-21 (observed 2026-11-30)
+
+On 2026-11-30, `main` was at `b1d9f616`. The [Dependency Dashboard (#7)](https://github.com/bfra-me/.github/issues/7) was last updated on 2026-10-21 and is out of date:
+
+- It still lists the merged #2916 (`bfra-me/renovate-action` v10.85.0) as open.
+- It still shows `fro-bot/agent` v0.125.1 as the detected version.
+
+The last Renovate pull requests merged here were #2912 to #2916, all on 2026-10-21. #2912 was the last `fro-bot/agent` bump. The current `fro-bot/agent` pin, v0.144.2, came from a hand-written change (#2919, `isolate-agent/opt-in`), not from Renovate. As of 2026-11-30 the pin trails v0.158.0, and the oldest release it misses, v0.144.3, was published on 2026-11-15.
+
+Every `renovate.yaml` run in the 24 hours before the check concluded `success`, so a green run here does not show that Renovate is opening pull requests. No version ceiling or disabled rule for `fro-bot/agent` was found in the repository's own config, in its `internal.json5` preset, or in the `bfra-me/renovate-config` presets it extends at `5.2.1`. The cause of the stall is not known.
 
 ## Unchanged-source re-verification (2026-11-12)
 
