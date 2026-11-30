@@ -2024,7 +2024,8 @@ jobs:
           line3=''
           line4=''
           { IFS= read -r line1; IFS= read -r line2; IFS= read -r line3; IFS= read -r line4; } < "$HANDOFF_FILE" || true
-          heading_pattern='^Trace audit handoff — [0-9]{4}-[0-9]{2}-[0-9]{2} \(UTC\)$'
+          # The agent may write the heading as a Markdown heading; the marker is accepted and posted as written.
+          heading_pattern='^(#{1,6} )?Trace audit handoff — [0-9]{4}-[0-9]{2}-[0-9]{2} \(UTC\)$'
           [[ "$line1" =~ $heading_pattern ]] || fail 'the first line is not the trace audit heading'
           [ "$line2" = "$RUN_URL" ] || fail 'the second line is not this run URL'
           [ "$line3" = "Attempt: ${EXPECTED_ATTEMPT}" ] || fail 'the third line is not this attempt'

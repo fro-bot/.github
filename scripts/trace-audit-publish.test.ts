@@ -259,6 +259,10 @@ describe('the validate step', () => {
     expect(validate(handoffFile(body({result}))).status).toBe(0)
   })
 
+  it.each([['## '], ['# ']])('accepts the heading written as a Markdown heading (%s)', marker => {
+    expect(validate(handoffFile(body({heading: `${marker}${HEADING}`}))).status).toBe(0)
+  })
+
   it.each([
     ['a missing file', () => join(scratch(), 'absent.md'), 'the handoff file is missing'],
     ['an empty file', () => handoffFile(''), 'the handoff file is empty or over the size cap'],
@@ -280,6 +284,11 @@ describe('the validate step', () => {
     [
       'a heading without a date',
       () => handoffFile(body({heading: 'Trace audit handoff — today'})),
+      'the first line is not the trace audit heading',
+    ],
+    [
+      'a heading marker with no space',
+      () => handoffFile(body({heading: `##${HEADING}`})),
       'the first line is not the trace audit heading',
     ],
     [
