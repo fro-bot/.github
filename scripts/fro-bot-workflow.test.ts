@@ -4932,7 +4932,7 @@ describe('fro-bot.yaml content job carries its standing context in system-prompt
 
     expect(personaStep?.env?.DEFAULT_BRANCH).toBe('$' + '{{ github.event.repository.default_branch }}')
     const script = String(personaStep?.run ?? '')
-    expect(script).toContain('git show "origin/$DEFAULT_BRANCH:persona/fro-bot-persona.md"')
+    expect(script).toContain('git show "refs/remotes/origin/$DEFAULT_BRANCH:persona/fro-bot-persona.md"')
     expect(script).not.toContain('cat persona/')
     expect(script).not.toContain('BASE_SHA')
   })

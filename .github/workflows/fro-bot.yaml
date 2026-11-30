@@ -1437,7 +1437,7 @@ jobs:
           delimiter="EOF_$(openssl rand -hex 8)"
           {
             echo "content<<$delimiter"
-            git show "origin/$DEFAULT_BRANCH:persona/fro-bot-persona.md"
+            git show "refs/remotes/origin/$DEFAULT_BRANCH:persona/fro-bot-persona.md"
             echo "$delimiter"
           } >> "$GITHUB_OUTPUT"
 
