@@ -1289,8 +1289,110 @@ repos:
   )
 })
 
+describe('dispatch-report (bun, the trace audit step of fro-bot.yaml)', () => {
+  const NONCE = 'r'.repeat(43)
+  const CORRELATION = 'd1'.repeat(10)
+  const env = {GITHUB_TOKEN: 'tok-report', GITHUB_REPOSITORY: 'fro-bot/.github'}
+
+  function goalItem(overrides: Record<string, unknown> = {}) {
+    return {
+      id: 'item-1',
+      target: {owner: 'fro-bot', name: 'dashboard'},
+      promptHash: sha16('Fix the docs'),
+      status: 'dispatched',
+      correlationId: CORRELATION,
+      nonceHash: hashNonce(NONCE),
+      epoch: Date.now() - HOUR,
+      runId: 26_000_000_001,
+      ...overrides,
+    }
+  }
+
+  const marker = (items: readonly unknown[]): string =>
+    `<!-- cross-repo-dispatch:${JSON.stringify({hash: 'h', state: {goal: 'issue-4359', items}})} -->`
+  const issuesOpen = (...numbers: number[]) =>
+    route('GET', `${CONTROL}/issues`, {q: 'state=open', b: numbers.map(number => ({number, state: 'open'}))})
+  const issuesAll = (...issues: {number: number; state: string}[]) =>
+    route('GET', `${CONTROL}/issues`, {q: 'state=all', b: issues})
+  const goalComments = (number: number, ...bodies: string[]) =>
+    route('GET', `${CONTROL}/issues/${number}/comments`, {b: bodies.map((body, index) => comment(index + 1, body))})
+
+  it('reads the open goals and the goals of the last day with the workflow token, settles each item and writes one rows output', async () => {
+    const receipt = buildResultMarker({correlationId: CORRELATION, nonce: NONCE, status: 'declined', summary: 'SECRET'})
+    const result = await run(
+      'dispatch-report',
+      [],
+      [
+        issuesOpen(4359),
+        issuesAll({number: 4359, state: 'open'}, {number: 4400, state: 'closed'}),
+        goalComments(4359, marker([goalItem()]), receipt),
+        goalComments(4400, marker([goalItem({status: 'completed', epoch: Date.now() - 30 * HOUR})])),
+      ],
+      {env},
+    )
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toBe('dispatch-report: complete, 1 row\n')
+    expect(result.githubOutput.startsWith('rows={')).toBe(true)
+    expect(result.githubOutput.split('\n').filter(Boolean)).toHaveLength(1)
+    const report = JSON.parse(result.githubOutput.slice('rows='.length)) as {
+      status: string
+      rows: Record<string, unknown>[]
+    }
+    expect(report.status).toBe('complete')
+    expect(report.rows).toStrictEqual([
+      {
+        goal: 'https://github.com/fro-bot/.github/issues/4359',
+        item: 'item-1',
+        target: 'fro-bot/dashboard',
+        status: 'blocked',
+        blockedReason: 'declined',
+        runId: 26_000_000_001,
+        epoch: expect.any(Number) as number,
+      },
+    ])
+    expect(result.githubOutput).not.toContain('SECRET')
+    expect(result.githubOutput).not.toContain(NONCE)
+    expect(requests().every(line => line.startsWith('GET ') && line.includes('auth=tok-report'))).toBe(true)
+    expect(unhandledMutations()).toStrictEqual([])
+  })
+
+  it('writes a failed report with no rows, and still exits 0, when the goals cannot be listed', async () => {
+    const result = await run(
+      'dispatch-report',
+      [],
+      [route('GET', `${CONTROL}/issues`, {s: 500, b: {message: 'boom'}})],
+      {
+        env,
+      },
+    )
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toBe('dispatch-report: failed, 0 rows\n')
+    expect(JSON.parse(result.githubOutput.slice('rows='.length))).toMatchObject({status: 'failed', rows: []})
+  })
+
+  it('writes a failed report and reads nothing when the token is missing', async () => {
+    const result = await run('dispatch-report', [], [], {env: {GITHUB_REPOSITORY: 'fro-bot/.github'}})
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toBe('dispatch-report: failed, 0 rows\n')
+    expect(requests()).toStrictEqual([])
+  })
+
+  it.each([[['x']], [['--help']], [['--bogus']]])('argv %j is a usage error that reads nothing', async argv => {
+    const result = await run('dispatch-report', argv, [], {env})
+
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout).toBe('')
+    expect(result.githubOutput).toBe('')
+    expect(requests()).toStrictEqual([])
+  })
+})
+
 describe('the shims run nothing on import', () => {
-  it.each(['cross-repo-dispatch', 'dispatch-renovate'])(
+  it.each(['cross-repo-dispatch', 'dispatch-renovate', 'dispatch-report'])(
     'importing scripts/%s.ts makes no request and sets no exit code',
     async script => {
       const github = createFakeGithub([])
