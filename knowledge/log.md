@@ -11484,3 +11484,15 @@ Repeat survey of `bfra-me/renovate-action`. `main` moved `6b29f189` → `ce69980
 Changes to [[bfra-me--renovate-action]]: the top current-state line now has the new versions, and there is a new current-state line on the credential change, because the old expression is described only in dated sections. Four stale undated values were fixed where they stand: last push, app-token v3.4.0, CodeQL v4.39.5 and Dependency Review v5.0.1. Dated sections are untouched. I bumped `updated` and added no repository `sources` entry. [[github-actions-ci]]: added a dated update under "Audit admission, prompt routing, and credentials per event" saying the 2026-10-18 credential matrix no longer applies to this repo, plus one `sources` entry. Still true: there is no `output-mode` on the Fro Bot step. Reads were limited to repo metadata, the compare commit list, compare patches for workflows/manifests/`action.yaml`, and `fro-bot.yaml`. The corrections context was empty.
 
 Sources: https://github.com/bfra-me/renovate-action
+
+## [2026-11-30 06:47] ingest | repo:marcusrbrown/panthea
+
+Surveyed marcusrbrown/panthea and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/panthea. `main` is at `363c910`, 13 commits past the last full survey at `33bdaa2`. 11 are Renovate bumps, including the #252 Pillow security fix already noted on 2026-11-29. The other two are operator CI commits: #288 (run Fro Bot with `isolate-agent`) and #302 (send Fro Bot run traces to the collector). The repo is still public, MIT, TypeScript, default branch `main`, not archived, with the same four workflows. Fro Bot and Renovate are both present, so no missing-workflow note is needed. Nothing material changed, so I added no dated note.
+
+Version moves: `fro-bot/agent` v0.133.2 → v0.158.0, Tauri crate `=2.12.4` → `=2.12.6` in both shells, `@tauri-apps/api` 2.12.3 → 2.12.4, `@tauri-apps/cli` 2.12.2 → 2.12.4. Checkout keeps `persist-credentials: false`. The workflow has no extraheader credential step, and `trusted-head-sha` is still passed.
+
+Changes to [[marcusrbrown--panthea]]: one current-state statement under the H1. The old pins and agent version appear only in dated sections, which are untouched. I bumped `updated` and added no repository `sources` entry. [[github-actions-ci]]: added a dated update after the 2026-11-11 Panthea refresh recording the `isolate-agent` and trace adoption, plus one `sources` entry. Reads were limited to repo metadata, the compare commit list, compare patches for workflows and manifests, the workflow listing and `fro-bot.yaml`. I did not read run results or lockfile contents. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/panthea
