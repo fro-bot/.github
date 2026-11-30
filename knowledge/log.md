@@ -11510,3 +11510,11 @@ Sources: https://github.com/bfra-me/.github/issues/7, https://github.com/bfra-me
 Persisted durable knowledge from the workflow_dispatch interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@10bd2d78d658f6b25050e1539abc5f33cf877911
+
+## [2026-11-30 17:01] ingest | repo:fro-bot/fro-bot.github.io
+
+Verified the target; no wiki page changed.
+
+Re-surveyed fro-bot/fro-bot.github.io: verified, not changed. `main` is still `3e44653c4d185b239b44b3af12255d18c86463ab`, and the complete, non-truncated tree is still the single eight-byte `CNAME` blob (`208ca8c1`). The repo is still public and unarchived, with default branch `main`, no license, no language, Pages enabled, the same description and node identity, and a last push of 2026-02-09. There is no README, manifest or workflow, so Fro Bot and Renovate are still absent, and the page already records the missing Fro Bot workflow. Nothing material changed, so under the repeat-survey rules [[fro-bot--fro-bot-github-io]] was left untouched, frontmatter and `updated` date included, and no topic, entity or comparison page was edited. Reads were limited to repository metadata, the `main` commit SHA and the recursive tree listing. `CNAME` contents and live DNS, TLS and Pages state were not inspected, so the page's dated runtime findings remain historical, not revalidated. The corrections context was empty.
+
+Sources: https://github.com/fro-bot/fro-bot.github.io
