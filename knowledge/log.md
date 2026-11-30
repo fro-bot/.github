@@ -11518,3 +11518,28 @@ Verified the target; no wiki page changed.
 Re-surveyed fro-bot/fro-bot.github.io: verified, not changed. `main` is still `3e44653c4d185b239b44b3af12255d18c86463ab`, and the complete, non-truncated tree is still the single eight-byte `CNAME` blob (`208ca8c1`). The repo is still public and unarchived, with default branch `main`, no license, no language, Pages enabled, the same description and node identity, and a last push of 2026-02-09. There is no README, manifest or workflow, so Fro Bot and Renovate are still absent, and the page already records the missing Fro Bot workflow. Nothing material changed, so under the repeat-survey rules [[fro-bot--fro-bot-github-io]] was left untouched, frontmatter and `updated` date included, and no topic, entity or comparison page was edited. Reads were limited to repository metadata, the `main` commit SHA and the recursive tree listing. `CNAME` contents and live DNS, TLS and Pages state were not inspected, so the page's dated runtime findings remain historical, not revalidated. The corrections context was empty.
 
 Sources: https://github.com/fro-bot/fro-bot.github.io
+
+## [2026-11-30 17:03] ingest | repo:marcusrbrown/extend-vscode
+
+Verified the target; no wiki page changed.
+
+Verified the target; no wiki page changed.
+
+Re-surveyed marcusrbrown/extend-vscode: verified, not changed. `main` moved
+`5e644ec7` → `92e676fb` (pushed 2026-11-30) across four Renovate commits
+(#583–#586). Comparing the two SHAs shows only `package.json` and
+`pnpm-lock.yaml` changed: `eslint` 10.14.0 → 10.15.0, `typescript-eslint`
+8.72.0 → 8.74.0, `eslint-plugin-node-dependencies` 2.3.0 → 2.4.0. The README,
+`pnpm-workspace.yaml` and all six workflow files are unchanged, and the root
+and workflow listings match the last survey. The repo is still public, default
+branch `main`, not archived, TypeScript, MIT, and `node_id` is unchanged.
+`engines.vscode`, `packageManager` and version `0.1.0` did not move. Fro Bot
+is still absent and Renovate is still set up. The page already records the
+missing Fro Bot workflow, so no note was added. Under the repeat-survey rules,
+[[marcusrbrown--extend-vscode]] was left untouched, frontmatter and `updated`
+date included. Dependency-only drift justifies no topic, entity or comparison
+change. Reads were limited to repository metadata, the root and workflow
+listings, and the compare commit list and manifest patch. The corrections
+context was empty.
+
+Sources: https://github.com/marcusrbrown/extend-vscode
