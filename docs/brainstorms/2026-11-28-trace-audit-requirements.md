@@ -108,12 +108,23 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 
 ### Later features, in order
 
-1. **Context and cost.** Prompt size per job kind, cache hit rate and cost per run kind, measured by the same step; each prompt trim is a fix with a before and after number.
-2. **Cross-dispatch review.** Follow a goal into each target repository's run to see where agents stall or discard work. Whether traces carry the dispatch correlation ID is unverified.
-3. **Evaluation loop.** Langfuse evaluators, annotation queues and scores. These write into Langfuse, and the reader token is read-only, so this waits for an operator-owned write path.
+1. **Context and cost.** Prompt size per job kind, cache hit rate and cost per run kind, measured by the same step; each prompt trim is a fix with a before and after number. Shipped in #4405.
+2. **Cross-dispatch review.** Follow a goal into each target repository's run to see where agents stall or discard work. Traces carry no correlation ID; the dispatcher records the run ID GitHub returns instead. Shipped in #4409 and #4410.
+3. **Output quality.** The trace step judges a small daily sample of public PR reviews from GitHub. See Feature 3: Output Quality below.
+
+### Feature 3: Output Quality
+
+The trace step counts failures; it cannot tell a grounded review from a confident wrong one. The traces do not hold the delivered review (the root agent observation's output is empty and the review text lives only in a tool-call argument), so the step judges a sample from GitHub instead, where the review and the diff are both public.
+
+- R15. Each day the trace step takes the newest few `fro-bot` PR reviews submitted in the window on confirmed-public repositories, and reads each review's posted body, its inline comments and, while the pull request's head is still the reviewed commit, its diff with `gh`.
+- R16. It scores each review from 0 to 1 against a fixed rubric: every finding cites a file or line in the pull request's current diff that supports it, and the verdict follows from the findings. A review whose diff is too large to read in full, or whose body or diff cannot be read, is counted as unscored, never given a number.
+- R17. It appends a `### Quality` section with its own status line: reviews scored and unscored, the mean score, and links to the lowest-scored reviews. It never quotes the review body or the diff.
+- R18. The section never changes the `Result:` line, and Observe copies it as data with no attention key.
+- R19. No Langfuse evaluator, rule or score is used: they would need the review in the traces, a repository filter the rules lack, and a score read that is not public-first.
 
 ### Deferred
 
+- Langfuse evaluators, annotation queues, datasets and scores. Each needs the review in the traces or a write path into Langfuse, which infra keeps read-only for consumers.
 - Counting trace classes in Improvement Metrics (#3674). Its detector reads solution docs and proposal issues, not daily counts; the daily counts show whether a class fell.
 - Gateway and workstation traces, until they arrive. Class queries are written by service and attribute so that new sources need no change.
 - Reading private repositories' traces.
