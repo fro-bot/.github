@@ -54,14 +54,16 @@ dependency as resolved.
    producer's fields tests the fallback, not the feature.
 2. **Make the new field the discriminator for the fallback.** The audit prompt takes the time match only
    for a legacy row: an `epoch`, no `runId` and no `intentAt`. A row with an `intentAt` and no `runId`
-   (still in `intent`, or accepted with no ID returned) has no run and gets no time match, whatever runs
-   the window holds; its outcome is `no-run-found` (`.github/workflows/fro-bot.yaml`, the Dispatches
-   section of the trace-audit prompt). The field that says "this writer wrote me" is what turns the
-   guess off.
+   (still in `intent`, or accepted with no ID returned) gets no run attributed and no time match,
+   whatever runs the window holds. A missing ID does not mean the run never happened: the audit still
+   reports `answered` for a decline or counter receipt, and uses `no-run-found` only when that does not
+   apply (`.github/workflows/fro-bot.yaml`, the Dispatches section of the trace-audit prompt). The field
+   that says "this writer wrote me" is what turns the guess off.
 3. **Test the case the fallback gets wrong.** Cover a record that has the new marker and no ID, with an
-   unrelated record inside the fallback's window, and assert that the reader attributes none
-   (`scripts/fro-bot-workflow.test.ts`, "gives an item with intentAt and no runId no run and no time
-   lookup, even when one unrelated run sits in the minute").
+   unrelated record inside the fallback's window, and assert that the reader attributes none. Here the
+   reader is a prompt, so the repository pins only the prompt text (`scripts/fro-bot-workflow.test.ts`,
+   "gives an item with intentAt and no runId no run and no time lookup, even when one unrelated run sits
+   in the minute"); the scenario itself is left to a live run.
 4. **Correlate with the producer's own parsers, not a restatement of them.** The first #4410 prompt
    selected the last marker-shaped comment, where `selectStateMarker` selects the last valid marker, and
    accepted a receipt on an author, correlation and nonce match without the `summary` that `settleItem`'s
