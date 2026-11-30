@@ -2548,7 +2548,7 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
 
   it('drops harness tags before comparing fro-bot/agent releases', () => {
     expect(stale).toContain(
-      'For `fro-bot/agent`, drop every tag containing `+harness.` before comparing: Renovate never proposes them',
+      'For `fro-bot/agent`, drop every tag containing `harness.` before comparing: Renovate never proposes them',
     )
   })
 
@@ -2593,7 +2593,7 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
 
   it('reports an unreadable source as could-not-check, never as current', () => {
     expect(stale).toContain(
-      'whose workflows, configuration, dashboard or releases cannot be read is could-not-check, never current',
+      'whose workflows, configuration, dashboard, releases, open PRs or 24-hour run history cannot be read in full is could-not-check, never current, and an incomplete read starts or advances no streak',
     )
   })
 
