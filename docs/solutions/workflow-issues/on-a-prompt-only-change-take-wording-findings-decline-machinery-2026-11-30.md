@@ -32,11 +32,11 @@ Sort each finding on a prompt-only change by where its fix lands:
 - **Decline it** when the fix needs something outside the prompt: a separate job or context, a trusted renderer or validator, a preflight script, a recorded review-time state, or a fixture harness.
 - **The test:** if the fix lands in a file other than the prompt block and its pin test, it is machinery.
 
-A declined finding can leave a real risk. Write that risk into the plan's risk table as accepted. Don't build around it.
+A declined finding can leave a real risk. Write it into the plan's risk table as accepted only after the operator has decided to accept it. Don't build around it.
 
 **Bring it to the operator by round 2.** When a declined finding comes back, or a fix taken in one round creates the next round's finding, stop answering round by round. Ask one scope question: is this prompt-only? Then post the answer as one `@fro-bot` disposition. It should name each declined item and give a one-line reason for each.
 
-The exception is a finding that the prompt can write somewhere it must not. That is a security boundary. Give it to the operator as a decision, and don't decline it as scope.
+The exception is a finding that the prompt's output can read, disclose or write something it must not, directly or through a downstream publisher that posts what the agent wrote. That is a security boundary. Take it to the operator as soon as it is found, as a decision, and don't decline it as scope. The trace audit's Quality judge is such a case: the agent holds no write token, but the publisher posts its handoff, and the operator accepted that trade-off explicitly.
 
 ## Why This Matters
 
