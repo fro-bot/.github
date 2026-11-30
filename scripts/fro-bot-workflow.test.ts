@@ -2586,8 +2586,10 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
       '`repository-problem`',
       '`no-signal`',
     ]
-    const positions = reasons.map(reason => stale.indexOf(reason))
+    const list = stale.slice(stale.indexOf('one reason, the first that applies'))
+    const positions = reasons.map(reason => list.indexOf(reason))
 
+    expect(list.length).toBeLessThan(stale.length)
     expect(positions.every(position => position >= 0)).toBe(true)
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
     expect(stale).toContain(
