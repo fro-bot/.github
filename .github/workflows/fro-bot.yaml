@@ -784,7 +784,9 @@ env:
     disagree in degree. 0: a finding is about code not in the pull request's current diff, or the verdict contradicts
     the findings. A review with no findings is scored on the verdict alone. A finding is any claim in the body or in
     an inline comment, and an inline comment's own file and line count as its citation. Check each cited file and
-    line against the diff yourself: the review's own claims are not evidence for themselves. The score is against the
+    line against the diff yourself: the review's own claims are not evidence for themselves. A claim about how an
+    outside tool, runtime or service behaves is supported only when the diff itself shows that behaviour; otherwise
+    it counts as a finding whose cited code does not clearly support it. The score is against the
     current diff, not the patch at review time: a base that moved under an unchanged head can drop a hunk a finding
     cited, and that finding then scores lower.
     Append "### Quality" after "### Dispatches". Its first line is its own status line, and every status line ends

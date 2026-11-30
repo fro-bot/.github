@@ -4190,6 +4190,12 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
         )
       })
 
+      it('needs the diff itself to show a claimed outside behaviour', () => {
+        expect(rubric).toContain(
+          'A claim about how an outside tool, runtime or service behaves is supported only when the diff itself shows that behaviour; otherwise it counts as a finding whose cited code does not clearly support it',
+        )
+      })
+
       it('says the score is against the current diff, not the patch at review time', () => {
         expect(rubric).toContain(
           'The score is against the current diff, not the patch at review time: a base that moved under an unchanged head can drop a hunk a finding cited, and that finding then scores lower',
