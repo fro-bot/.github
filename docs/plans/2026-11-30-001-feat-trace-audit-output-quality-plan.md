@@ -1,31 +1,31 @@
 ---
-title: "feat: Check the citations in a daily sample of public PR reviews in the trace audit"
+title: "feat: Judge a daily sample of public PR reviews in the trace audit"
 type: feat
 status: active
 date: 2026-11-30
 origin: docs/brainstorms/2026-11-28-trace-audit-requirements.md
 ---
 
-# feat: Check the citations in a daily sample of public PR reviews in the trace audit
+# feat: Judge a daily sample of public PR reviews in the trace audit
 
 ## Overview
 
-A no-secret step before the trace agent takes the newest five `fro-bot` PR reviews on public repositories, checks every file and line each review cites against the patch it reviewed, and hands the agent only links and counts. The agent appends a `### Quality` section, and Observe copies it into the report.
+The daily trace step takes the newest five `fro-bot` PR reviews on confirmed-public repositories, reads each posted review and its pull request's diff from GitHub, scores whether the review is grounded, and appends a `### Quality` section that Observe copies into the report.
 
 ## Problem Frame
 
-Feature 3 of the origin document (see origin: Feature 3: Output Quality). The trace step counts failures, but a review that runs cleanly and cites code it never saw looks healthy to it. The traces do not hold the delivered review, and a model judge would put contributor-written diffs in front of the agent that holds the trace tools. A deterministic citation check reads both from GitHub, needs no model, and passes only numbers to the agent.
+Feature 3 of the origin document (see origin: Feature 3: Output Quality). The trace step counts failures, but a review that runs cleanly and states something wrong looks healthy to it. A Langfuse judge was ruled out: the root agent observation's output is empty and its input holds no diff, Langfuse rule filters have no repository `any of`, and `listScores` cannot be filtered to public repositories before it reads. GitHub holds both the delivered review and the diff, and both are public on a public repository.
 
 ## Requirements Trace
 
-- R1. A preflight step samples the newest five `fro-bot` reviews submitted in the window on public repositories (origin R15).
-- R2. For each review it checks every cited file and line against the patch of the commit it reviewed; the score is valid citations over citations, or the review is unscored (origin R16).
-- R3. The agent receives only review links and counts and appends `### Quality` with its own status line, quoting no review or patch text (origin R17).
+- R1. The step samples the newest five `fro-bot` reviews submitted in its window on confirmed-public repositories (origin R15).
+- R2. Each sampled review gets a score from 0 to 1 against a fixed rubric, or is counted unscored when its body or diff cannot be read in full (origin R16).
+- R3. A `### Quality` section reports scored and unscored counts, the mean and links to the lowest-scored reviews, with its own status line, quoting no review or diff text (origin R17).
 - R4. The section never changes `Result:`, and Observe copies it as data with no attention key (origin R18).
 
 ## Scope Boundaries
 
-- No LLM judge, Langfuse evaluator, rule or score (origin R19).
+- No Langfuse evaluator, rule or score (origin R19).
 - No judging of Remediate, Observe or other job kinds.
 - No attention keys or tracking issues from a low score.
 
@@ -33,13 +33,12 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 
 ### Relevant Code and Patterns
 
-- `packages/dispatch/src/dispatch-report.ts` and its CLI, shim and `Read the goal dispatches` step: the preflight pattern (read-only `github.token`, one JSON line as a step output, fail-soft with a `failed` fallback, `continue-on-error`, a step timeout, `noopLog` so a 404 never prints a private name).
-- `.github/workflows/fro-bot.yaml`: `TRACE_AUDIT`'s Dispatches section and Observe's `DISPATCHES SECTION` copy rule.
-- `scripts/package-layout.test.ts` and the README dependency and CLI lists, which pin each package's CLIs.
+- `.github/workflows/fro-bot.yaml`: `TRACE_AUDIT` sections (`### Context and Cost`, `### Dispatches`) with their own `Status:` lines and cutoffs; Observe's `CONTEXT AND COST SECTION` and `DISPATCHES SECTION` copy rules; the handoff's "contains only" sentence.
+- The trace step's confirmed-public candidate list (registry rows confirmed with `gh repo view`, plus the running repository).
 
 ### Institutional Learnings
 
-- `docs/solutions/best-practices/a-status-line-must-not-mean-two-things-2026-11-14.md`: no reviews, an unscored review and a low score must read differently.
+- `docs/solutions/best-practices/a-status-line-must-not-mean-two-things-2026-11-14.md`: no reviews, an unread review and a low score must read differently.
 
 ## Prior-Art Survey
 
@@ -47,7 +46,7 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 {
   "schema_version": 2,
   "verdict": "extend",
-  "scope": "fro-bot/.github: .github/workflows/fro-bot.yaml, packages/dispatch, packages/reports, scripts/{fro-bot-workflow,trace-audit-publish,package-layout}.test.ts",
+  "scope": "fro-bot/.github: .github/workflows/fro-bot.yaml, scripts/{fro-bot-workflow,trace-audit-publish}.test.ts; Langfuse instance 4.88.0 read through the reader gate",
   "freshness": {
     "vcs_reference": "origin/main 0b189def9316ccf107c6640e4e82f27f549d58dc"
   },
@@ -58,13 +57,8 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
   },
   "candidates": [
     {
-      "path_or_symbol": "packages/dispatch/src/dispatch-report.ts and the Read the goal dispatches step",
-      "description": "a read-only preflight that hands the trace agent bounded rows as data",
-      "disposition": "extend"
-    },
-    {
-      "path_or_symbol": ".github/workflows/fro-bot.yaml#TRACE_AUDIT Dispatches section and Observe DISPATCHES SECTION",
-      "description": "a handoff section with its own status line and Observe's data-only copy",
+      "path_or_symbol": ".github/workflows/fro-bot.yaml#TRACE_AUDIT and Observe section copy rules",
+      "description": "the trace step's handoff sections and Observe's data-only copy",
       "disposition": "extend"
     },
     {
@@ -79,119 +73,89 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 
 ## Key Technical Decisions
 
-- **The check runs before the agent and passes only numbers.** No review body or patch text enters the prompt, so a contributor-written diff never reaches the trace-enabled agent.
-- **The sample is the newest five reviews.** Reviews by `fro-bot` submitted in the window on public, tracked repositories plus this repository, newest first. The step confirms each repository public with the same live read `dispatch-report` uses.
-- **The review is checked against the patch it saw, and only when that patch is provable.** The review's `commit_id` is the head it reviewed. GitHub records a pull request's `base.sha` with its head. The check uses the comparison `base.sha...commit_id` only when the pull request's current `head.sha` equals `commit_id` and the comparison reports `behind_by` 0, so the base is an ancestor of the reviewed head and the patch is exactly what that head adds. Otherwise (a later push, a base that moved past the head, a `base_ref_changed` event after the review, a failed comparison, or an empty one while the review cites anything) the review is unscored `base-unknown`. No review-time record is reconstructed.
-- **A citation is a file path, optionally with a line or range, that the review body or an inline comment names.** An inline comment's own anchor is its citation: its path, its `side` and its `original_line` (and `original_start_line`), which are coordinates in the reviewed revision. A body citation names the new side. A citation is valid when its file is in the patch and, when it names a line, the line falls inside one of the file's hunks on that side: the old-side range for `LEFT`, the new-side range otherwise.
-- **The score is valid citations over citations.** A review with no citations is unscored; so is one whose patch is over 60,000 characters or cannot be read.
-- **The module lives in `packages/reports`.** It reports, reads GitHub, and depends on nothing in `packages/dispatch`.
+- **The sample is the newest five reviews.** Reviews by `fro-bot` submitted in the window, across the confirmed-public candidates, newest first. Five keeps the diffs inside the step's budget, and a fixed rule makes days comparable.
+- **The review is judged only while its patch is current.** Each review records the head commit it reviewed (`commit_id`). The step reads the review's body and its inline comments, and `gh pr diff` only when the pull request's head is still that commit. A review whose head has moved, or whose diff cannot be read, is unscored. No review-time base is reconstructed; a base that moves under an unchanged head can shift the diff, which a judge reading for grounding tolerates.
+- **The rubric is fixed in the prompt.** 1: every finding cites a file or line in the reviewed patch, the cited code supports the finding, and the verdict follows from the findings. 0.5: a finding is uncited or its cited code does not clearly support it, or the verdict and findings disagree in degree. 0: a finding is about code not in the reviewed patch, or the verdict contradicts the findings. A review with no findings is scored on the verdict alone.
+- **A diff over 60,000 characters is unscored.** A partial diff cannot show a citation is wrong.
+- **The section follows Dispatches** and has its own cutoff, leaving time to finish the file and exit.
+- **Fro Bot grades its own reviews.** It is the only reader with the time, and the operator reads the lowest-scored links.
 
 ## Open Questions
 
 ### Deferred to Implementation
 
-- **The citation forms to parse.** At least `path:line`, `path:line-line`, `path#Lnn` links into the pull request's files, and backticked paths; fix the set from a sample of recent reviews.
-- **How reviews are listed.** Per repository, pull requests updated in the window and their `fro-bot` reviews, or a search query. Pick the one that pages to completion inside the step's timeout.
+- **How reviews are listed.** Per candidate repository, pull requests updated in the window, then their reviews by `fro-bot`; or a search query. Pick the one that pages to completion within the cutoff.
+- **The cutoff minute.** After the Dispatches cutoff, with at least three minutes left of the agent's 30.
 
 ## Implementation Units
 
-- [ ] **Unit 1: The citation check**
+- [ ] **Unit 1: The trace step judges and reports**
 
-**Goal:** A read-only module and CLI emit one JSON line of sampled reviews with their scores.
+**Goal:** `TRACE_AUDIT` appends `### Quality`, and Observe copies it.
 
-**Requirements:** R1, R2
+**Requirements:** R1-R4
 
 **Dependencies:** None
 
 **Files:**
-- Create: `packages/reports/src/review-citations.ts`, `packages/reports/src/review-citations-cli.ts`, `scripts/review-citations.ts`
-- Test: `packages/reports/src/review-citations.test.ts`
-- Modify: `packages/reports/README.md`, `README.md`, `.github/copilot-instructions.md` (CLI counts), `mutation-guards.json`, `scripts/package-layout.test.ts` if it pins the CLI list
+- Modify: `.github/workflows/fro-bot.yaml` (`TRACE_AUDIT`, `OBSERVE_OUTPUT`)
+- Test: `scripts/fro-bot-workflow.test.ts`, `scripts/trace-audit-publish.test.ts`
 
 **Approach:**
-- Rows: review URL, repository, citations, valid citations, score or unscored with a closed reason (`no-citations`, `base-unknown`, `patch-unreadable`, `patch-too-large`).
-- Status `complete`, `partial` (some reads failed) or `failed`; one JSON line under a size cap; no review or patch text in the output; `noopLog` and per-request timeouts.
+- After Dispatches, list the window's `fro-bot` reviews on confirmed-public candidates, take the newest five, read each review's body and inline comments, read `gh pr diff` when the head is still the reviewed `commit_id`, and score each with the rubric.
+- Section: status line; scored and unscored counts; mean to two decimals, or `-` with nothing scored; up to three lowest-scored review links with their scores.
+- `unknown` for an unread listing; a cut-off review counts unscored and the status says so; never changes `Result:`.
+- Amend the handoff's "contains only" sentence and its pin for the counts, mean, scores and review links.
+- Observe: `QUALITY SECTION` after `DISPATCHES SECTION`, and `### Quality` after `### Dispatches` in the skeleton.
 
-**Execution note:** Implement test-first.
-
-**Patterns to follow:** `dispatch-report.ts` and its CLI and shim.
+**Patterns to follow:** the Dispatches section and its copy rule.
 
 **Test scenarios:**
-- Happy path: a review citing two lines inside the patch's hunks and one outside scores 2/3.
-- Happy path: an inline comment counts its own path and line.
-- Edge case: a pull request pushed again after the review is checked against the reviewed commit.
-- Edge case: a `base_ref_changed` event after the review makes it unscored `base-unknown`.
-- Edge case: a pull request merged after the review, with its base ref unchanged, whose comparison is empty while the review cites anything, is unscored `base-unknown`.
-- Edge case: a base that advanced past a shared ancestor (`behind_by` above 0), or a head pushed again after the review, is unscored `base-unknown`, even when the comparison is non-empty.
-- Edge case: an inline comment on a deleted line (`side: LEFT`) is valid against the old-side hunk range, even when its number falls outside the new-side range.
-- Edge case: a review with no citations is unscored `no-citations`.
-- Edge case: a patch over 60,000 characters is unscored `patch-too-large`.
-- Error path: a failed patch read is unscored `patch-unreadable` and the status is `partial`; a failed review listing is `failed` with no rows.
-- Error path: a private or unreadable repository never appears, and nothing in the output repeats review or patch text.
+- Happy path: the prompt names the sample rule, the rubric's three levels, the section's figures and its position.
+- Edge case: no reviews in the window prints `0` scored, `-` mean and `Status: complete`.
+- Edge case: a diff over 60,000 characters counts unscored, never scored.
+- Edge case: a pull request pushed again after the review is unscored; an inline-only finding is read.
+- Edge case: a review whose diff cannot be read counts unscored.
+- Edge case: a review on a repository not confirmed public is never sampled.
+- Error path: a failed listing prints `unknown` and sets only the section's status.
+- Error path: the prompt forbids quoting review or diff text.
+- Integration: a handoff with all four sections under 60,000 bytes passes the publish validation; a `Result:` line inside Quality fails it; the Observe skeleton order and no-leak tests pass.
 
-**Verification:** the module tests pass.
+**Verification:** the trace prompt, Observe and publish tests pass.
 
-- [ ] **Unit 2: The trace step reports quality**
+- [ ] **Unit 2: Docs and live proof**
 
-**Goal:** The preflight step feeds the rows to the agent, which appends `### Quality`, and Observe copies it.
+**Goal:** Docs describe the section, and one run proves it.
 
-**Requirements:** R3, R4
+**Requirements:** R1-R4
 
 **Dependencies:** Unit 1
 
 **Files:**
-- Modify: `.github/workflows/fro-bot.yaml` (the trace audit job's steps, `TRACE_AUDIT`, `OBSERVE_OUTPUT`)
-- Test: `scripts/fro-bot-workflow.test.ts`, `scripts/trace-audit-publish.test.ts`
+- Modify: `README.md`, `.github/copilot-instructions.md`, this plan's results
+- Test: none -- docs and a live check
 
 **Approach:**
-- A `Check review citations` step after `Read the goal dispatches`, with `github.token` only, `continue-on-error` and a short timeout; its output becomes `<review_citations>` in the prompt, with a `failed` fallback.
-- `TRACE_AUDIT`: after Dispatches, the agent filters the rows to the confirmed-public list and writes the section: status line, scored and unscored counts, mean to two decimals or `-`, and up to three lowest-scored review links with their scores. It never re-reads the reviews.
-- Amend the handoff's "contains only" sentence and its pin for the counts, mean, scores and review links.
-- Observe: `QUALITY SECTION` after `DISPATCHES SECTION`, and `### Quality` after `### Dispatches` in the skeleton.
+- A branch dispatch before merge: read the five sampled reviews by hand and check each score against the rubric.
 
-**Patterns to follow:** the Dispatches section, its preflight step and its copy rule.
+**Test expectation:** none -- documentation and a live check.
 
-**Test scenarios:**
-- Happy path: the step runs before the agent with only `github.token`, and the prompt carries `<review_citations>`.
-- Happy path: the prompt names the section's figures, its position and the public filter.
-- Edge case: no reviews prints `0` scored, `-` mean and `Status: complete`.
-- Error path: a `failed` report prints `unknown` and sets only the section's status.
-- Integration: a handoff with all four sections under 60,000 bytes passes the publish validation; a `Result:` line inside Quality fails it; the Observe skeleton order and no-leak tests pass; the step timeouts still leave the agent its 30 minutes inside the job's timeout.
-
-**Verification:** the workflow, Observe and publish tests pass.
-
-- [ ] **Unit 3: Live proof**
-
-**Goal:** One branch run shows scores that match a hand check.
-
-**Requirements:** R1-R4
-
-**Dependencies:** Unit 2
-
-**Files:**
-- Modify: this plan's results
-
-**Approach:**
-- A branch dispatch before merge; check each sampled review's citations by hand against its reviewed patch.
-
-**Test expectation:** none -- a live check.
-
-**Verification:** every hand count matches the row, and every linked review is public.
+**Verification:** the hand scores match within one rubric level, and every linked review is public.
 
 ## System-Wide Impact
 
-- **Interaction graph:** the preflight step reads GitHub; the agent writes the section from its rows; Observe copies it.
-- **Unchanged invariants:** the handoff's first four lines, the publisher, the classes, the Dispatches section and the reader gate.
+- **Interaction graph:** the trace step reads GitHub; Observe copies the section.
+- **Unchanged invariants:** the handoff's first four lines, the publisher, the classes and the reader gate.
 
 ## Risks & Dependencies
 
 | Risk | Mitigation |
 |------|------------|
-| A review cites code in prose the parser misses | Such a review reads `no-citations` (unscored), not a low score; the citation forms grow from a sample. |
-| A valid citation backs a wrong finding | Accepted; the check measures citation validity only (origin R19). |
-| The preflight crowds the agent's budget | Its own timeout and `continue-on-error`, as with `dispatch-report`. |
+| A self-graded score is generous | The rubric scores citations against the diff, which the operator can check from the links. |
+| Diffs crowd the step's budget | Five reviews, a 60,000-character cap, and the section's own cutoff. |
+| A review cites files outside the patch on purpose (context) | Declined -- the rubric's middle level covers an uncited finding; the operator reads the lowest scores. |
 
 ## Sources & References
 
 - **Origin document:** docs/brainstorms/2026-11-28-trace-audit-requirements.md
-- Related past work: docs/plans/2026-11-29-002-feat-trace-audit-cross-dispatch-review-plan.md, recorded `active`; this plan reuses its preflight pattern.
+- Related past work: docs/plans/2026-11-29-002-feat-trace-audit-cross-dispatch-review-plan.md, recorded `active`; this plan adds the next section to the same step.

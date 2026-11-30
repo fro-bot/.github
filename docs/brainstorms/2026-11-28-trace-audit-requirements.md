@@ -110,17 +110,17 @@ Observe is the daily pass that already reports, tracks `attention-tracking` issu
 
 1. **Context and cost.** Prompt size per job kind, cache hit rate and cost per run kind, measured by the same step; each prompt trim is a fix with a before and after number. Shipped in #4405.
 2. **Cross-dispatch review.** Follow a goal into each target repository's run to see where agents stall or discard work. Traces carry no correlation ID; the dispatcher records the run ID GitHub returns instead. Shipped in #4409 and #4410.
-3. **Output quality.** A deterministic check of the citations in a daily sample of public PR reviews. See Feature 3: Output Quality below.
+3. **Output quality.** The trace step judges a small daily sample of public PR reviews from GitHub. See Feature 3: Output Quality below.
 
 ### Feature 3: Output Quality
 
-The trace step counts failures; it cannot tell a grounded review from one that cites code it never saw. The traces do not hold the delivered review, so a check reads a sample from GitHub instead, where the review and its patch are both public. The check is deterministic and runs before the agent, so no contributor-written diff reaches the trace-enabled agent.
+The trace step counts failures; it cannot tell a grounded review from a confident wrong one. The traces do not hold the delivered review (the root agent observation's output is empty and the review text lives only in a tool-call argument), so the step judges a sample from GitHub instead, where the review and the diff are both public.
 
-- R15. Each day a no-secret step before the agent takes the newest few `fro-bot` PR reviews submitted in the window on public repositories, and reads each review's body, its inline comments and the patch of the commit it reviewed.
-- R16. It extracts every file and line the review cites and checks each against the reviewed patch. A review's score is its valid citations over its citations. An inline comment is checked on the side of the hunk it is anchored to. A review with no citations, one whose review-time base cannot be established, or one whose patch cannot be read or is too large counts as unscored, never given a number.
-- R17. The agent receives only review links and counts, and appends a `### Quality` section with its own status line: reviews scored and unscored, the mean score, and links to the lowest-scored reviews. It never quotes the review body or the patch.
+- R15. Each day the trace step takes the newest few `fro-bot` PR reviews submitted in the window on confirmed-public repositories, and reads each review's posted body, its inline comments and, while the pull request's head is still the reviewed commit, its diff with `gh`.
+- R16. It scores each review from 0 to 1 against a fixed rubric: every finding cites a file or line in the reviewed patch that supports it, and the verdict follows from the findings. A review whose diff is too large to read in full, or whose body or diff cannot be read, is counted as unscored, never given a number.
+- R17. It appends a `### Quality` section with its own status line: reviews scored and unscored, the mean score, and links to the lowest-scored reviews. It never quotes the review body or the diff.
 - R18. The section never changes the `Result:` line, and Observe copies it as data with no attention key.
-- R19. No Langfuse evaluator, rule or score, and no LLM judge: the review is not in the traces, the rules lack a repository filter, and a judge would put contributor-written diffs in front of the trace-enabled agent. The check measures citation validity, not whether the cited code supports the finding.
+- R19. No Langfuse evaluator, rule or score is used: they would need the review in the traces, a repository filter the rules lack, and a score read that is not public-first.
 
 ### Deferred
 
