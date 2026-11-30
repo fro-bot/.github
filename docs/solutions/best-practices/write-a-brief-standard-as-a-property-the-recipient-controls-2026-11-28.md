@@ -1,6 +1,7 @@
 ---
 title: Write a brief standard as a property the recipient controls
 date: 2026-11-28
+last_updated: 2026-11-30
 category: best-practices
 module: program-domains.json
 problem_type: best_practice
@@ -63,6 +64,13 @@ sentences produced wrong or unmeetable work.
    sweep, which runs without repository skills by design. #4367 fixed only the first, so a second
    counter ([#4369](https://github.com/fro-bot/.github/issues/4369)) followed, and the exception was
    widened in [#4370](https://github.com/fro-bot/.github/pull/4370).
+
+When prose restates a rule from `program-domains.json`, keep its scope qualifier word for word. This
+doc once quoted the checkout standard without "For jobs that run on pull requests, issues or comments",
+and without it the quoted rule also covered push-only jobs that may need the persisted credential. The
+review of [#4388](https://github.com/fro-bot/.github/pull/4388) caught it
+([review](https://github.com/fro-bot/.github/pull/4388#pullrequestreview-6100898973)), and guidance 2
+now carries the qualifier.
 
 ## Why This Matters
 
