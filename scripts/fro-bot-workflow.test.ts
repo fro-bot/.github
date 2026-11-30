@@ -4231,7 +4231,7 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       it('appends after Dispatches with its own status line', () => {
         expect(section).toContain('Append "### Quality" after "### Dispatches". Its first line is its own status line')
         expect(section).toContain(
-          'every status line ends with "; scores are against the current diff": "Status: complete" when the listing was read to the end and every sampled review was scored or counted unscored for the size of its diff or for a head pushed after the review, "Status: partial — <what was not read>" when the body, inline comments, pull request or diff of a sampled review could not be read or the cutoff stopped one, "Status: failed — <the read that failed>" when the listing did not run to the end, or "Status: failed — no read was made" when the classes were not read at all (an unreadable file or registry, or an empty confirmed list)',
+          'every status line ends with "; scores are against the current diff": "Status: complete" when the listing was read to the end and every sampled review was scored or counted unscored for the size of its diff, for a head pushed after the review or for having no verdict, "Status: partial — <what was not read>" when the body, inline comments, pull request or diff of a sampled review could not be read or the cutoff stopped one, "Status: failed — <the read that failed>" when the listing did not run to the end, or "Status: failed — no read was made" when the classes were not read at all (an unreadable file or registry, or an empty confirmed list)',
         )
       })
 
