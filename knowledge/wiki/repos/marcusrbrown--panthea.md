@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/panthea
 created: 2026-09-26
-updated: 2026-11-11
+updated: 2026-11-29
 sources:
   - url: https://github.com/marcusrbrown/panthea
     sha: 33bdaa227bc2bf95ed5141d0488674b92406c0dd
@@ -19,6 +19,9 @@ sources:
   - url: https://github.com/marcusrbrown/panthea
     sha: 9556db85d5d9f648db8f07f0eb0269b900cf0dbc
     accessed: 2026-10-26
+  - url: https://github.com/marcusrbrown/panthea
+    sha: 12182c760dd69194dd9e1b98a0c6ddde9e807cf8
+    accessed: 2026-11-29
 tags:
   - repository-stub
   - no-workflow
@@ -32,6 +35,17 @@ node_id: R_kgDOJt6i0Q
 ---
 
 # marcusrbrown/panthea
+
+## 2026-11-29 — Dependabot queue cleared by one Python pin
+
+The daily oversight pass on 2026-11-28 counted 43 open Dependabot alerts
+(5 critical, 24 high, 14 medium). On 2026-11-29 the open count read zero, and
+43 alerts carried a `fixed_at` on that date. The only default-branch change
+in between was Renovate's security update
+[#252](https://github.com/marcusrbrown/panthea/pull/252) (merged as `12182c7`),
+which moves Pillow to v13 in one file,
+`tools/probes/art-edit/requirements-unfake.txt`. The whole alert queue came
+from that single probe requirements file, not from the Bun/Tauri app tree.
 
 ## 2026-11-11 — Published act evidence and automation trust boundary
 
