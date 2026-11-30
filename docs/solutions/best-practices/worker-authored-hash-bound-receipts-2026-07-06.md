@@ -1,7 +1,7 @@
 ---
 title: When a platform gives no reliable correlation handle, invert poll to a worker-authored hash-bound receipt
 date: 2026-07-06
-last_updated: 2026-11-28
+last_updated: 2026-11-30
 category: best-practices
 module: packages/dispatch/src/dispatch-receipts.ts
 problem_type: best_practice
@@ -138,6 +138,10 @@ runtime allows, and design to the smaller number. Put the
 answer in an artifact that needs no comment (a label), and the reason in the comment the run already
 has. A protocol that exceeds the limit splits the workers into those that refuse, which costs a full
 approval and dispatch per repository, and those that comply by breaking their own rules.
+
+Name a shared state's writers and readers separately: the dispatch approval job and the track job (receipt and
+timeout transitions) write the state marker, and the rollout tracker only reads it
+([#4388 review](https://github.com/fro-bot/.github/pull/4388#pullrequestreview-6100898973)).
 
 ## Related
 
