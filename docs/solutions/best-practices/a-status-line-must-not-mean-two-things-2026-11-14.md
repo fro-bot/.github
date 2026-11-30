@@ -1,7 +1,7 @@
 ---
 title: A status line must not mean two things
 date: 2026-11-14
-last_updated: 2026-11-25
+last_updated: 2026-11-30
 category: best-practices
 module: packages/wiki-ops/src/knowledge-mcp.ts
 problem_type: best_practice
@@ -12,6 +12,7 @@ applies_when:
   - an observability output is read by a person or a script after the run
   - a producer can leave evidence at start that a consumer reads later
   - the fact a reader needs sits in a stream the reader cannot fetch
+  - a report rolls up counts or cost from a backend that discovery may only partly cover
 tags:
   - observability
   - job-summary
@@ -19,6 +20,8 @@ tags:
   - call-log
   - knowledge-mcp
   - renovate-approve
+  - rollup
+  - trace-audit
 ---
 
 # A status line must not mean two things
@@ -39,6 +42,45 @@ The Renovate approver had the same shape. When it holds a ready Renovate PR beca
 6. **Carry the value as data on the row and format it in one place.** `yieldedTo` is set where the row is built (`renovate-approve.ts:135-136`, `:634-638`) and `stdoutRow` appends ` to #<n>`. Nothing parses the detail text. The row prints the number only: a pull request title is free text from the author, and the number is an integer from the open list.
 7. **Test that every other outcome's line is unchanged.** `packages/registry/src/renovate-approve.test.ts:2798-2820` checks that the 19 other outcome codes print `renovate-approve: #<n> <outcome>`, so a reader that matches those rows keeps working.
 8. **Read the live output after the merge.** A live `server started, no calls` line is in run 43509825059: a pull request run, created 2026-11-13T21:20:35Z after the merge of #4219 at 21:17:52Z, printed it at 21:22:19Z. A live `yielded to` row is `renovate-approve: #4217 yielded to #4221` in run 43520124873, 2026-11-13T22:32:54Z; runs such as 43512257282 printed `#4217 yielded` before the change.
+
+## Rollups
+
+A table of counts has the same problem per cell: a `0` can mean "measured zero" or "never measured". The
+reviews of the trace audit's per-job-kind context and cost report
+([#4405](https://github.com/fro-bot/.github/pull/4405)) found four ways a rollup looks complete while it
+undercounts or loses output.
+
+1. **Take each metric's population from the backend that holds the metric.** The report found repository
+   and job pairs from positive Tempo usage series, so a pair with Langfuse generations and no positive
+   Tempo series was never queried, and the report could show a clean zero or an undercount even when every
+   query succeeded
+   ([review](https://github.com/fro-bot/.github/pull/4405#pullrequestreview-6104036635)). A generation
+   counts as a call even when it costs $0
+   ([review](https://github.com/fro-bot/.github/pull/4405#pullrequestreview-6104108592)). The merged report
+   keeps the Tempo discovery and says so: its `Window:` line scopes model calls and cost, including
+   `total`, to the pairs Tempo shows with usage
+   ([approval](https://github.com/fro-bot/.github/pull/4405#pullrequestreview-6104151974)).
+2. **Print `unknown`, not zero, when discovery or a query is partial.** A job kind with no discovered pair
+   prints `-`, and `0` appears only where a Langfuse read for a discovered pair returned zero. A failed,
+   incomplete or cut-off read prints `unknown` in the cell, never a partial sum (the Context and Cost
+   section of the trace-audit prompt in `.github/workflows/fro-bot.yaml`).
+3. **Deduplicate to the unit you measure before a sampling cap.** One attempt can span several traces, so
+   it can appear under several roots and pages. The same earliest generation was sampled twice, which
+   skews the percentiles and takes a slot from another attempt under the 20-sample cap. The prompt keys
+   each root by repository, run ID, job and attempt and skips a root whose attempt was already seen,
+   before that attempt takes a slot
+   ([review](https://github.com/fro-bot/.github/pull/4405#pullrequestreview-6104036635), fixed and
+   confirmed in the
+   [re-review](https://github.com/fro-bot/.github/pull/4405#pullrequestreview-6104102039)).
+4. **Keep an optional section from changing the required output, and state what it cannot prevent.** The
+   class handoff and the cost phase shared one agent invocation, so a cost-phase failure could lose a
+   finished class handoff
+   ([review](https://github.com/fro-bot/.github/pull/4405#pullrequestreview-6104036635)). The merged
+   design appends the section after the class handoff, gives it its own `Status:` line that never changes
+   `Result:`, and bounds it with a cutoff and a per-call cap. A failed audit job can still stop an
+   already-written handoff from reaching Observe. The approving review accepted that: Observe reports the
+   failure, and the missing day neither advances nor resets the streak
+   ([approval](https://github.com/fro-bot/.github/pull/4405#pullrequestreview-6104157483)).
 
 ## Why This Matters
 
