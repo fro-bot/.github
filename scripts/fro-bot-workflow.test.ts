@@ -2526,7 +2526,7 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
   it('adds the paragraph to category 5 after the Detect list, as prompt text only', () => {
     expect(oversight).toContain('STALE DEPENDENCIES')
     expect(oversight.indexOf('STALE DEPENDENCIES')).toBeGreaterThan(oversight.indexOf('Detect:'))
-    expect(stale.length).toBeLessThan(2400)
+    expect(stale.length).toBeLessThan(2800)
   })
 
   it('checks public, non-archived repositories that have a Renovate workflow and configuration', () => {
@@ -2539,14 +2539,25 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
     expect(stale).toContain('contents API')
     expect(stale).toContain('the `fro-bot/agent` action pin')
     expect(stale).toContain('`bfra-me/.github/.github/workflows/renovate.yaml@<sha> # vX` pin')
-    expect(stale).toContain('`gh api repos/<dependency>/releases?per_page=100`')
+    expect(stale).toContain(
+      "`gh api --paginate repos/<dependency>/releases?per_page=100` until the pin's own release is reached",
+    )
+    expect(stale).toContain('if it is never reached, the pin is could-not-check')
     expect(stale).toContain('`published_at`')
   })
 
+  it('drops harness tags before comparing fro-bot/agent releases', () => {
+    expect(stale).toContain(
+      'For `fro-bot/agent`, drop every tag containing `+harness.` before comparing: Renovate never proposes them',
+    )
+  })
+
   it('calls a pin stale after 4 days with no open Renovate PR that names the dependency', () => {
-    expect(stale).toContain('any release newer than it was published more than 4 days ago')
-    expect(stale).toContain('no open Renovate PR in that repository names the dependency in its body or changed files')
-    expect(stale).toContain('a grouped PR counts')
+    expect(stale).toContain('any remaining release newer than it was published more than 4 days ago')
+    expect(stale).toContain(
+      "no open Renovate PR in that repository updates it: its body lists an update of that dependency, or its diff changes that dependency's `uses:` ref",
+    )
+    expect(stale).toContain('a grouped PR counts; an unchanged line in the diff does not')
     expect(stale).toContain('the oldest overdue release with its age in days, the newest release')
   })
 
@@ -2571,7 +2582,10 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
 
   it('counts a failed Renovate run only after 24 hours without a success', () => {
     expect(stale).toContain(
-      'A failed Renovate run counts only when the repository has had no successful Renovate run for 24 hours',
+      "A failed Renovate run counts only when the repository's newest Renovate run failed and no Renovate run has succeeded for 24 hours",
+    )
+    expect(stale).toContain(
+      'A successful Renovate run after the failure resolves that key, with no fix PR needed, because the cause is usually upstream',
     )
     expect(stale).toContain('key: <owner/repo> — renovate-run-failed')
     expect(stale).toContain("the failed run's link")

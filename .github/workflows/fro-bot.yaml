@@ -966,10 +966,14 @@ env:
        configuration. Read its default-branch workflow files with the contents API
        and take two pins: the `fro-bot/agent` action pin and the
        `bfra-me/.github/.github/workflows/renovate.yaml@<sha> # vX` pin. Read
-       `gh api repos/<dependency>/releases?per_page=100` and use `published_at`. A
-       pin is stale when any release newer than it was published more than 4 days
-       ago and no open Renovate PR in that repository names the dependency in its
-       body or changed files (a grouped PR counts). A pin is held on purpose, not
+       `gh api --paginate repos/<dependency>/releases?per_page=100` until the pin's
+       own release is reached, and use `published_at`; if it is never reached, the
+       pin is could-not-check. For `fro-bot/agent`, drop every tag containing
+       `+harness.` before comparing: Renovate never proposes them. A pin is stale
+       when any remaining release newer than it was published more than 4 days ago
+       and no open Renovate PR in that repository updates it: its body lists an
+       update of that dependency, or its diff changes that dependency's `uses:` ref
+       (a grouped PR counts; an unchanged line in the diff does not). A pin is held on purpose, not
        stale, only when the repository's effective Renovate configuration (its own
        file and the presets it extends) excludes the overdue release by a version
        ceiling or a disabled rule for that dependency: list it under Oversight as
@@ -982,9 +986,11 @@ env:
        schedule or rate-limited), `ignored` (a Renovate PR for it was closed without
        merging), `dashboard-stale` (the dashboard was not updated in 7 days),
        `repository-problem` (the dashboard lists a repository problem), else
-       `no-signal`. A failed Renovate run counts only when the repository has had no
-       successful Renovate run for 24 hours: then it is one item ending "key:
-       <owner/repo> — renovate-run-failed" with the failed run's link. A repository
+       `no-signal`. A failed Renovate run counts only when the repository's newest
+       Renovate run failed and no Renovate run has succeeded for 24 hours: then it
+       is one item ending "key: <owner/repo> — renovate-run-failed" with the failed
+       run's link. A successful Renovate run after the failure resolves that key, with
+       no fix PR needed, because the cause is usually upstream. A repository
        whose workflows, configuration, dashboard or releases cannot be read is
        could-not-check, never current. These items follow the attention rules in the
        output section and the PUBLIC-ONLY REPORT RULE; list every qualifying item.
