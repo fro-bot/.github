@@ -1430,18 +1430,14 @@ jobs:
       - name: 🎭 Load Persona
         id: persona
         env:
-          # Set only on pull_request: the persona then comes from the PR's base commit, so a PR that edits it
-          # cannot change its own reviewer's system prompt.
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # The persona rides in the system prompt, so it always comes from the default branch, never from the
+          # checkout (a PR merge ref, or a stacked PR's target). A failed read fails the step; there is no fallback.
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           delimiter="EOF_$(openssl rand -hex 8)"
           {
             echo "content<<$delimiter"
-            if [ -n "$BASE_SHA" ]; then
-              git show "$BASE_SHA:persona/fro-bot-persona.md"
-            else
-              cat persona/fro-bot-persona.md
-            fi
+            git show "origin/$DEFAULT_BRANCH:persona/fro-bot-persona.md"
             echo "$delimiter"
           } >> "$GITHUB_OUTPUT"
 
@@ -1500,8 +1496,8 @@ jobs:
           opencode-config: ${{ steps.knowledge-mcp.outputs.opencode-config }}
           repo-skills: 'true'
           # Standing context rides in the system prompt of the root session; `prompt` carries the task. Only
-          # static text and the persona go here (on pull_request the persona comes from the PR's base commit,
-          # not the PR's own files); never event payloads.
+          # static text and the persona go here (the persona is always read from the default branch, never the
+          # checkout); never event payloads.
           system-prompt-append: |
             <persona>
             ${{ env.PERSONA }}

@@ -4927,15 +4927,14 @@ describe('fro-bot.yaml content job carries its standing context in system-prompt
     for (const sentence of advisory) expect(flat(prompt)).not.toContain(sentence)
   })
 
-  it('reads the persona from the PR base commit on pull_request, so a PR cannot edit its own reviewer prompt', () => {
+  it('reads the persona from the default branch on every event, with no checkout fallback', () => {
     const personaStep = froBotParsed.jobs['fro-bot']?.steps?.find(candidate => candidate.id === 'persona')
 
-    expect(personaStep?.env?.BASE_SHA).toBe('$' + '{{ github.event.pull_request.base.sha }}')
+    expect(personaStep?.env?.DEFAULT_BRANCH).toBe('$' + '{{ github.event.repository.default_branch }}')
     const script = String(personaStep?.run ?? '')
-    expect(script).toContain('if [ -n "$BASE_SHA" ]; then')
-    expect(script).toContain('git show "$BASE_SHA:persona/fro-bot-persona.md"')
-    expect(script).toContain('cat persona/fro-bot-persona.md')
-    expect(script.indexOf('git show')).toBeLessThan(script.indexOf('cat persona/'))
+    expect(script).toContain('git show "origin/$DEFAULT_BRANCH:persona/fro-bot-persona.md"')
+    expect(script).not.toContain('cat persona/')
+    expect(script).not.toContain('BASE_SHA')
   })
 
   it('keeps event-derived and per-run text in the prompt, out of the append', () => {
