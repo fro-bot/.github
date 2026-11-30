@@ -257,7 +257,9 @@ describe.each(CALLERS)('knowledge MCP caller $workflow / $job', caller => {
   )
 
   it.each(caller.agentSteps)('agent step %s names the right tools in its prompt', id => {
-    const prompt = String(steps.find(step => step.id === id)?.with?.prompt ?? '')
+    const withInputs = steps.find(step => step.id === id)?.with
+    // The survey names its tools in system-prompt-append; the agent reads that alongside the prompt.
+    const prompt = `${String(withInputs?.['system-prompt-append'] ?? '')}\n${String(withInputs?.prompt ?? '')}`
 
     if (caller.prompt === 'survey') {
       expect(prompt).toContain('knowledge_wiki_search')

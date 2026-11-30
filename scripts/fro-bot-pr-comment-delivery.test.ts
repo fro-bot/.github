@@ -59,7 +59,7 @@ const flat = (text: string): string => text.replaceAll(/\s+/g, ' ')
 const expressionStart = '$' + '{{'
 const noteReference = `${expressionStart} env.DELIVERY_NOTE }}`
 
-/** The agent prompt as the `fro-bot` job renders it for one trigger: DELIVERY_NOTE evaluated, then spliced in. */
+/** What the agent reads from the `fro-bot` job for one trigger: the append, then the prompt with DELIVERY_NOTE spliced in. */
 function renderContentPrompt(eventName: string, issue?: Record<string, unknown>): string {
   const step = agentStep('fro-bot')
   const expression = String(step?.env?.DELIVERY_NOTE ?? '')
@@ -69,7 +69,9 @@ function renderContentPrompt(eventName: string, issue?: Record<string, unknown>)
   const note = String(evaluateExpressionValue(inner, context) ?? '')
   const prompt = String(step?.with?.prompt ?? '')
   if (!prompt.includes(noteReference)) throw new TypeError('agent prompt does not embed env.DELIVERY_NOTE')
-  return flat(prompt.replace(noteReference, () => note))
+  // The agent sees the system-prompt-append text (persona, persistence block) ahead of the prompt.
+  const append = String(step?.with?.['system-prompt-append'] ?? '')
+  return flat(`${append}\n${prompt.replace(noteReference, () => note)}`)
 }
 
 const pullRequestIssue = {number: 7, pull_request: {url: 'https://api.github.com/repos/fro-bot/.github/pulls/7'}}
