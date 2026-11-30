@@ -6,15 +6,15 @@ import {parse} from 'yaml'
 interface WorkflowDocument {
   env: Record<string, string>
   jobs: {
-    'fro-bot-observe': {steps: {id?: string; env?: {TASK_PROMPT?: string}}[]}
+    'fro-bot-observe': {steps: {id?: string; env?: {TASK_PROMPT?: string; STANDING_RULES?: string}}[]}
   }
 }
 
 // The daily-pass prompt used to be one monolithic SCHEDULE_PROMPT env entry.
 // It is now split across fro-bot-remediate (categories 1–4) and
 // fro-bot-observe (categories 5–8 + the daily report). The observe agent step
-// renders six env blocks through format(); this suite composes all six, in the
-// order that template names them, so no block it asserts on can be missing.
+// renders six env blocks through two format() calls; this suite composes all six so
+// no block it asserts on can be missing.
 function assertFroBotWorkflow(value: unknown): asserts value is WorkflowDocument {
   const doc = value as Partial<WorkflowDocument> | null
   const env: unknown = doc?.env
@@ -30,16 +30,19 @@ function assertFroBotWorkflow(value: unknown): asserts value is WorkflowDocument
 }
 
 function composeObserveBlocks(doc: WorkflowDocument): string {
-  const taskPrompt = doc.jobs['fro-bot-observe'].steps.find(step => step.id === 'fro-bot-agent')?.env?.TASK_PROMPT
-  const names = /format\('[^']*',([^)]*)\)/.exec(taskPrompt ?? '')?.[1]
-  if (names === undefined) throw new TypeError('observe TASK_PROMPT has no format() call')
-  return names
-    .split(',')
-    .map(arg => {
-      const name = arg.trim().replace(/^env\./, '')
-      const block = doc.env[name]
-      if (block === undefined) throw new TypeError(`env.${name} is not defined`)
-      return block
+  // Six blocks reach the agent: three through TASK_PROMPT's format() and, on the daily pass, the three shared
+  // ones through STANDING_RULES (system-prompt-append).
+  const agentEnv = doc.jobs['fro-bot-observe'].steps.find(step => step.id === 'fro-bot-agent')?.env
+  return (['TASK_PROMPT', 'STANDING_RULES'] as const)
+    .flatMap(key => {
+      const names = /format\('[^']*',([^)]*)\)/.exec(agentEnv?.[key] ?? '')?.[1]
+      if (names === undefined) throw new TypeError(`observe ${key} has no format() call`)
+      return names.split(',').map(arg => {
+        const name = arg.trim().replace(/^env\./, '')
+        const block = doc.env[name]
+        if (block === undefined) throw new TypeError(`env.${name} is not defined`)
+        return block
+      })
     })
     .join('')
 }

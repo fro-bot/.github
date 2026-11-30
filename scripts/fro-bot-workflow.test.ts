@@ -284,12 +284,30 @@ describe('fro-bot.yaml: prompt bound to output-mode', () => {
   it('both jobs share HARD_BOUNDARIES, AGENT_NOTES, and SHARED_RULES', () => {
     const remediateAgentStep = remediateJob?.steps?.find(step => step.id === 'fro-bot-agent')
     const observeAgentStep = observeJob?.steps?.find(step => step.id === 'fro-bot-agent')
-    const remediateTaskPrompt = String(remediateAgentStep?.env?.TASK_PROMPT ?? '')
-    const observeTaskPrompt = String(observeAgentStep?.env?.TASK_PROMPT ?? '')
+    const remediateStanding = String(remediateAgentStep?.env?.STANDING_RULES ?? '')
+    const observeStanding = String(observeAgentStep?.env?.STANDING_RULES ?? '')
     const sharedNames = ['env.SHARED_RULES', 'env.HARD_BOUNDARIES', 'env.AGENT_NOTES']
     for (const shared of sharedNames) {
-      expect(remediateTaskPrompt).toContain(shared)
-      expect(observeTaskPrompt).toContain(shared)
+      expect(remediateStanding).toContain(shared)
+      expect(observeStanding).toContain(shared)
+      // They ride in system-prompt-append now, so the task prompt must not repeat them.
+      expect(String(remediateAgentStep?.env?.TASK_PROMPT ?? '')).not.toContain(shared)
+      expect(String(observeAgentStep?.env?.TASK_PROMPT ?? '')).not.toContain(shared)
+    }
+  })
+
+  it('both jobs gate the shared rules on the same no-custom-prompt condition as the daily-pass task', () => {
+    for (const job of [remediateJob, observeJob]) {
+      const step = job?.steps?.find(candidate => candidate.id === 'fro-bot-agent')
+      const standing = String(step?.env?.STANDING_RULES ?? '')
+      expect(standing).toContain(
+        "!((github.event_name == 'workflow_dispatch' && github.event.inputs.prompt) || inputs.prompt)",
+      )
+      expect(String(step?.env?.TASK_PROMPT ?? '')).toMatch(
+        /\(github\.event_name == 'workflow_dispatch' && github\.event\.inputs\.prompt\)\s+\|\| inputs\.prompt\s+\|\| format\(/,
+      )
+      expect(String(step?.with?.['system-prompt-append'] ?? '')).toContain('env.STANDING_RULES')
+      expect(String(step?.with?.prompt ?? '')).not.toContain('env.STANDING_RULES')
     }
   })
 })
@@ -401,7 +419,10 @@ describe('fro-bot.yaml prompt content: delivery-mode instructions land in the ri
     const observeIntro = env.OBSERVE_INTRO ?? ''
     expect(observeIntro).toContain('write it directly into knowledge/wiki/**')
     const agentStep = froBotParsed.jobs['fro-bot-observe']?.steps?.find(step => step.id === 'fro-bot-agent')
-    expect(String(agentStep?.with?.prompt ?? '').replaceAll(/\s+/g, ' ')).toContain('update only `knowledge/wiki/**`')
+    // The persistence block rides in system-prompt-append, not the prompt.
+    expect(String(agentStep?.with?.['system-prompt-append'] ?? '').replaceAll(/\s+/g, ' ')).toContain(
+      'update only `knowledge/wiki/**`',
+    )
   })
 
   it('the daily report is named consistently — no stale Daily Org Oversight Report in category text', () => {
@@ -483,7 +504,13 @@ const composeDailyPassPrompt = (jobName: 'fro-bot-observe' | 'fro-bot-remediate'
     reference: '$' + `{{ env.${name} }}`,
     value: renderStepEnvTemplate(String(step?.env?.[name] ?? '')),
   }))
-  let rendered = prompt
+  // The daily pass's standing context rides in system-prompt-append; the agent sees it alongside the prompt.
+  const standing = renderFormatExpression(String(step?.env?.STANDING_RULES ?? ''), froBotParsed.env ?? {})
+  const append = String(step?.with?.['system-prompt-append'] ?? '').replace(
+    '$' + '{{ env.STANDING_RULES }}',
+    () => standing,
+  )
+  let rendered = `${append}\n${prompt}`
     .replace(reference, () => task)
     .replace(runUrlReference, () => renderStepEnvTemplate(String(step?.env?.RUN_URL ?? '')))
   for (const {reference: traceReference, value} of traceReferences) {
@@ -858,12 +885,13 @@ describe('fro-bot.yaml observe prompt: live, actionable Needs Human Attention li
 })
 
 /** The env keys, in order, that the observe job's TASK_PROMPT format() renders. */
-const renderedObserveBlocks = (): string[] => {
-  const step = froBotParsed.jobs['fro-bot-observe']?.steps?.find(candidate => candidate.id === 'fro-bot-agent')
-  const match = /format\('[^']*',([^)]*)\)/.exec(String(step?.env?.TASK_PROMPT ?? ''))
-  if (match?.[1] === undefined) throw new TypeError('observe TASK_PROMPT has no format() call')
-  return match[1].split(',').map(arg => arg.trim().replace(/^env\./, ''))
-}
+const renderedObserveBlocks = (): string[] =>
+  ['TASK_PROMPT', 'STANDING_RULES'].flatMap(key => {
+    const step = froBotParsed.jobs['fro-bot-observe']?.steps?.find(candidate => candidate.id === 'fro-bot-agent')
+    const match = /format\('[^']*',([^)]*)\)/.exec(String(step?.env?.[key] ?? ''))
+    if (match?.[1] === undefined) throw new TypeError(`observe ${key} has no format() call`)
+    return match[1].split(',').map(arg => arg.trim().replace(/^env\./, ''))
+  })
 
 describe('fro-bot.yaml observe prompt: one public-only rule for the whole report', () => {
   const env = froBotParsed.env as Record<string, string>
@@ -886,11 +914,11 @@ describe('fro-bot.yaml observe prompt: one public-only rule for the whole report
 
     expect(blocks).toEqual([
       'OBSERVE_INTRO',
-      'SHARED_RULES',
       'OBSERVE_CATEGORIES',
+      'OBSERVE_OUTPUT',
+      'SHARED_RULES',
       'HARD_BOUNDARIES',
       'AGENT_NOTES',
-      'OBSERVE_OUTPUT',
     ])
     for (const name of blocks) expect(composed).toContain(flat(env[name] ?? '').trim())
     // A block under a key the template never reads is dropped silently.
@@ -962,7 +990,7 @@ describe('fro-bot.yaml: Remediate reports learnings in its handoff comment, Obse
   const observe = flat(composeObservePrompt())
   const observeDuty = observe.slice(
     observe.indexOf('REMEDIATION LEARNINGS'),
-    observe.indexOf('DEDUPLICATION (applies to ALL categories)', observe.indexOf('REMEDIATION LEARNINGS')),
+    observe.indexOf('CATEGORIES (work in order)', observe.indexOf('REMEDIATION LEARNINGS')),
   )
 
   describe('the composed Remediate prompt', () => {
@@ -2066,7 +2094,8 @@ describe('fro-bot.yaml agent prompts leave knowledge/index.md to the trusted ing
     const step = froBotParsed.jobs[jobName]?.steps?.find(candidate =>
       (candidate.uses ?? '').startsWith('fro-bot/agent@'),
     )
-    return String(step?.with?.prompt ?? '')
+    // The agent sees the system-prompt-append text alongside the prompt.
+    return `${String(step?.with?.['system-prompt-append'] ?? '')}\n${String(step?.with?.prompt ?? '')}`
   }
   const promptTexts: [string, string][] = [
     ['the observe intro', String(env.OBSERVE_INTRO ?? '')],
@@ -4315,7 +4344,7 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
   const output = flat(env.OBSERVE_OUTPUT ?? '')
   const lookup = observe.slice(
     observe.indexOf('TRACE FINDINGS LOOKUP'),
-    observe.indexOf('DEDUPLICATION (applies to ALL'),
+    observe.indexOf('CATEGORIES (work in order)', observe.indexOf('TRACE FINDINGS LOOKUP')),
   )
   const open = '$' + '{{'
   const observeAgent = froBotParsed.jobs['fro-bot-observe']?.steps?.find(step => step.id === 'fro-bot-agent')

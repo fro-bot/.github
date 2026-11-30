@@ -92,7 +92,9 @@ function collectAgentJobs(jobs: Record<string, WorkflowJob>): AgentJobWiring[] {
     if (agentStep === undefined) {
       continue
     }
-    wirings.push({jobKey, prompt: String(agentStep.with?.prompt ?? ''), env: agentStep.env ?? {}})
+    // The agent sees the system-prompt-append text (standing context) alongside the prompt.
+    const append = String(agentStep.with?.['system-prompt-append'] ?? '')
+    wirings.push({jobKey, prompt: `${append}\n${String(agentStep.with?.prompt ?? '')}`, env: agentStep.env ?? {}})
   }
   return wirings
 }
