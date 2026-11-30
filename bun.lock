@@ -20,7 +20,7 @@
         "eslint": "10.15.0",
         "eslint-config-prettier": "10.1.1",
         "eslint-plugin-erasable-syntax-only": "0.7.1",
-        "eslint-plugin-node-dependencies": "2.3.0",
+        "eslint-plugin-node-dependencies": "2.4.0",
         "eslint-plugin-prettier": "5.5.0",
         "jiti": "2.7.0",
         "prettier": "3.10.0",
@@ -755,7 +755,7 @@
 
     "eslint-plugin-n": ["eslint-plugin-n@18.5.0", "", { "dependencies": { "@eslint-community/eslint-utils": "^4.5.0", "enhanced-resolve": "^5.17.1", "eslint-plugin-es-x": "^7.8.0", "get-tsconfig": "^4.8.1", "globals": "^15.11.0", "globrex": "^0.1.2", "ignore": "^5.3.2", "js-yaml": "^5.4.1", "semver": "^7.6.3" }, "peerDependencies": { "eslint": ">=8.57.1", "ts-declaration-location": "^1.0.6", "typescript": ">=5.0.0" }, "optionalPeers": ["ts-declaration-location", "typescript"] }, "sha512-M7uF6MTN/An+AXqvyIbXq7npJIZOkd5eKo8iMMvWrcDVNyZVdA6TF2lw01aKQfCEidRfpnR78GhAjZorlXNHiw=="],
 
-    "eslint-plugin-node-dependencies": ["eslint-plugin-node-dependencies@2.3.0", "", { "dependencies": { "eslint-json-compat-utils": "^0.2.2", "jsonc-eslint-parser": "^3.1.0", "npm-package-arg": "^13.0.2", "package-json": "^10.0.1", "synckit": "^0.12.0", "undici": "^7.22.0", "verkit": "^0.5.0" }, "peerDependencies": { "eslint": ">=9.38.0" } }, "sha512-BWwUPiDmzQN23ShrAzQcYNWB8/KLiLJ7RS2GJApCqFEPjqWGmAnZw5/hn9dm2tGLTynQRIYqKPT3sV2fjaIJtg=="],
+    "eslint-plugin-node-dependencies": ["eslint-plugin-node-dependencies@2.4.0", "", { "dependencies": { "eslint-json-compat-utils": "^0.2.2", "jsonc-eslint-parser": "^3.1.0", "npm-package-arg": "^13.0.2", "package-json": "^10.0.1", "synckit": "^0.12.0", "undici": "^7.22.0", "verkit": "^0.5.0" }, "peerDependencies": { "eslint": ">=9.38.0" } }, "sha512-EdDfzkm04UHWERCfIkszzxH1KTF5+0mUtSjQ0nVdh5Vd6SFDb2uidpZ2dJbLmTWsY9KneBHxUu2fwAPFinSHNg=="],
 
     "eslint-plugin-perfectionist": ["eslint-plugin-perfectionist@5.14.0", "", { "dependencies": { "@typescript-eslint/types": "^8.72.2", "@typescript-eslint/utils": "^8.72.2", "natural-orderby": "^5.0.0" }, "peerDependencies": { "eslint": "^8.45.0 || ^9.0.0 || ^10.0.0" }, "optionalPeers": ["eslint"] }, "sha512-z8mINHD3a4lMwtCuBJ5d5oZjfKwFjWF1gVKXxnUr04beCFwFYQP4TWd+182Mnk038n5Wc+LtSuvQMpbnPvdVSg=="],
 
