@@ -2534,7 +2534,7 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
   it('adds the paragraph to category 5 after the Detect list, as prompt text only', () => {
     expect(oversight).toContain('STALE DEPENDENCIES')
     expect(oversight.indexOf('STALE DEPENDENCIES')).toBeGreaterThan(oversight.indexOf('Detect:'))
-    expect(stale.length).toBeLessThan(2800)
+    expect(stale.length).toBeLessThan(3400)
   })
 
   it('checks public, non-archived repositories that have a Renovate workflow and configuration', () => {
@@ -2578,11 +2578,29 @@ describe('fro-bot.yaml stale-dependency check in Oversight', () => {
   })
 
   it('names one reason from the closed list, in order', () => {
-    const reasons = ['`pending`', '`ignored`', '`dashboard-stale`', '`repository-problem`', '`no-signal`']
-    const positions = reasons.map(reason => stale.indexOf(reason))
+    const reasons = [
+      '`config-invalid`',
+      '`pending`',
+      '`ignored`',
+      '`dashboard-stale`',
+      '`repository-problem`',
+      '`no-signal`',
+    ]
+    const list = stale.slice(stale.indexOf('one reason, the first that applies'))
+    const positions = reasons.map(reason => list.indexOf(reason))
 
+    expect(list.length).toBeLessThan(stale.length)
     expect(positions.every(position => position >= 0)).toBe(true)
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
+    expect(stale).toContain(
+      '`config-invalid` (the confirmed rejection above; Renovate then skips the repository on every run; link that issue)',
+    )
+    expect(stale).toContain(
+      'Before judging holds, list the repository\'s open issues to the end: an open issue titled exactly "Action Required: Fix Renovate Configuration" opened by the account that authors its Renovate PRs confirms Renovate rejected the configuration',
+    )
+    expect(stale).toContain(
+      'every stale pin there takes `config-invalid` with no hold, dashboard or effective-configuration read needed. An incomplete issue list is could-not-check',
+    )
     expect(stale).toContain('`dashboard-stale` (the dashboard was not updated in 7 days)')
     expect(stale).toContain('`ignored` (a Renovate PR for it was closed without merging)')
     expect(stale).toContain('key: <owner/repo> — stale-pin:<dependency>')

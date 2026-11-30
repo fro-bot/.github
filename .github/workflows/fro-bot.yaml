@@ -973,7 +973,13 @@ env:
        when any remaining release newer than it was published more than 4 days ago
        and no open Renovate PR in that repository updates it: its body lists an
        update of that dependency, or its diff changes that dependency's `uses:` ref
-       (a grouped PR counts; an unchanged line in the diff does not). A pin is held on purpose, not
+       (a grouped PR counts; an unchanged line in the diff does not). Before
+       judging holds, list the repository's open issues to the end: an open issue
+       titled exactly "Action Required: Fix Renovate Configuration" opened by the
+       account that authors its Renovate PRs confirms Renovate rejected the
+       configuration, and every stale pin there takes `config-invalid` with no hold,
+       dashboard or effective-configuration read needed. An incomplete issue list is
+       could-not-check. Otherwise a pin is held on purpose, not
        stale, only when the repository's effective Renovate configuration (its own
        file and the presets it extends) excludes the overdue release by a version
        ceiling or a disabled rule for that dependency: list it under Oversight as
@@ -982,6 +988,8 @@ env:
        Each stale pin is one attention item ending "key: <owner/repo> —
        stale-pin:<dependency>". It names the pin, the oldest overdue release with
        its age in days, the newest release, and one reason, the first that applies:
+       `config-invalid` (the confirmed rejection above; Renovate then skips the
+       repository on every run; link that issue),
        `pending` (the Dependency Dashboard lists the update as pending, awaiting
        schedule or rate-limited), `ignored` (a Renovate PR for it was closed without
        merging), `dashboard-stale` (the dashboard was not updated in 7 days),
