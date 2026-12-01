@@ -35,6 +35,12 @@ export interface ProgramEntry {
    * routing) before the program's own ask. Only a program with a domain has Part 0; names compare ignoring case.
    */
   readonly part0?: readonly string[]
+  /**
+   * One standard of the domain brief this program holds, as `<area>[<index>]` (an area of the brief and a position in its
+   * standards, e.g. `security[0]`). Only a program with a domain has one; without it the program holds the whole brief.
+   * Whether the area and the index exist is checked against the brief at its pinned commit, not here.
+   */
+  readonly standard?: string
 }
 
 export interface ProgramTrackers {
@@ -101,11 +107,21 @@ function parsePart0(value: unknown, at: string, hasDomain: boolean, repos: reado
   return names
 }
 
+/**
+ * The area and the position a standard reference names, or undefined when the text is not `<area>[<index>]`: an area is
+ * letters and digits starting with a letter, the index a number with no leading zero and at most three digits.
+ */
+export function parseStandardRef(value: unknown): {area: string; index: number} | undefined {
+  if (typeof value !== 'string') return undefined
+  const match = /^([a-z][a-z\d]*)\[(0|[1-9]\d{0,2})\]$/i.exec(value)
+  return match === null ? undefined : {area: match[1] ?? '', index: Number(match[2])}
+}
+
 function parseEntry(raw: unknown, index: number): ProgramEntry {
   const at = `programs[${index}]`
   if (!isRecord(raw)) throw new Error(`${at} must be an object`)
 
-  const {key, issue, project, operator, evidence, repos, domain, part0} = raw
+  const {key, issue, project, operator, evidence, repos, domain, part0, standard} = raw
   if (!matches(/^[a-z0-9][a-z0-9-]*$/, key)) throw new Error(`${at}.key is invalid`)
   if (!matches(/^[\w.-]+\/[\w.-]+#[1-9]\d*$/, issue)) throw new Error(`${at}.issue is invalid`)
 
@@ -133,9 +149,16 @@ function parseEntry(raw: unknown, index: number): ProgramEntry {
   const confirmed = repos === undefined ? undefined : parseRepos(repos, `${at}.repos`)
   const withRepos = confirmed === undefined ? base : {...base, repos: confirmed}
   const withDomain = domain === undefined ? withRepos : {...withRepos, domain}
-  return part0 === undefined
-    ? withDomain
-    : {...withDomain, part0: parsePart0(part0, `${at}.part0`, domain !== undefined, confirmed ?? [])}
+  const withPart0 =
+    part0 === undefined
+      ? withDomain
+      : {...withDomain, part0: parsePart0(part0, `${at}.part0`, domain !== undefined, confirmed ?? [])}
+  if (standard === undefined) return withPart0
+  if (typeof standard !== 'string' || parseStandardRef(standard) === undefined) {
+    throw new Error(`${at}.standard is invalid`)
+  }
+  if (domain === undefined) throw new Error(`${at}.standard needs a domain`)
+  return {...withPart0, standard}
 }
 
 /**

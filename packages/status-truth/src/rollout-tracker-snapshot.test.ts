@@ -5191,6 +5191,51 @@ describe('a domain program: part issues with the brief', () => {
       expect(result.domain.part0_unreadable).toEqual([])
     })
 
+    describe('a program that holds one standard of the brief', () => {
+      const BRIEF = {
+        security: ['Pull request jobs set persist-credentials: false', 'Workflows pin actions to a commit'],
+        automation: ['Agent steps load repo skills'],
+        developerExperience: ['The repository has an AGENTS.md'],
+        exceptions: [],
+      }
+      const withStandard = (standard: string): Pick<DomainRun, 'configPath' | 'domains'> => ({
+        configPath: domainConfig({standard}),
+        domains: domainsText(undefined, 'harness-tools', BRIEF),
+      })
+
+      it('writes an ask that names only that standard of the brief at the pinned commit', () => {
+        const [batch] = batchesOf(preflight({...allCards(), ...withStandard('security[1]')}))
+
+        expect(batch?.error).toBeNull()
+        expect(batch?.checklist).toContain(
+          'bring this repository up to one standard of its domain brief, security[1]: "Workflows pin actions to a commit". Nothing else in the brief is part of this ask.',
+        )
+        expect(batch?.checklist).not.toContain('the brief of its domain')
+        expect(batch?.checklist).not.toContain('persist-credentials')
+        expect(batch?.body).toContain('This program holds one standard of the brief, `security[1]`')
+      })
+
+      it('writes the whole-brief ask when the program holds none', () => {
+        const [batch] = batchesOf(preflight({...allCards(), domains: domainsText(undefined, 'harness-tools', BRIEF)}))
+
+        expect(batch?.checklist).toContain('bring this repository up to the brief of its domain.')
+        expect(batch?.checklist).not.toContain('one standard of its domain brief')
+      })
+
+      it.each([
+        ['an area the brief does not have', 'networking[0]', 'the standard names an area the brief does not have'],
+        ['the exceptions list', 'exceptions[0]', 'the standard names an area the brief does not have'],
+        ['an index past the end of its area', 'security[2]', 'the standard is out of range'],
+        ['an index far past the end of its area', 'security[5]', 'the standard is out of range'],
+      ])('stops the program like any brief error when the standard is %s', (_name, standard, error) => {
+        const result = preflight({...allCards(), ...withStandard(standard)})
+
+        expect(result.domain).toMatchObject({brief_commit: null, brief_error: error, goal_batches: [], part_issues: []})
+        expect(result.bootstrap_repos).toEqual([])
+        expect(result.reason).toContain(`; domain brief error: ${error}`)
+      })
+    })
+
     it('prints every field of a batch, in a fixed order, with the texts ready to write', () => {
       const [batch] = batchesOf(preflight(allCards()))
 

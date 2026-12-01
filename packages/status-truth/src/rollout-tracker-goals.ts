@@ -116,6 +116,11 @@ export interface GoalPlanInput {
   readonly domain: string
   readonly tracker: {readonly repo: string; readonly number: number}
   readonly brief: {readonly commit: string; readonly url: string}
+  /**
+   * The one standard of the brief the program holds, as the reference the config names and the text read from the brief
+   * at today's pinned commit. Absent for a program that holds the whole brief, whose output is then what it always was.
+   */
+  readonly standard?: {readonly ref: string; readonly text: string}
   /** The program's repos that are eligible and public now, in config order. */
   readonly eligible: readonly ConfirmedRepo[]
   /** The lower-cased names of the repos whose first ask is Part 0. */
@@ -208,7 +213,12 @@ function batchName(candidate: Candidate): string {
 function askText(input: GoalPlanInput, parity: boolean): string {
   const trackerUrl = `https://github.com/${input.tracker.repo}/issues/${input.tracker.number}`
   const lead = `Program ${input.program}, domain ${input.domain}, tracked at ${trackerUrl}: ${parity ? 'Part 0 has merged in this repository, so the parity ask follows. ' : ''}`
-  return `${lead}bring this repository up to the brief of its domain. Check the brief against your AGENTS.md and this repository's current state, and answer by applying one label on your part issue (part-accepted, part-declined or part-countered) before you change anything; post no comment on the part issue. Your run posts one comment, the receipt on the coordination issue, and for a decline or a counter its summary gives the reason. Start work only after you have accepted, and never override your own repository's rules`
+  // A program that holds one standard asks for that standard alone: the approval covers exactly what the line says.
+  const scope =
+    input.standard === undefined
+      ? 'bring this repository up to the brief of its domain. Check the brief'
+      : `bring this repository up to one standard of its domain brief, ${input.standard.ref}: "${input.standard.text}". Nothing else in the brief is part of this ask. Check that standard`
+  return `${lead}${scope} against your AGENTS.md and this repository's current state, and answer by applying one label on your part issue (part-accepted, part-declined or part-countered) before you change anything; post no comment on the part issue. Your run posts one comment, the receipt on the coordination issue, and for a decline or a counter its summary gives the reason. Start work only after you have accepted, and never override your own repository's rules`
 }
 
 function checklistLine(input: GoalPlanInput, repo: ConfirmedRepo, partIssue: number, parity: boolean): string {
@@ -228,6 +238,12 @@ function goalBody(
     `This goal carries the part of program \`${input.program}\` that belongs to ${repos.map(repo => `\`${repo.nameWithOwner}\``).join(', ')}. The program is tracked at ${trackerUrl} and runs in the domain \`${input.domain}\`.`,
     '',
     `Brief: [\`program-domains.json@${input.brief.commit}#${input.domain}\`](${input.brief.url}). Each checklist line is pinned to that commit, and the operator's approval covers exactly what it says. A later change to the brief applies only to a later goal.`,
+    ...(input.standard === undefined
+      ? []
+      : [
+          '',
+          `This program holds one standard of the brief, \`${input.standard.ref}\`, and not the rest of the brief.`,
+        ]),
     ...(part0Pr === null ? [] : ['', `Part 0 merged in ${part0Pr}.`]),
     ...(revision === null
       ? []
@@ -482,13 +498,18 @@ function buildBatch(
     checklistLine(pinned, repo, input.partIssues.get(repo.nameWithOwner.toLowerCase()) ?? 0, parity),
   )
   const tooLong = lines.some(line => line.slice(line.indexOf(': ') + 2).length > MAX_PROMPT_LENGTH)
+  // The standard's text is read at today's brief commit, so a checklist for a goal created at an older commit would
+  // quote text that is not at the commit its line pins. Such a checklist is not written.
+  const standardMoved = input.standard !== undefined && !state.checklist && state.commit !== input.brief.commit
   const error =
     state.waiting ??
-    (tooLong
-      ? 'the checklist line is over the dispatch prompt limit'
-      : candidate.repos.length > MAX_ITEMS_PER_GOAL
-        ? 'the batch has more repos than one goal may carry'
-        : null)
+    (standardMoved
+      ? 'the brief changed since the goal was created, so its standard cannot be pinned to the goal'
+      : tooLong
+        ? 'the checklist line is over the dispatch prompt limit'
+        : candidate.repos.length > MAX_ITEMS_PER_GOAL
+          ? 'the batch has more repos than one goal may carry'
+          : null)
   return {
     batch: state.name,
     marker,

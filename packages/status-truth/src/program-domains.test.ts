@@ -10,6 +10,7 @@ import {
   findIneligibleDomainRepos,
   loadProgramDomains,
   parseProgramDomains,
+  resolveStandard,
   selectDomain,
   type RegistryRepo,
 } from './program-domains.ts'
@@ -472,6 +473,70 @@ describe('selectDomain', () => {
   })
 })
 
+describe('resolveStandard', () => {
+  const domain = selectDomain(
+    parseProgramDomains(
+      configText(
+        validDomain({
+          brief: validBrief({
+            security: ['First security standard', 'Second security standard'],
+            automation: [],
+            exceptions: [{nameWithOwner: 'fro-bot/space-bus', reason: 'An exception, not a standard'}],
+          }),
+        }),
+      ),
+    ),
+    'harness-tools',
+  )
+
+  it.each([
+    ['security[0]', 'First security standard'],
+    ['security[1]', 'Second security standard'],
+    ['developerExperience[0]', 'The repository has an AGENTS.md'],
+  ])('returns the text of the entry %s names', (ref, text) => {
+    expect(resolveStandard(domain, ref)).toBe(text)
+  })
+
+  it.each([
+    ['an area the brief does not have', 'networking[0]'],
+    ['the exceptions list, which holds no standards', 'exceptions[0]'],
+    ['an inherited property of the brief object', 'constructor[0]'],
+    ['an area whose spelling differs in case', 'Security[0]'],
+  ])('fails with a fixed message for %s', (_name, ref) => {
+    expect(() => resolveStandard(domain, ref)).toThrow(new Error('the standard names an area the brief does not have'))
+  })
+
+  it('fails with a fixed message for an area that has no standards', () => {
+    expect(() => resolveStandard(domain, 'automation[0]')).toThrow(new Error('the standard is out of range'))
+  })
+
+  it('fails with a fixed message for an index past the end of its area', () => {
+    expect(() => resolveStandard(domain, 'security[2]')).toThrow(new Error('the standard is out of range'))
+  })
+
+  it.each([
+    ['a line break', 'First line\nsecond line'],
+    ['a tab', 'First\tsecond'],
+    ['the name of the domain file, which a dispatch prompt may mention once', 'Read program-domains.json first'],
+  ])(
+    'fails with a fixed message for a standard whose text holds %s, because a checklist line cannot carry it',
+    (_name, text) => {
+      const odd = selectDomain(
+        parseProgramDomains(configText(validDomain({brief: validBrief({security: [text]})}))),
+        'harness-tools',
+      )
+
+      expect(() => resolveStandard(odd, 'security[0]')).toThrow(
+        new Error('the standard cannot be quoted in a checklist line'),
+      )
+    },
+  )
+
+  it('fails with a fixed message for a reference that is not an area and an index', () => {
+    expect(() => resolveStandard(domain, 'security')).toThrow(new Error('the standard is invalid'))
+  })
+})
+
 describe('checkDomainReposInRegistry', () => {
   const config = parseProgramDomains(configText(validDomain()))
   const registry: RegistryRepo[] = [
@@ -846,6 +911,16 @@ describe('the committed program-domains.json', () => {
 
   it('records no exception for web-apps', () => {
     expect(selectDomain(committed, 'web-apps').brief.exceptions).toEqual([])
+  })
+
+  it('holds only standards a program can select: each one resolves and fits a checklist line', () => {
+    for (const domain of committed.domains) {
+      for (const area of ['security', 'automation', 'developerExperience'] as const) {
+        for (const [index, text] of domain.brief[area].entries()) {
+          expect(resolveStandard(domain, `${area}[${index}]`)).toBe(text)
+        }
+      }
+    }
   })
 
   it('lists no repository in two domains', () => {

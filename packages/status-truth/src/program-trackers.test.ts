@@ -453,6 +453,60 @@ describe('parseProgramTrackers: rejects with a fixed message', () => {
     })
   })
 
+  describe('standard', () => {
+    const base = {domain: 'web-apps'}
+
+    it.each([['security[0]'], ['automation[12]'], ['developerExperience[3]']])(
+      'keeps the standard %s as written',
+      ref => {
+        expect(entryOf({...base, standard: ref}).standard).toBe(ref)
+      },
+    )
+
+    it('leaves standard out when an entry has none', () => {
+      expect('standard' in entryOf(base)).toBe(false)
+    })
+
+    it.each([
+      ['a bare area', 'security'],
+      ['no area', '[0]'],
+      ['an empty index', 'security[]'],
+      ['a negative index', 'security[-1]'],
+      ['an index with a leading zero', 'security[01]'],
+      ['a non-numeric index', 'security[x]'],
+      ['an index too long to be a position', 'security[1234]'],
+      ['an area with a hyphen', 'dev-ex[0]'],
+      ['trailing text', 'security[0] and more'],
+      ['leading text', 'the security[0]'],
+      ['a second line', 'security[0]\nautomation[0]'],
+      ['empty', ''],
+      ['a number', 0],
+      ['null', null],
+      ['an array', ['security[0]']],
+    ])('rejects a standard that is %s', (_name, standard) => {
+      expect(() => parseProgramTrackers(configText(validEntry({...base, standard})))).toThrow(
+        new Error('programs[0].standard is invalid'),
+      )
+    })
+
+    it('rejects a standard on a program with no domain', () => {
+      expect(() => parseProgramTrackers(configText(validEntry({standard: 'security[0]'})))).toThrow(
+        new Error('programs[0].standard needs a domain'),
+      )
+    })
+
+    it('never echoes the standard in a message', () => {
+      let message = ''
+      try {
+        parseProgramTrackers(configText(validEntry({...base, standard: 'secret text[x]'})))
+      } catch (error) {
+        message = error instanceof Error ? error.message : ''
+      }
+
+      expect(message).toBe('programs[0].standard is invalid')
+    })
+  })
+
   it('accepts an empty repos array', () => {
     expect(entryOf({repos: []}).repos).toEqual([])
   })

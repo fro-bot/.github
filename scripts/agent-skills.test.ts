@@ -270,6 +270,15 @@ describe('the cross-repo-program skill: a start from a program proposal', () => 
     expect(flat).toContain('read the domain and its brief on `main` yourself')
   })
 
+  it("sets `standard` to the one brief entry the proposal's gap quotes, checked against the brief at the pinned commit, and omits it for a full-brief program", () => {
+    expect(flat).toContain(
+      "Set the program entry's `standard` to the one entry of the brief that the proposal's gap quotes, as `<area>[<index>]` (`security`, `automation` or `developerExperience`), and only after you have read the brief at the commit you pin and confirmed the entry's text matches the quote exactly",
+    )
+    expect(flat).toContain(
+      'A program for the whole brief omits `standard`; with it, an approved goal asks for that one standard and nothing else in the brief',
+    )
+  })
+
   it('re-checks the approval before it creates anything, and stops when it does not hold', () => {
     expect(flat).toContain(
       'Before you create anything, re-check that the proposal is open and still carries `program-approved`',
