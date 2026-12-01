@@ -6,6 +6,30 @@
       "project": {"owner": "fro-bot", "number": 1, "gateField": "gateway Unit Gate"},
       "operator": {"id": 831617, "login": "marcusrbrown"},
       "evidence": "gateway"
+    },
+    {
+      "key": "web-apps-persist-credentials",
+      "issue": "fro-bot/.github#4442",
+      "project": {"owner": "fro-bot", "number": 3, "gateField": "web-apps Gate"},
+      "operator": {"id": 831617, "login": "marcusrbrown"},
+      "evidence": "none",
+      "repos": [
+        {"nameWithOwner": "marcusrbrown/gpt", "nodeId": "R_kgDOK0Z5CA"},
+        {"nameWithOwner": "marcusrbrown/marcusrbrown.github.io", "nodeId": "R_kgDORgYjdA"},
+        {"nameWithOwner": "marcusrbrown/marcusrbrown.com", "nodeId": "R_kgDOPOkk2A"},
+        {"nameWithOwner": "marcusrbrown/vbs", "nodeId": "R_kgDOPOixzg"},
+        {"nameWithOwner": "marcusrbrown/sparkle", "nodeId": "MDEwOlJlcG9zaXRvcnkzMTYxMDA5ODY="},
+        {"nameWithOwner": "marcusrbrown/tokentoilet", "nodeId": "R_kgDOJ3rINw"}
+      ],
+      "domain": "web-apps",
+      "part0": [
+        "marcusrbrown/gpt",
+        "marcusrbrown/marcusrbrown.github.io",
+        "marcusrbrown/marcusrbrown.com",
+        "marcusrbrown/vbs",
+        "marcusrbrown/sparkle",
+        "marcusrbrown/tokentoilet"
+      ]
     }
   ]
 }
