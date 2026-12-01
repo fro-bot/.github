@@ -11595,3 +11595,25 @@ compare range. The corrections context was empty.
 Run: https://github.com/fro-bot/.github/actions/runs/46774358168
 
 Sources: https://github.com/bfra-me/works
+
+## [2026-12-01 23:59] ingest | repo:fro-bot/systematic
+
+Verified the target; no wiki page changed.
+
+Repeat survey of fro-bot/systematic. Verified, not changed. `gh-pages` moved
+`be80aa1` → `b52d5d6` (a deploy commit naming
+`marcusrbrown/systematic@v3.39.0`, 2026-11-30). Complete, non-truncated
+recursive listings at both commits show identical directory trees: no routes
+added or removed. The 17 root entries persist. Default branch `gh-pages`,
+public visibility, unarchived state, `HTML` language, no license and `node_id`
+are unchanged. There is still no `.github/` directory or committed workflow.
+Only the two GitHub-synthesized dynamic workflows (Dependency Graph,
+pages-build-deployment) exist. The page already records the missing Fro Bot
+workflow, so no note was added. A head SHA and version bump is not material.
+Under the repeat-survey rules, [[fro-bot--systematic]] was left untouched,
+frontmatter and `updated` date included. No topic, entity or comparison pages
+changed. Reads were limited to repository metadata, the branch list, the head
+commit, the workflow list and directory listings. The corrections context was
+empty.
+
+Sources: https://github.com/fro-bot/systematic
