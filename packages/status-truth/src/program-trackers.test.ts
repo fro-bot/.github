@@ -455,34 +455,33 @@ describe('parseProgramTrackers: rejects with a fixed message', () => {
 
   describe('standard', () => {
     const base = {domain: 'web-apps'}
+    const TEXT = 'For jobs that run on pull requests, set persist-credentials: false on every checkout step.'
 
-    it.each([['security[0]'], ['automation[12]'], ['developerExperience[3]']])(
-      'keeps the standard %s as written',
-      ref => {
-        expect(entryOf({...base, standard: ref}).standard).toBe(ref)
-      },
-    )
+    it('keeps the standard text as written', () => {
+      expect(entryOf({...base, standard: TEXT}).standard).toBe(TEXT)
+    })
 
     it('leaves standard out when an entry has none', () => {
       expect('standard' in entryOf(base)).toBe(false)
     })
 
+    it('accepts a standard of exactly the longest length and rejects one character more', () => {
+      expect(entryOf({...base, standard: 'x'.repeat(1000)}).standard).toBe('x'.repeat(1000))
+      expect(() => parseProgramTrackers(configText(validEntry({...base, standard: 'x'.repeat(1001)})))).toThrow(
+        new Error('programs[0].standard is invalid'),
+      )
+    })
+
     it.each([
-      ['a bare area', 'security'],
-      ['no area', '[0]'],
-      ['an empty index', 'security[]'],
-      ['a negative index', 'security[-1]'],
-      ['an index with a leading zero', 'security[01]'],
-      ['a non-numeric index', 'security[x]'],
-      ['an index too long to be a position', 'security[1234]'],
-      ['an area with a hyphen', 'dev-ex[0]'],
-      ['trailing text', 'security[0] and more'],
-      ['leading text', 'the security[0]'],
-      ['a second line', 'security[0]\nautomation[0]'],
       ['empty', ''],
+      ['only spaces', '   '],
       ['a number', 0],
       ['null', null],
-      ['an array', ['security[0]']],
+      ['an array', [TEXT]],
+      ['two lines', 'first line\nsecond line'],
+      ['a tab', 'first\tsecond'],
+      ['a carriage return', 'first\rsecond'],
+      ['a mention of the domain file', 'Read program-domains.json first'],
     ])('rejects a standard that is %s', (_name, standard) => {
       expect(() => parseProgramTrackers(configText(validEntry({...base, standard})))).toThrow(
         new Error('programs[0].standard is invalid'),
@@ -490,7 +489,7 @@ describe('parseProgramTrackers: rejects with a fixed message', () => {
     })
 
     it('rejects a standard on a program with no domain', () => {
-      expect(() => parseProgramTrackers(configText(validEntry({standard: 'security[0]'})))).toThrow(
+      expect(() => parseProgramTrackers(configText(validEntry({standard: TEXT})))).toThrow(
         new Error('programs[0].standard needs a domain'),
       )
     })
@@ -498,7 +497,7 @@ describe('parseProgramTrackers: rejects with a fixed message', () => {
     it('never echoes the standard in a message', () => {
       let message = ''
       try {
-        parseProgramTrackers(configText(validEntry({...base, standard: 'secret text[x]'})))
+        parseProgramTrackers(configText(validEntry({...base, standard: 'secret\ntext'})))
       } catch (error) {
         message = error instanceof Error ? error.message : ''
       }

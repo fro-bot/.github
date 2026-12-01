@@ -474,66 +474,65 @@ describe('selectDomain', () => {
 })
 
 describe('resolveStandard', () => {
-  const domain = selectDomain(
-    parseProgramDomains(
-      configText(
-        validDomain({
-          brief: validBrief({
-            security: ['First security standard', 'Second security standard'],
-            automation: [],
-            exceptions: [{nameWithOwner: 'fro-bot/space-bus', reason: 'An exception, not a standard'}],
-          }),
-        }),
-      ),
-    ),
-    'harness-tools',
-  )
-
-  it.each([
-    ['security[0]', 'First security standard'],
-    ['security[1]', 'Second security standard'],
-    ['developerExperience[0]', 'The repository has an AGENTS.md'],
-  ])('returns the text of the entry %s names', (ref, text) => {
-    expect(resolveStandard(domain, ref)).toBe(text)
+  const domainWith = (brief: Record<string, unknown>) =>
+    selectDomain(parseProgramDomains(configText(validDomain({brief: validBrief(brief)}))), 'harness-tools')
+  const domain = domainWith({
+    security: ['First security standard', 'Second security standard'],
+    automation: [],
+    exceptions: [{nameWithOwner: 'fro-bot/space-bus', reason: 'An exception, not a standard'}],
   })
 
   it.each([
-    ['an area the brief does not have', 'networking[0]'],
-    ['the exceptions list, which holds no standards', 'exceptions[0]'],
-    ['an inherited property of the brief object', 'constructor[0]'],
-    ['an area whose spelling differs in case', 'Security[0]'],
-  ])('fails with a fixed message for %s', (_name, ref) => {
-    expect(() => resolveStandard(domain, ref)).toThrow(new Error('the standard names an area the brief does not have'))
+    ['First security standard', 'security'],
+    ['Second security standard', 'security'],
+    ['The repository has an AGENTS.md', 'developerExperience'],
+  ])('finds the entry whose text is %j and names its area', (text, area) => {
+    expect(resolveStandard(domain, text)).toBe(area)
   })
 
-  it('fails with a fixed message for an area that has no standards', () => {
-    expect(() => resolveStandard(domain, 'automation[0]')).toThrow(new Error('the standard is out of range'))
+  it('finds an entry of the automation area', () => {
+    expect(
+      resolveStandard(domainWith({automation: ['Agent steps load repo skills']}), 'Agent steps load repo skills'),
+    ).toBe('automation')
   })
 
-  it('fails with a fixed message for an index past the end of its area', () => {
-    expect(() => resolveStandard(domain, 'security[2]')).toThrow(new Error('the standard is out of range'))
+  it('still finds the same text after the brief is reordered', () => {
+    const reordered = domainWith({security: ['Second security standard', 'First security standard']})
+
+    expect(resolveStandard(reordered, 'First security standard')).toBe('security')
+    expect(resolveStandard(reordered, 'Second security standard')).toBe('security')
   })
 
   it.each([
-    ['a line break', 'First line\nsecond line'],
-    ['a tab', 'First\tsecond'],
-    ['the name of the domain file, which a dispatch prompt may mention once', 'Read program-domains.json first'],
-  ])(
-    'fails with a fixed message for a standard whose text holds %s, because a checklist line cannot carry it',
-    (_name, text) => {
-      const odd = selectDomain(
-        parseProgramDomains(configText(validDomain({brief: validBrief({security: [text]})}))),
-        'harness-tools',
-      )
+    ['text the brief does not hold', 'A standard nobody wrote'],
+    ['a substring of an entry', 'First security'],
+    ['an entry that differs in case', 'first security standard'],
+    ['an entry with trailing space', 'First security standard '],
+    ['an entry with a different space inside', 'First  security standard'],
+    ['the reason of an exception, which is not a standard', 'An exception, not a standard'],
+    ['empty text', ''],
+  ])('fails with a fixed message for %s', (_name, text) => {
+    expect(() => resolveStandard(domain, text)).toThrow(new Error('the standard is not in the brief'))
+  })
 
-      expect(() => resolveStandard(odd, 'security[0]')).toThrow(
-        new Error('the standard cannot be quoted in a checklist line'),
-      )
-    },
-  )
+  it.each([
+    ['twice in one area', {security: ['Same text', 'Same text']}],
+    ['in two areas', {security: ['Same text'], automation: ['Same text']}],
+  ])('fails with a fixed message for text the brief holds %s', (_name, brief) => {
+    expect(() => resolveStandard(domainWith(brief), 'Same text')).toThrow(
+      new Error('the standard appears more than once in the brief'),
+    )
+  })
 
-  it('fails with a fixed message for a reference that is not an area and an index', () => {
-    expect(() => resolveStandard(domain, 'security')).toThrow(new Error('the standard is invalid'))
+  it('never echoes the text in a message', () => {
+    let message = ''
+    try {
+      resolveStandard(domain, 'secret words')
+    } catch (error) {
+      message = error instanceof Error ? error.message : ''
+    }
+
+    expect(message).toBe('the standard is not in the brief')
   })
 })
 
@@ -913,11 +912,11 @@ describe('the committed program-domains.json', () => {
     expect(selectDomain(committed, 'web-apps').brief.exceptions).toEqual([])
   })
 
-  it('holds only standards a program can select: each one resolves and fits a checklist line', () => {
+  it('holds each standard once, so a program can select any of them by its text', () => {
     for (const domain of committed.domains) {
       for (const area of ['security', 'automation', 'developerExperience'] as const) {
-        for (const [index, text] of domain.brief[area].entries()) {
-          expect(resolveStandard(domain, `${area}[${index}]`)).toBe(text)
+        for (const text of domain.brief[area]) {
+          expect(resolveStandard(domain, text)).toBe(area)
         }
       }
     }

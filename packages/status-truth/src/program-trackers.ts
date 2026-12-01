@@ -36,9 +36,9 @@ export interface ProgramEntry {
    */
   readonly part0?: readonly string[]
   /**
-   * One standard of the domain brief this program holds, as `<area>[<index>]` (an area of the brief and a position in its
-   * standards, e.g. `security[0]`). Only a program with a domain has one; without it the program holds the whole brief.
-   * Whether the area and the index exist is checked against the brief at its pinned commit, not here.
+   * The exact text of one standard of the domain brief this program holds: a single line, so one checklist line can
+   * quote it. Only a program with a domain has one; without it the program holds the whole brief. Whether the brief
+   * holds that text once is checked against the brief at its pinned commit, not here.
    */
   readonly standard?: string
 }
@@ -108,13 +108,17 @@ function parsePart0(value: unknown, at: string, hasDomain: boolean, repos: reado
 }
 
 /**
- * The area and the position a standard reference names, or undefined when the text is not `<area>[<index>]`: an area is
- * letters and digits starting with a letter, the index a number with no leading zero and at most three digits.
+ * Whether a program's `standard` can be quoted in one checklist line: not blank, at most 1,000 characters, no control
+ * character (so no line break) and no mention of the domain file, which a dispatch prompt may name only once.
  */
-export function parseStandardRef(value: unknown): {area: string; index: number} | undefined {
-  if (typeof value !== 'string') return undefined
-  const match = /^([a-z][a-z\d]*)\[(0|[1-9]\d{0,2})\]$/i.exec(value)
-  return match === null ? undefined : {area: match[1] ?? '', index: Number(match[2])}
+function isQuotableStandard(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim() !== '' &&
+    value.length <= 1000 &&
+    !/\p{Cc}/u.test(value) &&
+    !value.includes('program-domains.json')
+  )
 }
 
 function parseEntry(raw: unknown, index: number): ProgramEntry {
@@ -154,9 +158,7 @@ function parseEntry(raw: unknown, index: number): ProgramEntry {
       ? withDomain
       : {...withDomain, part0: parsePart0(part0, `${at}.part0`, domain !== undefined, confirmed ?? [])}
   if (standard === undefined) return withPart0
-  if (typeof standard !== 'string' || parseStandardRef(standard) === undefined) {
-    throw new Error(`${at}.standard is invalid`)
-  }
+  if (!isQuotableStandard(standard)) throw new Error(`${at}.standard is invalid`)
   if (domain === undefined) throw new Error(`${at}.standard needs a domain`)
   return {...withPart0, standard}
 }

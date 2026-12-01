@@ -10,7 +10,7 @@
  */
 
 import {readFileSync} from 'node:fs'
-import {parseRepos, parseStandardRef, type ConfirmedRepo, type ProgramTrackers} from './program-trackers.ts'
+import {parseRepos, type ConfirmedRepo, type ProgramTrackers} from './program-trackers.ts'
 
 /** A per-repository exception to the domain's bar, with the reason it applies. */
 export interface DomainException {
@@ -160,28 +160,21 @@ export function selectDomain(config: ProgramDomains, key: string): DomainEntry {
 }
 
 /**
- * The text of the one standard a program's `standard` reference (`<area>[<index>]`) names in the domain's brief. The
- * area is one of the brief's three standards arrays, never `exceptions` or anything else on the object. Fails with a
- * fixed message that echoes nothing when the reference is not an area and an index, the brief has no such area, the
- * index is past the end of its standards, or the text could not travel in one checklist line (a control character, or
- * the name of this file, which a dispatch prompt may mention only once, for its brief reference).
+ * The area (`security`, `automation` or `developerExperience`) of the one standard of the brief whose text is exactly
+ * `text`. The brief's exceptions are not standards and never match. Fails with a fixed message that echoes nothing
+ * when no standard has that text, or when more than one has it, so a program never holds an ambiguous standard.
  */
-export function resolveStandard(domain: DomainEntry, reference: string): string {
-  const parsed = parseStandardRef(reference)
-  if (parsed === undefined) throw new Error('the standard is invalid')
-  const areas = new Map<string, readonly string[]>([
+export function resolveStandard(domain: DomainEntry, text: string): string {
+  const areas = [
     ['security', domain.brief.security],
     ['automation', domain.brief.automation],
     ['developerExperience', domain.brief.developerExperience],
-  ])
-  const standards = areas.get(parsed.area)
-  if (standards === undefined) throw new Error('the standard names an area the brief does not have')
-  const text = standards[parsed.index]
-  if (text === undefined) throw new Error('the standard is out of range')
-  if (/\p{Cc}/u.test(text) || text.includes('program-domains.json')) {
-    throw new Error('the standard cannot be quoted in a checklist line')
-  }
-  return text
+  ] as const
+  const matches = areas.flatMap(([area, standards]) => standards.filter(standard => standard === text).map(() => area))
+  const [only, ...others] = matches
+  if (only === undefined) throw new Error('the standard is not in the brief')
+  if (others.length > 0) throw new Error('the standard appears more than once in the brief')
+  return only
 }
 
 /** A listed repository the registry does not admit: its position in the file and why, without its name. */

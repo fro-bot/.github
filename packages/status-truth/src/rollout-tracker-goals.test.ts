@@ -287,10 +287,9 @@ describe('the checklist comment', () => {
 })
 
 describe('a program that holds one standard of the brief', () => {
-  const STANDARD = {
-    ref: 'security[0]',
-    text: 'Pull request jobs set persist-credentials: false on every checkout, and no job holds a token it does not use',
-  }
+  const STANDARD =
+    'Pull request jobs set persist-credentials: false on every checkout, and no job holds a token it does not use'
+  const SCOPED = `bring this repository up to one standard of its domain brief: "${STANDARD}". No other standard of the brief is part of this ask; the brief's exceptions for this repository still apply. Check that standard against your AGENTS.md`
   const lineOf = (batch: GoalBatch | undefined, repo: string): string =>
     (batch?.checklist.split('\n') ?? []).find(line => line.startsWith(`- [ ] ${repo}: `)) ?? ''
   const askOf = (line: string, repo: string): string =>
@@ -305,7 +304,7 @@ describe('a program that holds one standard of the brief', () => {
     const ask = askOf(lineOf(batch, dashboard.nameWithOwner), dashboard.nameWithOwner)
 
     expect(ask).toBe(
-      `Program harness, domain harness-tools, tracked at https://github.com/fro-bot/.github/issues/5000: bring this repository up to one standard of its domain brief, security[0]: "${STANDARD.text}". Nothing else in the brief is part of this ask. Check that standard against your AGENTS.md and this repository's current state, and answer by applying one label on your part issue (part-accepted, part-declined or part-countered) before you change anything; post no comment on the part issue. Your run posts one comment, the receipt on the coordination issue, and for a decline or a counter its summary gives the reason. Start work only after you have accepted, and never override your own repository's rules`,
+      `Program harness, domain harness-tools, tracked at https://github.com/fro-bot/.github/issues/5000: bring this repository up to one standard of its domain brief: "${STANDARD}". No other standard of the brief is part of this ask; the brief's exceptions for this repository still apply. Check that standard against your AGENTS.md and this repository's current state, and answer by applying one label on your part issue (part-accepted, part-declined or part-countered) before you change anything; post no comment on the part issue. Your run posts one comment, the receipt on the coordination issue, and for a decline or a counter its summary gives the reason. Start work only after you have accepted, and never override your own repository's rules`,
     )
     expect(ask).not.toContain('the brief of its domain')
     expect(ask).not.toContain('Check the brief')
@@ -322,10 +321,7 @@ describe('a program that holds one standard of the brief', () => {
     const parity = batchesOf(result).find(batch => batch.batch === parityName(systematic))
     const ask = askOf(lineOf(parity, systematic.nameWithOwner), systematic.nameWithOwner)
 
-    expect(ask).toContain(
-      'Part 0 has merged in this repository, so the parity ask follows. bring this repository up to one standard of its domain brief, security[0]: "',
-    )
-    expect(ask).toContain(`"${STANDARD.text}". Nothing else in the brief is part of this ask.`)
+    expect(ask).toContain(`Part 0 has merged in this repository, so the parity ask follows. ${SCOPED}`)
     expect(ask).not.toContain('the brief of its domain')
   })
 
@@ -368,7 +364,7 @@ describe('a program that holds one standard of the brief', () => {
     const [batch] = batchesOf(planGoals(input({standard: STANDARD}), readers()))
 
     expect(batch?.body).toContain(
-      'This program holds one standard of the brief, `security[0]`, and not the rest of the brief.',
+      'This program holds one standard of the brief, quoted in each checklist line, and not the rest of the brief.',
     )
     expect(batch?.body).toContain("the operator's approval covers exactly what it says")
   })
@@ -380,7 +376,7 @@ describe('a program that holds one standard of the brief', () => {
   })
 
   it('stops a batch whose line is over the dispatch prompt limit, as for any other long line', () => {
-    const result = planGoals(input({standard: {ref: 'security[0]', text: 'x'.repeat(MAX_PROMPT_LENGTH)}}), readers())
+    const result = planGoals(input({standard: 'x'.repeat(MAX_PROMPT_LENGTH)}), readers())
 
     expect(batchesOf(result).length).toBeGreaterThan(0)
     for (const batch of batchesOf(result)) {
@@ -389,7 +385,7 @@ describe('a program that holds one standard of the brief', () => {
     }
   })
 
-  it('does not rewrite a checklist for a goal created at an older brief commit, because the standard text is read at the newer one', () => {
+  it('repairs a goal created at an older brief commit with the same scoped ask, pinned to the commit the goal recorded', () => {
     const OLD = 'b'.repeat(40)
     const existing = goal('initial', 40, {
       body: `A goal.\n\n${goalReposMarker([dashboard.nameWithOwner])}\n${goalBriefMarker(OLD)}\n${goalMarker('harness', 'initial')}\n`,
@@ -397,10 +393,10 @@ describe('a program that holds one standard of the brief', () => {
 
     const [batch] = batchesOf(planGoals(input({standard: STANDARD}), readers({goals: [existing], comments: {40: []}})))
 
-    expect(batch?.error).toBe(
-      'the brief changed since the goal was created, so its standard cannot be pinned to the goal',
-    )
-    expect(batch?.checklist).toBe('')
+    expect(batch?.error).toBeNull()
+    const line = lineOf(batch, dashboard.nameWithOwner)
+    expect(askOf(line, dashboard.nameWithOwner)).toContain(SCOPED)
+    expect(line).toContain(`Brief: program-domains.json@${OLD}#harness-tools.`)
   })
 
   it('still resumes a goal created at an older brief commit when the program holds no standard', () => {

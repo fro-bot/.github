@@ -1208,14 +1208,14 @@ interface DomainBrief {
   config: ReturnType<typeof loadProgramDomains>
   commit: string
   repo: string
-  /** The one standard the program holds, resolved against the brief; absent for a program that holds the whole brief. */
-  standard?: {ref: string; text: string}
+  /** The text of the one standard the program holds, found once in the brief; absent for a program that holds the whole brief. */
+  standard?: string
 }
 
 /**
  * The domain, its commit and its repository, or the fixed message that says why the brief cannot be used. A program's
- * `standard` is resolved against the brief here, so a reference to an area or an entry the brief does not have is a
- * brief error like any other.
+ * `standard` is looked up in the brief here, so text the brief does not hold exactly once is a brief error like any
+ * other.
  */
 function readBrief(key: string, env: Env, standard?: string): DomainBrief {
   const path = env.ROLLOUT_TRACKER_DOMAINS ?? fileURLToPath(new URL('../../../program-domains.json', import.meta.url))
@@ -1226,7 +1226,9 @@ function readBrief(key: string, env: Env, standard?: string): DomainBrief {
   const repo = env.ROLLOUT_TRACKER_BRIEF_REPO ?? ''
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('the brief repository is unknown')
   const base = {entry, domainIndex: config.domains.indexOf(entry), config, commit, repo}
-  return standard === undefined ? base : {...base, standard: {ref: standard, text: resolveStandard(entry, standard)}}
+  if (standard === undefined) return base
+  resolveStandard(entry, standard)
+  return {...base, standard}
 }
 
 /**

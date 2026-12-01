@@ -5192,47 +5192,87 @@ describe('a domain program: part issues with the brief', () => {
     })
 
     describe('a program that holds one standard of the brief', () => {
-      const BRIEF = {
-        security: ['Pull request jobs set persist-credentials: false', 'Workflows pin actions to a commit'],
+      const FIRST = 'Pull request jobs set persist-credentials: false'
+      const SECOND = 'Workflows pin actions to a commit'
+      const briefOf = (security: readonly string[]) => ({
+        security,
         automation: ['Agent steps load repo skills'],
         developerExperience: ['The repository has an AGENTS.md'],
         exceptions: [],
-      }
-      const withStandard = (standard: string): Pick<DomainRun, 'configPath' | 'domains'> => ({
+      })
+      const withStandard = (
+        standard: string,
+        security: readonly string[] = [FIRST, SECOND],
+      ): Pick<DomainRun, 'configPath' | 'domains'> => ({
         configPath: domainConfig({standard}),
-        domains: domainsText(undefined, 'harness-tools', BRIEF),
+        domains: domainsText(undefined, 'harness-tools', briefOf(security)),
       })
 
       it('writes an ask that names only that standard of the brief at the pinned commit', () => {
-        const [batch] = batchesOf(preflight({...allCards(), ...withStandard('security[1]')}))
+        const [batch] = batchesOf(preflight({...allCards(), ...withStandard(SECOND)}))
 
         expect(batch?.error).toBeNull()
         expect(batch?.checklist).toContain(
-          'bring this repository up to one standard of its domain brief, security[1]: "Workflows pin actions to a commit". Nothing else in the brief is part of this ask.',
+          `bring this repository up to one standard of its domain brief: "${SECOND}". No other standard of the brief is part of this ask; the brief's exceptions for this repository still apply.`,
         )
         expect(batch?.checklist).not.toContain('the brief of its domain')
-        expect(batch?.checklist).not.toContain('persist-credentials')
-        expect(batch?.body).toContain('This program holds one standard of the brief, `security[1]`')
+        expect(batch?.checklist).not.toContain(FIRST)
+        expect(batch?.body).toContain('This program holds one standard of the brief, quoted in each checklist line')
+      })
+
+      it('writes the same ask when the brief is reordered, because the text selects the standard, not its position', () => {
+        const [before] = batchesOf(preflight({...allCards(), ...withStandard(SECOND)}))
+        const [after] = batchesOf(preflight({...allCards(), ...withStandard(SECOND, [SECOND, FIRST])}))
+
+        expect(after?.error).toBeNull()
+        expect(after?.checklist).toBe(before?.checklist)
       })
 
       it('writes the whole-brief ask when the program holds none', () => {
-        const [batch] = batchesOf(preflight({...allCards(), domains: domainsText(undefined, 'harness-tools', BRIEF)}))
+        const [batch] = batchesOf(
+          preflight({...allCards(), domains: domainsText(undefined, 'harness-tools', briefOf([FIRST, SECOND]))}),
+        )
 
         expect(batch?.checklist).toContain('bring this repository up to the brief of its domain.')
         expect(batch?.checklist).not.toContain('one standard of its domain brief')
       })
 
       it.each([
-        ['an area the brief does not have', 'networking[0]', 'the standard names an area the brief does not have'],
-        ['the exceptions list', 'exceptions[0]', 'the standard names an area the brief does not have'],
-        ['an index past the end of its area', 'security[2]', 'the standard is out of range'],
-        ['an index far past the end of its area', 'security[5]', 'the standard is out of range'],
-      ])('stops the program like any brief error when the standard is %s', (_name, standard, error) => {
-        const result = preflight({...allCards(), ...withStandard(standard)})
+        [
+          'text the brief does not hold',
+          'A standard nobody wrote',
+          [FIRST, SECOND],
+          'the standard is not in the brief',
+        ],
+        ['text the brief no longer holds', FIRST, [SECOND], 'the standard is not in the brief'],
+        ['text the brief holds twice', FIRST, [FIRST, FIRST], 'the standard appears more than once in the brief'],
+      ])('stops the program like any brief error for %s, with no goal', (_name, standard, security, error) => {
+        const result = preflight({...allCards(), ...withStandard(standard, security)})
 
         expect(result.domain).toMatchObject({brief_commit: null, brief_error: error, goal_batches: [], part_issues: []})
         expect(result.bootstrap_repos).toEqual([])
         expect(result.reason).toContain(`; domain brief error: ${error}`)
+      })
+
+      it('repairs a goal whose checklist never posted, after an unrelated commit moved main, with the same scoped ask', () => {
+        const OLD = 'b'.repeat(40)
+        const cards = allCards()
+        const result = preflight({
+          ...cards,
+          ...withStandard(SECOND),
+          items: [...(cards.items ?? []), goalCard(50)],
+          goalIssues: [
+            goalIssue('initial', 50, {
+              body: `A goal.\n\n${goalReposMarker([dashboard.nameWithOwner])}\n${goalBriefMarker(OLD)}\n${goalMarker('harness', 'initial')}\n`,
+            }),
+          ],
+          goalComments: {'50': []},
+        })
+
+        const [batch] = batchesOf(result)
+        expect(batch).toMatchObject({goal_issue: 50, has_checklist: false, in_project: true, error: null})
+        expect(batch?.checklist).toContain(`one standard of its domain brief: "${SECOND}". No other standard`)
+        expect(batch?.checklist).toContain(`Brief: program-domains.json@${OLD}#harness-tools.`)
       })
     })
 
