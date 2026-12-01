@@ -1,12 +1,20 @@
 # Override Floors
 
-The root `package.json` `overrides` map pins 15 floors. This file records the rationale for the seven that have one: brace-expansion, fast-uri, katex, qs, source-map-js, undici and zod. It also describes `accepted-advisories.json`, the reviewed exception list for an advisory that has no fixed version. The list is empty.
+The root `package.json` `overrides` map pins 16 floors. This file records the rationale for the eight that have one: brace-expansion, cross-spawn, fast-uri, katex, qs, source-map-js, undici and zod. It also describes `accepted-advisories.json`, the reviewed exception list for an advisory that has no fixed version. The list is empty.
 
 ## `brace-expansion`
 
 GHSA-qhr7-859c-m2p7 and GHSA-6j4f-fj2g-mc7p: recursion DoS; 5.0.12 also fixes GHSA-q2hr-2g5m-vwhr.
 
 Remove this floor only when all parent ranges exclude the affected versions.
+
+## `cross-spawn`
+
+GHSA-ghv9-86vm-4v8m (critical; `bun audit` id 1250823): command injection through Windows batch files. It affects >=7.0.0 <7.1.0 and <6.0.7; 7.1.0 is the first patched 7.x release.
+
+The installed copy is a transitive of `eslint` (`^7.0.6`), `@modelcontextprotocol/sdk` (`^7.0.5`) and `execa`, which pins `cross-spawn` to the exact version 7.0.6, so a parent bump cannot move it and the floor is the only way to lift the `execa` requester.
+
+Remove this floor when the `execa` release in use requires `cross-spawn >=7.1.0` and the `eslint` and `@modelcontextprotocol/sdk` ranges exclude the affected versions.
 
 ## `fast-uri`
 
