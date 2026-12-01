@@ -11561,3 +11561,37 @@ Sources: https://github.com/bfra-me/.github/pull/2923, https://github.com/bfra-m
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@b0788f1ffd3b08784f2053a06d9c58fbbde44770
+
+## [2026-12-01 23:58] ingest | repo:bfra-me/works
+
+Surveyed bfra-me/works and updated the control-plane wiki.
+
+Repeat survey of bfra-me/works at public `main`
+`1cc5666f761cb5c2674c2b32627d375e16b2b4ff` (69 commits since `c8d6d1c`).
+Nothing material changed: still public, unarchived, MIT-licensed TypeScript on
+`main`, pnpm with Changesets releases, and `node_id` unchanged. Fro Bot is
+still set up (only its pin moved, v0.144.4 → v0.158.1) and Renovate is still
+set up, so no onboarding note was needed. Still 13 YAML workflows plus one
+Markdown examples file and nine packages. Docs `validate` still backgrounds its
+checks with a bare `wait`, and the semantic-release `|| true` test fallback is
+still there. The README was not touched in the range.
+
+Only versions moved: pnpm 12.20.0 → 12.24.0, Vitest 5.1.0 → 5.1.2, ESLint
+10.14.0 → 10.16.0, Node 24.22.3 → 24.23.0, `@changesets/cli` 3.0.3 → 3.1.0,
+and bfra-me/.github v4.43.0 → v4.44.0 on the Renovate and org-dispatch
+callers and the `internal.json5` preset (settings sync still v4.16.0). A
+publish moved five packages: `create` 0.8.4, `doc-sync` 0.1.15,
+`eslint-config` 0.54.1, `prettier-config` 0.16.14, `workspace-analyzer`
+0.2.14.
+
+Changes to `wiki/repos/bfra-me--works.md`: the current-state line near the
+top was updated in place, because it now stated stale versions, and the
+`updated` date was bumped. No dated note, because nothing material changed. No
+sources entry was added and no dated section was edited. No topic, entity or
+comparison page needed changes. Reads were limited to repo metadata,
+directory listings, manifests, and the workflow and manifest patches in the
+compare range. The corrections context was empty.
+
+Run: https://github.com/fro-bot/.github/actions/runs/46774358168
+
+Sources: https://github.com/bfra-me/works
