@@ -11543,3 +11543,21 @@ listings, and the compare commit list and manifest patch. The corrections
 context was empty.
 
 Sources: https://github.com/marcusrbrown/extend-vscode
+
+## [2026-12-01 15:32] manual-edit | topic:security-remediation-integration
+
+Added a dated section from the daily oversight pass: fro-bot/.github's three-day install age floor (`bunfig.toml` `minimumReleaseAge = 259200`) kept the only fixed cross-spawn release (7.1.0, published 2026-11-28 18:48 UTC) out of reach when the critical advisory GHSA-ghv9-86vm-4v8m appeared on 2026-12-01, so `check-override-floors` held `Lint` red with no compliant fix until the release ages in. Staged from the remediation handoff after checking the evidence directly: the `bunfig.toml` at `b0788f1`, the failing Lint run, the advisory record and the npm publish time.
+
+Sources: https://github.com/fro-bot/.github/blob/b0788f1ffd3b08784f2053a06d9c58fbbde44770/bunfig.toml, https://github.com/fro-bot/.github/actions/runs/46625348113, https://github.com/advisories/GHSA-ghv9-86vm-4v8m
+
+## [2026-12-01 15:32] manual-edit | repo:bfra-me/.github
+
+Added a dated section that identifies the cause of the Renovate stall recorded on 2026-11-30. An invalid `versioning: 'github-releases'` rule for `aquasecurity/trivy-action` caused Renovate to reject the config, and the bfra-me app opened #2917 ("Action Required: Fix Renovate Configuration") on 2026-10-21. #2923 removed the rule on 2026-11-30, #2917 closed, and Renovate merged a run of updates within a day, including `fro-bot/agent` v0.158.1 (#2940). Through the whole stall, `renovate.yaml` runs still concluded `success`.
+
+Sources: https://github.com/bfra-me/.github/pull/2923, https://github.com/bfra-me/.github/issues/2917, https://github.com/bfra-me/.github/pull/2940
+
+## [2026-12-01 15:38] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@b0788f1ffd3b08784f2053a06d9c58fbbde44770
