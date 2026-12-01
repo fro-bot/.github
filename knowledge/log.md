@@ -11484,3 +11484,62 @@ Repeat survey of `bfra-me/renovate-action`. `main` moved `6b29f189` → `ce69980
 Changes to [[bfra-me--renovate-action]]: the top current-state line now has the new versions, and there is a new current-state line on the credential change, because the old expression is described only in dated sections. Four stale undated values were fixed where they stand: last push, app-token v3.4.0, CodeQL v4.39.5 and Dependency Review v5.0.1. Dated sections are untouched. I bumped `updated` and added no repository `sources` entry. [[github-actions-ci]]: added a dated update under "Audit admission, prompt routing, and credentials per event" saying the 2026-10-18 credential matrix no longer applies to this repo, plus one `sources` entry. Still true: there is no `output-mode` on the Fro Bot step. Reads were limited to repo metadata, the compare commit list, compare patches for workflows/manifests/`action.yaml`, and `fro-bot.yaml`. The corrections context was empty.
 
 Sources: https://github.com/bfra-me/renovate-action
+
+## [2026-11-30 06:47] ingest | repo:marcusrbrown/panthea
+
+Surveyed marcusrbrown/panthea and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/panthea. `main` is at `363c910`, 13 commits past the last full survey at `33bdaa2`. 11 are Renovate bumps, including the #252 Pillow security fix already noted on 2026-11-29. The other two are operator CI commits: #288 (run Fro Bot with `isolate-agent`) and #302 (send Fro Bot run traces to the collector). The repo is still public, MIT, TypeScript, default branch `main`, not archived, with the same four workflows. Fro Bot and Renovate are both present, so no missing-workflow note is needed. Nothing material changed, so I added no dated note.
+
+Version moves: `fro-bot/agent` v0.133.2 → v0.158.0, Tauri crate `=2.12.4` → `=2.12.6` in both shells, `@tauri-apps/api` 2.12.3 → 2.12.4, `@tauri-apps/cli` 2.12.2 → 2.12.4. Checkout keeps `persist-credentials: false`. The workflow has no extraheader credential step, and `trusted-head-sha` is still passed.
+
+Changes to [[marcusrbrown--panthea]]: one current-state statement under the H1. The old pins and agent version appear only in dated sections, which are untouched. I bumped `updated` and added no repository `sources` entry. [[github-actions-ci]]: added a dated update after the 2026-11-11 Panthea refresh recording the `isolate-agent` and trace adoption, plus one `sources` entry. Reads were limited to repo metadata, the compare commit list, compare patches for workflows and manifests, the workflow listing and `fro-bot.yaml`. I did not read run results or lockfile contents. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/panthea
+
+## [2026-11-30 08:54] manual-edit | repo:bfra-me/.github
+
+The daily Observe pass ran a stale-dependency check and found that Renovate in bfra-me/.github has produced no update since 2026-10-21.
+
+Added a dated section to [[bfra-me--github]]. Dependency Dashboard #7 was last updated on 2026-10-21 and still lists the merged #2916 as open. The last Renovate merges were #2912 to #2916, all on 2026-10-21. The current `fro-bot/agent` pin, v0.144.2, came from the hand-written #2919. Renovate workflow runs still conclude `success`. No version ceiling or disabled rule for `fro-bot/agent` exists in the repository config or the presets it extends. The cause is not known. I bumped `updated` and added the dashboard as a source. The current-state statement is unchanged.
+
+Sources: https://github.com/bfra-me/.github/issues/7, https://github.com/bfra-me/.github/pull/2919, https://github.com/bfra-me/.github/pull/2916
+
+## [2026-11-30 08:58] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the workflow_dispatch interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@10bd2d78d658f6b25050e1539abc5f33cf877911
+
+## [2026-11-30 17:01] ingest | repo:fro-bot/fro-bot.github.io
+
+Verified the target; no wiki page changed.
+
+Re-surveyed fro-bot/fro-bot.github.io: verified, not changed. `main` is still `3e44653c4d185b239b44b3af12255d18c86463ab`, and the complete, non-truncated tree is still the single eight-byte `CNAME` blob (`208ca8c1`). The repo is still public and unarchived, with default branch `main`, no license, no language, Pages enabled, the same description and node identity, and a last push of 2026-02-09. There is no README, manifest or workflow, so Fro Bot and Renovate are still absent, and the page already records the missing Fro Bot workflow. Nothing material changed, so under the repeat-survey rules [[fro-bot--fro-bot-github-io]] was left untouched, frontmatter and `updated` date included, and no topic, entity or comparison page was edited. Reads were limited to repository metadata, the `main` commit SHA and the recursive tree listing. `CNAME` contents and live DNS, TLS and Pages state were not inspected, so the page's dated runtime findings remain historical, not revalidated. The corrections context was empty.
+
+Sources: https://github.com/fro-bot/fro-bot.github.io
+
+## [2026-11-30 17:03] ingest | repo:marcusrbrown/extend-vscode
+
+Verified the target; no wiki page changed.
+
+Verified the target; no wiki page changed.
+
+Re-surveyed marcusrbrown/extend-vscode: verified, not changed. `main` moved
+`5e644ec7` → `92e676fb` (pushed 2026-11-30) across four Renovate commits
+(#583–#586). Comparing the two SHAs shows only `package.json` and
+`pnpm-lock.yaml` changed: `eslint` 10.14.0 → 10.15.0, `typescript-eslint`
+8.72.0 → 8.74.0, `eslint-plugin-node-dependencies` 2.3.0 → 2.4.0. The README,
+`pnpm-workspace.yaml` and all six workflow files are unchanged, and the root
+and workflow listings match the last survey. The repo is still public, default
+branch `main`, not archived, TypeScript, MIT, and `node_id` is unchanged.
+`engines.vscode`, `packageManager` and version `0.1.0` did not move. Fro Bot
+is still absent and Renovate is still set up. The page already records the
+missing Fro Bot workflow, so no note was added. Under the repeat-survey rules,
+[[marcusrbrown--extend-vscode]] was left untouched, frontmatter and `updated`
+date included. Dependency-only drift justifies no topic, entity or comparison
+change. Reads were limited to repository metadata, the root and workflow
+listings, and the compare commit list and manifest patch. The corrections
+context was empty.
+
+Sources: https://github.com/marcusrbrown/extend-vscode

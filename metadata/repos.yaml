@@ -82,11 +82,11 @@ repos:
     name: extend-vscode
     added: 2026-04-18
     onboarding_status: onboarded
-    last_survey_at: 2026-11-15
+    last_survey_at: 2026-11-30
     last_survey_status: success
     has_fro_bot_workflow: false
     has_renovate: true
-    next_survey_eligible_at: 2026-12-18
+    next_survey_eligible_at: 2027-01-01
     discovery_channel: collab
     private: false
     node_id: MDEwOlJlcG9zaXRvcnkzMTMzNjg1OTU=
@@ -238,12 +238,12 @@ repos:
     name: fro-bot.github.io
     added: 2026-05-07
     onboarding_status: onboarded
-    last_survey_at: 2026-11-15
+    last_survey_at: 2026-11-30
     last_survey_status: success
     has_fro_bot_workflow: false
     has_renovate: false
     discovery_channel: owned
-    next_survey_eligible_at: 2026-12-01
+    next_survey_eligible_at: 2026-12-16
     private: false
     node_id: R_kgDORLxXng
     database_id: 1153193886
@@ -446,12 +446,12 @@ repos:
     name: panthea
     added: 2026-09-26
     onboarding_status: onboarded
-    last_survey_at: 2026-11-25
-    last_survey_status: failure
+    last_survey_at: 2026-11-30
+    last_survey_status: success
     has_fro_bot_workflow: true
     has_renovate: true
     discovery_channel: collab
-    next_survey_eligible_at: 2026-12-26
+    next_survey_eligible_at: 2027-01-02
     private: false
     node_id: R_kgDOJt6i0Q
     database_id: 652124881
