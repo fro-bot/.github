@@ -28,7 +28,10 @@ interface Step {
 
 interface WorkflowDocument {
   env: Record<string, string>
-  jobs: Record<string, {permissions?: Record<string, string>; steps?: Step[]} | undefined>
+  jobs: Record<
+    string,
+    {permissions?: Record<string, string>; outputs?: Record<string, string>; steps?: Step[]} | undefined
+  >
 }
 
 function assertWorkflow(value: unknown): asserts value is WorkflowDocument {
@@ -315,40 +318,141 @@ describe('fro-bot.yaml fro-bot job: what a pull request comment push may carry',
   })
 })
 
-describe('fro-bot.yaml fro-bot job: the push note', () => {
-  const noteStart = "This run can push to this pull request's branch."
-  const note = [
-    noteStart,
+describe('fro-bot.yaml fro-bot job: the run notes', () => {
+  const pushNote = [
+    "This run can push to this pull request's branch.",
     'Do not create, edit or delete anything under `knowledge/` in this run: a push that includes it fails.',
     'Put any learning for the wiki in your reply instead.',
   ].join(' ')
-  const reference = '$' + '{{ env.PUSH_NOTE }}'
+  const noPushNote = [
+    "This run cannot push to this pull request's branch.",
+    'If the comment asks for a code or file change, your reply must say plainly that no change was pushed,',
+    'give the change as a description or patch when that is practical,',
+    'and say that running the Fro Bot workflow by workflow_dispatch with a prompt that describes it delivers it',
+    'through a new branch and pull request.',
+    'Never say the change is done, pushed or delivered.',
+    'Do not dispatch the workflow yourself.',
+    'A review, analysis or answer needs no change to this branch.',
+  ].join(' ')
+  const reference = (name: string): string => '$' + `{{ env.${name} }}`
   const flat = (text: string): string => text.replaceAll(/\s+/g, ' ').trim()
 
-  /** The note as the agent step's env resolves it for one run. */
-  function renderedNote(trigger: Trigger): string {
+  /** One note as the agent step's env resolves it for one run. */
+  function renderedNote(name: 'PUSH_NOTE' | 'NO_PUSH_NOTE', trigger: Trigger): string {
     const {sha} = resolveHead(trigger)
-    const value = evaluateExpressionValue(expressionOf(agent?.env?.PUSH_NOTE), {
+    const value = evaluateExpressionValue(expressionOf(agent?.env?.[name]), {
       ...(contextFor(trigger, sha) as object),
       env: workflow.env,
     })
     return flat(String(value ?? ''))
   }
+  const both = (trigger: Trigger): [string, string] => [
+    renderedNote('PUSH_NOTE', trigger),
+    renderedNote('NO_PUSH_NOTE', trigger),
+  ]
 
-  it('is embedded in the prompt, not the system prompt', () => {
-    expect(String(agent?.with?.prompt ?? '')).toContain(reference)
-    expect(String(agent?.with?.['system-prompt-append'] ?? '')).not.toContain('PUSH_NOTE')
+  it.each(['PUSH_NOTE', 'NO_PUSH_NOTE'])('embeds %s in the prompt, not the system prompt', name => {
+    expect(String(agent?.with?.prompt ?? '')).toContain(reference(name))
+    expect(String(agent?.with?.['system-prompt-append'] ?? '')).not.toContain(name)
   })
 
-  it('tells a same-repository pull request comment run that it can push, and to leave knowledge/ alone', () => {
-    expect(renderedNote({eventName: 'issue_comment', issue: pullRequestIssue, pull: sameRepoPull})).toBe(note)
+  it('tells a same-repository pull request comment run that it can push, and to leave knowledge/ alone, and nothing else', () => {
+    expect(both({eventName: 'issue_comment', issue: pullRequestIssue, pull: sameRepoPull})).toStrictEqual([
+      pushNote,
+      '',
+    ])
   })
 
-  it('renders nothing for a fork pull request comment, which has no anchor and no push', () => {
-    expect(renderedNote({eventName: 'issue_comment', issue: pullRequestIssue, pull: forkPull})).toBe('')
+  it('tells a fork pull request comment run that it cannot push, and nothing else', () => {
+    expect(both({eventName: 'issue_comment', issue: pullRequestIssue, pull: forkPull})).toStrictEqual(['', noPushNote])
   })
 
-  it.each(triggers)('renders nothing for %s', (_name, trigger) => {
-    expect(renderedNote(trigger)).toBe('')
+  it('tells a pull request comment run whose head cannot be resolved that it cannot push', () => {
+    const unresolvable = {head: {sha: 'abc', repo: {full_name: repository}}}
+
+    expect(both({eventName: 'issue_comment', issue: pullRequestIssue, pull: unresolvable})).toStrictEqual([
+      '',
+      noPushNote,
+    ])
+  })
+
+  it.each(triggers)('renders neither note for %s', (_name, trigger) => {
+    expect(both(trigger)).toStrictEqual(['', ''])
+  })
+})
+
+describe('fro-bot.yaml fro-bot job: an anchored run hands off no wiki change', () => {
+  // The restored wiki is skipped on an anchored run, so the handoff would carry no base SHA and the trusted
+  // ingest would reject it (packages/wiki-write-core/src/wiki-ingest.ts). Every step that feeds `wiki-changed`
+  // or the artifact is gated on the same no-anchor condition, so the ingest job is skipped instead.
+  const detect = steps.find(step => step.id === 'wiki-changes')
+  const build = steps.find(step => step.id === 'wiki-handoff-build')
+  const upload = steps.find(step => step.name === 'Upload wiki handoff artifact')
+  const ingest = workflow.jobs['fro-bot-wiki-ingest'] as {if?: string} | undefined
+
+  /** The evaluator has no status functions; in these runs the agent step has succeeded, so each is true (the evaluator reads `1` as truthy). */
+  const withStatus = (condition: string | undefined): string =>
+    String(condition ?? '1')
+      .replaceAll('always()', '1')
+      .replaceAll('!cancelled()', '1')
+      .replaceAll('success()', '1')
+      .replaceAll(/\s+/g, ' ')
+
+  /** Whether each step runs, and what the job exposes, for a run whose agent step changed a tracked wiki file. */
+  function wikiHandoff(trigger: Trigger, anchored: boolean) {
+    const sha = anchored ? headSha : ''
+    const context = (changed: string, buildChanged = ''): unknown => ({
+      ...(contextFor(trigger, sha) as object),
+      steps: {
+        prehead: {outputs: {sha}},
+        'wiki-changes': {outputs: {changed}},
+        'wiki-handoff-build': {outcome: buildChanged === '' ? 'skipped' : 'success', outputs: {changed: buildChanged}},
+      },
+    })
+    const detectRuns = evaluateExpression(withStatus(detect?.if), context(''))
+    // What the detect step would output when it runs and the agent changed the wiki.
+    const changed = detectRuns ? 'true' : ''
+    const buildRuns = evaluateExpression(withStatus(build?.if), context(changed))
+    const uploadRuns = evaluateExpression(withStatus(upload?.if), context(changed, buildRuns ? 'true' : ''))
+    const jobOutput = evaluateExpressionValue(expressionOf(job?.outputs?.['wiki-changed']), context(changed))
+    const ingestRuns = evaluateExpression(String(ingest?.if), {
+      needs: {'fro-bot': {outputs: {'wiki-changed': jobOutput ?? ''}}},
+    })
+    return {detectRuns, buildRuns, uploadRuns, ingestRuns}
+  }
+
+  const commentEvents = ['issue_comment', 'pull_request_review_comment', 'discussion_comment', 'issues', 'pull_request']
+
+  it('skips detection, the handoff build and upload, and the ingest job for an anchored pull request comment', () => {
+    const trigger = {eventName: 'issue_comment', issue: pullRequestIssue, pull: sameRepoPull}
+
+    expect(wikiHandoff(trigger, true)).toStrictEqual({
+      detectRuns: false,
+      buildRuns: false,
+      uploadRuns: false,
+      ingestRuns: false,
+    })
+  })
+
+  it('does not build a handoff on an anchored run even if the detect step reported a change', () => {
+    const context = {
+      github: {event_name: 'issue_comment'},
+      steps: {prehead: {outputs: {sha: headSha}}, 'wiki-changes': {outputs: {changed: 'true'}}},
+    }
+
+    expect(evaluateExpression(withStatus(build?.if), context)).toBe(false)
+  })
+
+  it.each(commentEvents)('still detects, builds, uploads and ingests a wiki change on %s with no anchor', eventName => {
+    expect(wikiHandoff({eventName}, false)).toStrictEqual({
+      detectRuns: true,
+      buildRuns: true,
+      uploadRuns: true,
+      ingestRuns: true,
+    })
+  })
+
+  it.each(['schedule', 'workflow_dispatch'])('does not build a handoff for %s, as before', eventName => {
+    expect(wikiHandoff({eventName}, false)).toMatchObject({detectRuns: true, buildRuns: false})
   })
 })
