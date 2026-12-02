@@ -1866,7 +1866,10 @@ export async function runRolloutTrackerSnapshot(env: Env, io: SnapshotIo): Promi
   // A domain program counts a repo as bootstrapped only when its Project holds that repo's part issue, found by
   // the marker its body carries. Any other item of the repo (a dependency issue, a pull request) does not count.
   let partIssueError: string | null = null
-  let present: readonly ProjectItem[] = items
+  // The tracker issue is an item of its own Project, so it never proves its repo was bootstrapped.
+  let present: readonly ProjectItem[] = items.filter(
+    item => !(item.content_repo.toLowerCase() === trackerRepo.toLowerCase() && item.content_number === trackerNumber),
+  )
   let unverified: readonly ProjectItem[] = []
   if (entry.domain !== undefined) {
     try {

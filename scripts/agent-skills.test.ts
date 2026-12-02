@@ -101,11 +101,22 @@ describe('the cross-repo-program skill', () => {
     const {body} = readSkill('cross-repo-program')
     const text = body.replaceAll(/\s+/g, ' ')
 
-    expect(text).toContain(
-      'Right after creating the Project, make it public with `gh project edit <number> --owner fro-bot --visibility PUBLIC`',
-    )
+    expect(text).toContain('Then make it public with `gh project edit <number> --owner fro-bot --visibility PUBLIC`')
     expect(text).toContain("the operator can't see a private Project of another user")
-    expect(text).toContain('a resumed Project is made public and holds the tracker issue as an item too')
+    expect(text).toContain(
+      'on the recorded Project, repair only the setup steps that are missing: its visibility and the tracker issue as an item',
+    )
+  })
+
+  it('records the Project URL in the tracker issue body before changing its visibility or adding the tracker item', () => {
+    const {body} = readSkill('cross-repo-program')
+    const text = body.replaceAll(/\s+/g, ' ')
+    const record =
+      'Right after creating the Project, record its URL in the tracker issue body, before you change its visibility or add the tracker item'
+
+    expect(text).toContain(record)
+    expect(text.indexOf(record)).toBeLessThan(text.indexOf('Then make it public with'))
+    expect(text.indexOf('Then make it public with')).toBeLessThan(text.indexOf('then add the tracker issue to it with'))
   })
 
   it('adds the tracker issue to its Project as an item, so the issue shows the Project', () => {

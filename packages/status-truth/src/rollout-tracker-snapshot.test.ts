@@ -2489,6 +2489,7 @@ describe('gateway-rollout-tracker.yaml mention mode', () => {
         'file one issue in that repo that links back to the tracker issue and add it to the Project',
       )
       expect(flat).toContain('Skip a listed repo that already has a Project item')
+      expect(flat).toContain('other than the tracker issue itself')
       expect(flat).toContain(
         'If an issue cannot be filed in a repo that is still public, say so in your tracker comment',
       )
@@ -3412,6 +3413,29 @@ describe('the bootstrap wake', () => {
     expect(result.reason).toContain('1 confirmed repo')
     expect(result.bootstrap_repos).toEqual([repoB])
     expect(result.pending_mention_ids).toEqual([])
+  })
+
+  it('still bootstraps the tracker repo when the tracker issue is its only Project item', () => {
+    const trackerRepo = {nameWithOwner: 'fro-bot/.github', nodeId: 'R_github'}
+    const configPath = bootstrapConfig([trackerRepo, repoA])
+    const items = [itemOf(trackerRepo, 4200), itemOf(repoA)]
+
+    const result = bootstrapPreflight({configPath, items, comments: quietThread(configPath, items)})
+
+    expect(result.should_comment).toBe(true)
+    expect(result.bootstrap_repos).toEqual([trackerRepo])
+  })
+
+  it('matches the tracker issue by repo and number, ignoring case, and counts another issue of the tracker repo', () => {
+    const trackerRepo = {nameWithOwner: 'fro-bot/.github', nodeId: 'R_github'}
+    const configPath = bootstrapConfig([trackerRepo])
+    const cased = makeProjectItem({id: 'PVTI_t', content_number: 4200, content_repo: 'FRO-BOT/.github'})
+
+    expect(bootstrapPreflight({configPath, items: [cased]}).bootstrap_repos).toEqual([trackerRepo])
+    expect(bootstrapPreflight({configPath, items: [itemOf(trackerRepo, 4201)]}).bootstrap_repos).toEqual([])
+    expect(
+      bootstrapPreflight({configPath, items: [itemOf(trackerRepo, 4200), itemOf(trackerRepo, 77)]}).bootstrap_repos,
+    ).toEqual([])
   })
 
   it('wakes for a program whose Project is still empty', () => {
