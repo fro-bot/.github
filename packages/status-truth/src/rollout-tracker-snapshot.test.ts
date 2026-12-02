@@ -4386,6 +4386,16 @@ describe('a domain program: part issues with the brief', () => {
       expect(body).toContain('Answer each ask separately')
     })
 
+    it('requires the Part 0 pull request to reference the part issue, with no closing keyword, because that reference is what the tracker counts', () => {
+      const body = issues()[systematic.nameWithOwner]?.body ?? ''
+      const part0 = body.slice(body.indexOf('## First ask: Part 0'), body.indexOf('## How to answer'))
+
+      expect(part0).toContain(
+        "Before it merges, put this issue's URL or `owner/repo#n` reference in the pull request description, with no closing keyword in front of it: the tracker counts Part 0 done only from a merged pull request that references this issue, and a closing keyword would close it.",
+      )
+      expect(part0).not.toContain('Link the pull request on this issue')
+    })
+
     it('keeps a Part 0 reply on this issue: its one comment is the pull request link or the blocker, not a receipt', () => {
       const body = issues()[systematic.nameWithOwner]?.body ?? ''
       const part0 = body.slice(body.indexOf('## First ask: Part 0'), body.indexOf('## How to answer'))
