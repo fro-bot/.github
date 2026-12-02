@@ -146,6 +146,13 @@ env:
     before any repository work starts, and stop at the start pull request: the start run opens no goal issue itself,
     because the tracker opens them after the start pull request merges.
 
+  # Rendered by the fro-bot job's PUSH_NOTE for a same-repository pull request comment only (a run that holds a
+  # trusted PR head). The agent action diffs the whole workspace against that head and fails the push on any
+  # changed path outside its allowlist, and `knowledge/` is never on it.
+  PR_COMMENT_PUSH_NOTE: |
+    This run can push to this pull request's branch. Do not create, edit or delete anything under `knowledge/`
+    in this run: a push that includes it fails. Put any learning for the wiki in your reply instead.
+
   PR_REVIEW_PROMPT: |
     You are a skeptical reviewer for fro-bot/.github (org control center).
     Focus on correctness, security, and automation safety. Prefer false positives
@@ -1544,6 +1551,7 @@ jobs:
           OPENCODE_PROMPT_ARTIFACT: 'true'
           PERSONA: ${{ steps.persona.outputs.content }}
           SOLUTIONS_CONTEXT: ${{ steps.solutions-query.outputs.excerpt }}
+          PUSH_NOTE: ${{ (steps.prehead.outputs.sha != '' && env.PR_COMMENT_PUSH_NOTE) || '' }}
           TASK_PROMPT: >-
             ${{
               (github.event_name == 'pull_request' && env.PR_REVIEW_PROMPT)
@@ -1556,6 +1564,10 @@ jobs:
           trace-headers: 'Authorization: Bearer ${{ secrets.FRO_BOT_TRACE_TOKEN }}'
           github-token: ${{ secrets.FRO_BOT_PAT }}
           trusted-head-sha: ${{ steps.prehead.outputs.sha }}
+          # The action rejects `scripts`, `.github`, manifests and lockfiles as extra paths (and fails input
+          # parsing if one is listed), so those stay out of a comment push. A prefix is the path itself or a path
+          # below it, so a root file is listed by its exact name.
+          brokered-push-extra-paths: .agents,program-trackers.json,program-domains.json,trace-classes.json
           auth-json: ${{ secrets.OPENCODE_AUTH_JSON }}
           model: ${{ steps.agent-model.outputs.model }}
           opencode-config: ${{ steps.knowledge-mcp.outputs.opencode-config }}
@@ -1586,6 +1598,8 @@ jobs:
             the wiki and log untouched.
             </knowledge_persistence>
           prompt: |
+            ${{ env.PUSH_NOTE }}
+
             ${{ env.TASK_PROMPT }}
 
             <wiki_context>

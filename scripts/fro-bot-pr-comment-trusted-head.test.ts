@@ -271,3 +271,84 @@ describe('fro-bot.yaml: the delivery workaround is gone', () => {
     expect(readFileSync(workflowPath, 'utf8')).not.toContain('PULL REQUEST COMMENT DELIVERY')
   })
 })
+
+describe('fro-bot.yaml fro-bot job: what a pull request comment push may carry', () => {
+  // The action rejects, for every run, an extra path that is or contains one of its protected surfaces
+  // (fro-bot/agent@fd03a14 src/shared/brokered-push-paths.ts, BROKERED_PUSH_PROTECTED_SURFACES): `scripts` is
+  // one, so listing it fails input parsing before the agent starts. A prefix matches the path itself or a path
+  // below it at a segment boundary, so a root file name is an exact match and `x.json.bak` is not.
+  const protectedSurfaces = [
+    '.github',
+    'scripts',
+    'deploy/scripts',
+    '.git',
+    'package.json',
+    'bun.lock',
+    'package-lock.json',
+    'npm-shrinkwrap.json',
+    'pnpm-lock.yaml',
+    'yarn.lock',
+    'bun.lockb',
+    'Dockerfile',
+    '.npmrc',
+    '.gitmodules',
+    'action.yml',
+    'action.yaml',
+  ]
+  const extraPaths = String(agent?.with?.['brokered-push-extra-paths'] ?? '')
+    .split(',')
+    .map(entry => entry.trim())
+    .filter(entry => entry !== '')
+
+  it('opts the agent skills and the program and trace config files into the push', () => {
+    expect(agent?.with?.['brokered-push-extra-paths']).toBe(
+      '.agents,program-trackers.json,program-domains.json,trace-classes.json',
+    )
+  })
+
+  it.each(extraPaths)('lists %s without overlapping a surface the action protects', entry => {
+    const overlaps = protectedSurfaces.filter(
+      surface => surface === entry || surface.startsWith(`${entry}/`) || entry.startsWith(`${surface}/`),
+    )
+
+    expect(overlaps).toStrictEqual([])
+  })
+})
+
+describe('fro-bot.yaml fro-bot job: the push note', () => {
+  const noteStart = "This run can push to this pull request's branch."
+  const note = [
+    noteStart,
+    'Do not create, edit or delete anything under `knowledge/` in this run: a push that includes it fails.',
+    'Put any learning for the wiki in your reply instead.',
+  ].join(' ')
+  const reference = '$' + '{{ env.PUSH_NOTE }}'
+  const flat = (text: string): string => text.replaceAll(/\s+/g, ' ').trim()
+
+  /** The note as the agent step's env resolves it for one run. */
+  function renderedNote(trigger: Trigger): string {
+    const {sha} = resolveHead(trigger)
+    const value = evaluateExpressionValue(expressionOf(agent?.env?.PUSH_NOTE), {
+      ...(contextFor(trigger, sha) as object),
+      env: workflow.env,
+    })
+    return flat(String(value ?? ''))
+  }
+
+  it('is embedded in the prompt, not the system prompt', () => {
+    expect(String(agent?.with?.prompt ?? '')).toContain(reference)
+    expect(String(agent?.with?.['system-prompt-append'] ?? '')).not.toContain('PUSH_NOTE')
+  })
+
+  it('tells a same-repository pull request comment run that it can push, and to leave knowledge/ alone', () => {
+    expect(renderedNote({eventName: 'issue_comment', issue: pullRequestIssue, pull: sameRepoPull})).toBe(note)
+  })
+
+  it('renders nothing for a fork pull request comment, which has no anchor and no push', () => {
+    expect(renderedNote({eventName: 'issue_comment', issue: pullRequestIssue, pull: forkPull})).toBe('')
+  })
+
+  it.each(triggers)('renders nothing for %s', (_name, trigger) => {
+    expect(renderedNote(trigger)).toBe('')
+  })
+})

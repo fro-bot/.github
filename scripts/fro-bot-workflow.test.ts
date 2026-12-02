@@ -538,9 +538,12 @@ const composeContentPrompt = (taskPromptName?: 'PR_REVIEW_PROMPT' | 'GOAL_DECOMP
   const expressionStart = '$' + '{{'
   // The agent sees the system-prompt-append text (persona, persistence block) alongside the prompt.
   const append = String(step?.with?.['system-prompt-append'] ?? '')
-  const prompt = String(step?.with?.prompt ?? '').replace(`${expressionStart} env.TASK_PROMPT }}`, () =>
-    taskPromptName === undefined ? '' : String(env[taskPromptName] ?? ''),
-  )
+  // PUSH_NOTE renders only for a same-repository PR comment (see fro-bot-pr-comment-trusted-head.test.ts).
+  const prompt = String(step?.with?.prompt ?? '')
+    .replace(`${expressionStart} env.PUSH_NOTE }}`, () => '')
+    .replace(`${expressionStart} env.TASK_PROMPT }}`, () =>
+      taskPromptName === undefined ? '' : String(env[taskPromptName] ?? ''),
+    )
   return `${append}\n${prompt}`
 }
 
@@ -5037,7 +5040,7 @@ describe('fro-bot.yaml content job carries its standing context in system-prompt
   })
 
   it('keeps event-derived and per-run text in the prompt, out of the append', () => {
-    for (const reference of ['env.TASK_PROMPT', 'env.SOLUTIONS_CONTEXT']) {
+    for (const reference of ['env.PUSH_NOTE', 'env.TASK_PROMPT', 'env.SOLUTIONS_CONTEXT']) {
       expect(prompt).toContain('$' + `{{ ${reference} }}`)
       expect(append).not.toContain(reference)
     }
