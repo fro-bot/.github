@@ -4866,6 +4866,39 @@ describe('a domain program: part issues with the brief', () => {
       expect(result.domain.part_issues.map(issue => issue.repo)).toContain(systematic.nameWithOwner)
     })
 
+    it('does not count the tracker issue itself when it is an item of its own Project', () => {
+      const tracker = makeProjectItem({id: 'PVTI_tracker', content_number: 5000, content_repo: 'fro-bot/.github'})
+
+      const result = preflight({items: [tracker]})
+
+      expect(bootstrapped(result)).toEqual([systematic.nameWithOwner, spaceBus.nameWithOwner, dashboard.nameWithOwner])
+      expect(result.domain.part_issues.map(issue => issue.repo)).toEqual([
+        systematic.nameWithOwner,
+        spaceBus.nameWithOwner,
+        dashboard.nameWithOwner,
+      ])
+    })
+
+    it('does not count the tracker issue as the part issue of a confirmed repo it lives in', () => {
+      const tracker = {nameWithOwner: 'fro-bot/.github', nodeId: 'R_github'}
+      const item = makeProjectItem({id: 'PVTI_tracker', content_number: 5000, content_repo: tracker.nameWithOwner})
+      const trackerIssue = {pull_request: false, author: 'fro-bot', body: 'The program tracker.'}
+      const rows = [...allRows, tracker]
+      const configPath = domainConfig({repos: [systematic, spaceBus, dashboard, tracker]})
+
+      const result = preflight({
+        configPath,
+        domains: domainsText([systematic, spaceBus, dashboard, tracker]),
+        registry: registryText(rows),
+        items: [item],
+        partIssues: {'fro-bot/.github#5000': trackerIssue},
+        existing: everyRepo({[tracker.nameWithOwner]: []}),
+        visibility: {[tracker.nameWithOwner]: 'public'},
+      })
+
+      expect(bootstrapped(result)).toContain(tracker.nameWithOwner)
+    })
+
     it('does not count a pull request that carries the marker', () => {
       const card = partIssueCard(systematic, 7, {pull_request: true})
 

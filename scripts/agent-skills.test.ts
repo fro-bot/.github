@@ -97,6 +97,26 @@ describe('the cross-repo-program skill', () => {
     expect(text).toContain('labels the issue `program-tracker` if it lacks the label')
   })
 
+  it('makes the Project public right after the start run creates it, including on a resume', () => {
+    const {body} = readSkill('cross-repo-program')
+    const text = body.replaceAll(/\s+/g, ' ')
+
+    expect(text).toContain(
+      'Right after creating the Project, make it public with `gh project edit <number> --owner fro-bot --visibility PUBLIC`',
+    )
+    expect(text).toContain("the operator can't see a private Project of another user")
+    expect(text).toContain('a resumed Project is made public and holds the tracker issue as an item too')
+  })
+
+  it('adds the tracker issue to its Project as an item, so the issue shows the Project', () => {
+    const {body} = readSkill('cross-repo-program')
+    const text = body.replaceAll(/\s+/g, ' ')
+
+    expect(text).toContain(
+      "then add the tracker issue to it with `gh project item-add <number> --owner fro-bot --url <tracker issue URL>`, so the issue's Projects sidebar shows it",
+    )
+  })
+
   it('searches configured programs and open program-tracker issues that have an open start PR', () => {
     const {body} = readSkill('cross-repo-program')
     const text = body.replaceAll(/\s+/g, ' ')
