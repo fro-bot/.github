@@ -23,14 +23,7 @@
       ],
       "domain": "web-apps",
       "standard": "For jobs that run on pull requests, issues or comments, set persist-credentials: false on every checkout step defined in this repository. Checkout steps defined in external reusable workflows are outside this standard.",
-      "part0": [
-        "marcusrbrown/gpt",
-        "marcusrbrown/marcusrbrown.github.io",
-        "marcusrbrown/marcusrbrown.com",
-        "marcusrbrown/vbs",
-        "marcusrbrown/sparkle",
-        "marcusrbrown/tokentoilet"
-      ]
+      "part0": ["marcusrbrown/marcusrbrown.github.io", "marcusrbrown/marcusrbrown.com", "marcusrbrown/tokentoilet"]
     }
   ]
 }
