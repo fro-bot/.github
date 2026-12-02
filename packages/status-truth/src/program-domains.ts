@@ -159,6 +159,24 @@ export function selectDomain(config: ProgramDomains, key: string): DomainEntry {
   return entry
 }
 
+/**
+ * The area (`security`, `automation` or `developerExperience`) of the one standard of the brief whose text is exactly
+ * `text`. The brief's exceptions are not standards and never match. Fails with a fixed message that echoes nothing
+ * when no standard has that text, or when more than one has it, so a program never holds an ambiguous standard.
+ */
+export function resolveStandard(domain: DomainEntry, text: string): string {
+  const areas = [
+    ['security', domain.brief.security],
+    ['automation', domain.brief.automation],
+    ['developerExperience', domain.brief.developerExperience],
+  ] as const
+  const matches = areas.flatMap(([area, standards]) => standards.filter(standard => standard === text).map(() => area))
+  const [only, ...others] = matches
+  if (only === undefined) throw new Error('the standard is not in the brief')
+  if (others.length > 0) throw new Error('the standard appears more than once in the brief')
+  return only
+}
+
 /** A listed repository the registry does not admit: its position in the file and why, without its name. */
 export interface IneligibleDomainRepo {
   readonly domainIndex: number

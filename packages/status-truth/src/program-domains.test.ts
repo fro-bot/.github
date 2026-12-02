@@ -10,6 +10,7 @@ import {
   findIneligibleDomainRepos,
   loadProgramDomains,
   parseProgramDomains,
+  resolveStandard,
   selectDomain,
   type RegistryRepo,
 } from './program-domains.ts'
@@ -472,6 +473,69 @@ describe('selectDomain', () => {
   })
 })
 
+describe('resolveStandard', () => {
+  const domainWith = (brief: Record<string, unknown>) =>
+    selectDomain(parseProgramDomains(configText(validDomain({brief: validBrief(brief)}))), 'harness-tools')
+  const domain = domainWith({
+    security: ['First security standard', 'Second security standard'],
+    automation: [],
+    exceptions: [{nameWithOwner: 'fro-bot/space-bus', reason: 'An exception, not a standard'}],
+  })
+
+  it.each([
+    ['First security standard', 'security'],
+    ['Second security standard', 'security'],
+    ['The repository has an AGENTS.md', 'developerExperience'],
+  ])('finds the entry whose text is %j and names its area', (text, area) => {
+    expect(resolveStandard(domain, text)).toBe(area)
+  })
+
+  it('finds an entry of the automation area', () => {
+    expect(
+      resolveStandard(domainWith({automation: ['Agent steps load repo skills']}), 'Agent steps load repo skills'),
+    ).toBe('automation')
+  })
+
+  it('still finds the same text after the brief is reordered', () => {
+    const reordered = domainWith({security: ['Second security standard', 'First security standard']})
+
+    expect(resolveStandard(reordered, 'First security standard')).toBe('security')
+    expect(resolveStandard(reordered, 'Second security standard')).toBe('security')
+  })
+
+  it.each([
+    ['text the brief does not hold', 'A standard nobody wrote'],
+    ['a substring of an entry', 'First security'],
+    ['an entry that differs in case', 'first security standard'],
+    ['an entry with trailing space', 'First security standard '],
+    ['an entry with a different space inside', 'First  security standard'],
+    ['the reason of an exception, which is not a standard', 'An exception, not a standard'],
+    ['empty text', ''],
+  ])('fails with a fixed message for %s', (_name, text) => {
+    expect(() => resolveStandard(domain, text)).toThrow(new Error('the standard is not in the brief'))
+  })
+
+  it.each([
+    ['twice in one area', {security: ['Same text', 'Same text']}],
+    ['in two areas', {security: ['Same text'], automation: ['Same text']}],
+  ])('fails with a fixed message for text the brief holds %s', (_name, brief) => {
+    expect(() => resolveStandard(domainWith(brief), 'Same text')).toThrow(
+      new Error('the standard appears more than once in the brief'),
+    )
+  })
+
+  it('never echoes the text in a message', () => {
+    let message = ''
+    try {
+      resolveStandard(domain, 'secret words')
+    } catch (error) {
+      message = error instanceof Error ? error.message : ''
+    }
+
+    expect(message).toBe('the standard is not in the brief')
+  })
+})
+
 describe('checkDomainReposInRegistry', () => {
   const config = parseProgramDomains(configText(validDomain()))
   const registry: RegistryRepo[] = [
@@ -846,6 +910,16 @@ describe('the committed program-domains.json', () => {
 
   it('records no exception for web-apps', () => {
     expect(selectDomain(committed, 'web-apps').brief.exceptions).toEqual([])
+  })
+
+  it('holds each standard once, so a program can select any of them by its text', () => {
+    for (const domain of committed.domains) {
+      for (const area of ['security', 'automation', 'developerExperience'] as const) {
+        for (const text of domain.brief[area]) {
+          expect(resolveStandard(domain, text)).toBe(area)
+        }
+      }
+    }
   })
 
   it('lists no repository in two domains', () => {

@@ -8,6 +8,7 @@ import {parse as parseYaml} from 'yaml'
 import {
   findIneligibleDomainRepos,
   loadProgramDomains,
+  resolveStandard,
   selectDomain,
   type DomainEntry,
   type RegistryRepo,
@@ -1207,10 +1208,16 @@ interface DomainBrief {
   config: ReturnType<typeof loadProgramDomains>
   commit: string
   repo: string
+  /** The text of the one standard the program holds, found once in the brief; absent for a program that holds the whole brief. */
+  standard?: string
 }
 
-/** The domain, its commit and its repository, or the fixed message that says why the brief cannot be used. */
-function readBrief(key: string, env: Env): DomainBrief {
+/**
+ * The domain, its commit and its repository, or the fixed message that says why the brief cannot be used. A program's
+ * `standard` is looked up in the brief here, so text the brief does not hold exactly once is a brief error like any
+ * other.
+ */
+function readBrief(key: string, env: Env, standard?: string): DomainBrief {
   const path = env.ROLLOUT_TRACKER_DOMAINS ?? fileURLToPath(new URL('../../../program-domains.json', import.meta.url))
   const config = loadProgramDomains(path)
   const entry = selectDomain(config, key)
@@ -1218,7 +1225,10 @@ function readBrief(key: string, env: Env): DomainBrief {
   if (!/^[\da-f]{40}$/.test(commit)) throw new Error('the brief is not pinned to a commit on main')
   const repo = env.ROLLOUT_TRACKER_BRIEF_REPO ?? ''
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('the brief repository is unknown')
-  return {entry, domainIndex: config.domains.indexOf(entry), config, commit, repo}
+  const base = {entry, domainIndex: config.domains.indexOf(entry), config, commit, repo}
+  if (standard === undefined) return base
+  resolveStandard(entry, standard)
+  return {...base, standard}
 }
 
 /**
@@ -1449,7 +1459,7 @@ function planDomain(
 
   let brief: DomainBrief
   try {
-    brief = readBrief(domainKey, env)
+    brief = readBrief(domainKey, env, entry.standard)
   } catch (error) {
     return stopped({brief_error: errorMessage(error)})
   }
@@ -1546,6 +1556,7 @@ function planDomain(
     domain: domainKey,
     tracker,
     brief: {commit: brief.commit, url: briefUrl},
+    ...(brief.standard === undefined ? {} : {standard: brief.standard}),
     eligible: programRepos.filter(repo => isEligible(repo) && publicRepos.has(repo.nameWithOwner.toLowerCase())),
     part0Names,
     partIssues,

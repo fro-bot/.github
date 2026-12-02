@@ -453,6 +453,59 @@ describe('parseProgramTrackers: rejects with a fixed message', () => {
     })
   })
 
+  describe('standard', () => {
+    const base = {domain: 'web-apps'}
+    const TEXT = 'For jobs that run on pull requests, set persist-credentials: false on every checkout step.'
+
+    it('keeps the standard text as written', () => {
+      expect(entryOf({...base, standard: TEXT}).standard).toBe(TEXT)
+    })
+
+    it('leaves standard out when an entry has none', () => {
+      expect('standard' in entryOf(base)).toBe(false)
+    })
+
+    it('accepts a standard of exactly the longest length and rejects one character more', () => {
+      expect(entryOf({...base, standard: 'x'.repeat(1000)}).standard).toBe('x'.repeat(1000))
+      expect(() => parseProgramTrackers(configText(validEntry({...base, standard: 'x'.repeat(1001)})))).toThrow(
+        new Error('programs[0].standard is invalid'),
+      )
+    })
+
+    it.each([
+      ['empty', ''],
+      ['only spaces', '   '],
+      ['a number', 0],
+      ['null', null],
+      ['an array', [TEXT]],
+      ['two lines', 'first line\nsecond line'],
+      ['a tab', 'first\tsecond'],
+      ['a carriage return', 'first\rsecond'],
+      ['a mention of the domain file', 'Read program-domains.json first'],
+    ])('rejects a standard that is %s', (_name, standard) => {
+      expect(() => parseProgramTrackers(configText(validEntry({...base, standard})))).toThrow(
+        new Error('programs[0].standard is invalid'),
+      )
+    })
+
+    it('rejects a standard on a program with no domain', () => {
+      expect(() => parseProgramTrackers(configText(validEntry({standard: TEXT})))).toThrow(
+        new Error('programs[0].standard needs a domain'),
+      )
+    })
+
+    it('never echoes the standard in a message', () => {
+      let message = ''
+      try {
+        parseProgramTrackers(configText(validEntry({...base, standard: 'secret\ntext'})))
+      } catch (error) {
+        message = error instanceof Error ? error.message : ''
+      }
+
+      expect(message).toBe('programs[0].standard is invalid')
+    })
+  })
+
   it('accepts an empty repos array', () => {
     expect(entryOf({repos: []}).repos).toEqual([])
   })

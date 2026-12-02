@@ -35,6 +35,12 @@ export interface ProgramEntry {
    * routing) before the program's own ask. Only a program with a domain has Part 0; names compare ignoring case.
    */
   readonly part0?: readonly string[]
+  /**
+   * The exact text of one standard of the domain brief this program holds: a single line, so one checklist line can
+   * quote it. Only a program with a domain has one; without it the program holds the whole brief. Whether the brief
+   * holds that text once is checked against the brief at its pinned commit, not here.
+   */
+  readonly standard?: string
 }
 
 export interface ProgramTrackers {
@@ -101,11 +107,25 @@ function parsePart0(value: unknown, at: string, hasDomain: boolean, repos: reado
   return names
 }
 
+/**
+ * Whether a program's `standard` can be quoted in one checklist line: not blank, at most 1,000 characters, no control
+ * character (so no line break) and no mention of the domain file, which a dispatch prompt may name only once.
+ */
+function isQuotableStandard(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim() !== '' &&
+    value.length <= 1000 &&
+    !/\p{Cc}/u.test(value) &&
+    !value.includes('program-domains.json')
+  )
+}
+
 function parseEntry(raw: unknown, index: number): ProgramEntry {
   const at = `programs[${index}]`
   if (!isRecord(raw)) throw new Error(`${at} must be an object`)
 
-  const {key, issue, project, operator, evidence, repos, domain, part0} = raw
+  const {key, issue, project, operator, evidence, repos, domain, part0, standard} = raw
   if (!matches(/^[a-z0-9][a-z0-9-]*$/, key)) throw new Error(`${at}.key is invalid`)
   if (!matches(/^[\w.-]+\/[\w.-]+#[1-9]\d*$/, issue)) throw new Error(`${at}.issue is invalid`)
 
@@ -133,9 +153,14 @@ function parseEntry(raw: unknown, index: number): ProgramEntry {
   const confirmed = repos === undefined ? undefined : parseRepos(repos, `${at}.repos`)
   const withRepos = confirmed === undefined ? base : {...base, repos: confirmed}
   const withDomain = domain === undefined ? withRepos : {...withRepos, domain}
-  return part0 === undefined
-    ? withDomain
-    : {...withDomain, part0: parsePart0(part0, `${at}.part0`, domain !== undefined, confirmed ?? [])}
+  const withPart0 =
+    part0 === undefined
+      ? withDomain
+      : {...withDomain, part0: parsePart0(part0, `${at}.part0`, domain !== undefined, confirmed ?? [])}
+  if (standard === undefined) return withPart0
+  if (!isQuotableStandard(standard)) throw new Error(`${at}.standard is invalid`)
+  if (domain === undefined) throw new Error(`${at}.standard needs a domain`)
+  return {...withPart0, standard}
 }
 
 /**

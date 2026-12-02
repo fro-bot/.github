@@ -286,6 +286,132 @@ describe('the checklist comment', () => {
   })
 })
 
+describe('a program that holds one standard of the brief', () => {
+  const STANDARD =
+    'Pull request jobs set persist-credentials: false on every checkout, and no job holds a token it does not use'
+  const SCOPED = `bring this repository up to one standard of its domain brief: "${STANDARD}". No other standard of the brief is part of this ask; the brief's exceptions for this repository still apply. Check that standard against your AGENTS.md`
+  const lineOf = (batch: GoalBatch | undefined, repo: string): string =>
+    (batch?.checklist.split('\n') ?? []).find(line => line.startsWith(`- [ ] ${repo}: `)) ?? ''
+  const askOf = (line: string, repo: string): string =>
+    line.slice(`- [ ] ${repo}: `.length, line.indexOf('. Brief: program-domains.json@'))
+
+  /** The ask of a program that holds no standard, as it was written before a standard existed. */
+  const WHOLE_BRIEF_ASK = (parity: boolean): string =>
+    `Program harness, domain harness-tools, tracked at https://github.com/fro-bot/.github/issues/5000: ${parity ? 'Part 0 has merged in this repository, so the parity ask follows. ' : ''}bring this repository up to the brief of its domain. Check the brief against your AGENTS.md and this repository's current state, and answer by applying one label on your part issue (part-accepted, part-declined or part-countered) before you change anything; post no comment on the part issue. Your run posts one comment, the receipt on the coordination issue, and for a decline or a counter its summary gives the reason. Start work only after you have accepted, and never override your own repository's rules`
+
+  it('names only that standard in the ask, never the brief of its domain', () => {
+    const [batch] = batchesOf(planGoals(input({standard: STANDARD}), readers()))
+    const ask = askOf(lineOf(batch, dashboard.nameWithOwner), dashboard.nameWithOwner)
+
+    expect(ask).toBe(
+      `Program harness, domain harness-tools, tracked at https://github.com/fro-bot/.github/issues/5000: bring this repository up to one standard of its domain brief: "${STANDARD}". No other standard of the brief is part of this ask; the brief's exceptions for this repository still apply. Check that standard against your AGENTS.md and this repository's current state, and answer by applying one label on your part issue (part-accepted, part-declined or part-countered) before you change anything; post no comment on the part issue. Your run posts one comment, the receipt on the coordination issue, and for a decline or a counter its summary gives the reason. Start work only after you have accepted, and never override your own repository's rules`,
+    )
+    expect(ask).not.toContain('the brief of its domain')
+    expect(ask).not.toContain('Check the brief')
+  })
+
+  it('names only that standard in the parity ask too', () => {
+    const result = planGoals(
+      input({standard: STANDARD}),
+      readers({
+        part0: {[systematic.nameWithOwner]: 'https://github.com/marcusrbrown/systematic/pull/7'},
+        activity: {[systematic.nameWithOwner]: anchoredActivity()},
+      }),
+    )
+    const parity = batchesOf(result).find(batch => batch.batch === parityName(systematic))
+    const ask = askOf(lineOf(parity, systematic.nameWithOwner), systematic.nameWithOwner)
+
+    expect(ask).toContain(`Part 0 has merged in this repository, so the parity ask follows. ${SCOPED}`)
+    expect(ask).not.toContain('the brief of its domain')
+  })
+
+  it('writes the same ask, byte for byte, as before when the program holds no standard', () => {
+    const [batch] = batchesOf(planGoals(input(), readers()))
+
+    expect(askOf(lineOf(batch, dashboard.nameWithOwner), dashboard.nameWithOwner)).toBe(WHOLE_BRIEF_ASK(false))
+  })
+
+  it('writes the same parity ask, byte for byte, as before when the program holds no standard', () => {
+    const result = planGoals(
+      input(),
+      readers({
+        part0: {[systematic.nameWithOwner]: 'https://github.com/marcusrbrown/systematic/pull/7'},
+        activity: {[systematic.nameWithOwner]: anchoredActivity()},
+      }),
+    )
+    const parity = batchesOf(result).find(batch => batch.batch === parityName(systematic))
+
+    expect(askOf(lineOf(parity, systematic.nameWithOwner), systematic.nameWithOwner)).toBe(WHOLE_BRIEF_ASK(true))
+  })
+
+  it('keeps the pinned brief and the part issue on the line, and the line parses and is safe as a dispatch prompt', () => {
+    const [batch] = batchesOf(planGoals(input({standard: STANDARD, part0Names: new Set()}), readers()))
+    const parsed = parseDecomposition(batch?.checklist ?? '')
+
+    expect(parsed.ok).toBe(true)
+    expect(lineOf(batch, dashboard.nameWithOwner)).toMatch(
+      new RegExp(
+        String.raw`\. Brief: program-domains\.json@${COMMIT}#harness-tools\. Part issue: https://github\.com/fro-bot/dashboard/issues/13$`,
+      ),
+    )
+    for (const prompt of extractItemPrompts(batch?.checklist ?? '').values()) {
+      expect(isPromptSafe(prompt)).toBe(true)
+      expect(parseBriefReference(prompt)).toStrictEqual({commit: COMMIT, domain: 'harness-tools'})
+    }
+  })
+
+  it('says in the goal body which standard the approval covers, and keeps the sentence that approval covers what a line says', () => {
+    const [batch] = batchesOf(planGoals(input({standard: STANDARD}), readers()))
+
+    expect(batch?.body).toContain(
+      'This program holds one standard of the brief, quoted in each checklist line, and not the rest of the brief.',
+    )
+    expect(batch?.body).toContain("the operator's approval covers exactly what it says")
+  })
+
+  it('leaves the goal body as it was when the program holds no standard', () => {
+    const [batch] = batchesOf(planGoals(input(), readers()))
+
+    expect(batch?.body).not.toContain('one standard of the brief')
+  })
+
+  it('stops a batch whose line is over the dispatch prompt limit, as for any other long line', () => {
+    const result = planGoals(input({standard: 'x'.repeat(MAX_PROMPT_LENGTH)}), readers())
+
+    expect(batchesOf(result).length).toBeGreaterThan(0)
+    for (const batch of batchesOf(result)) {
+      expect(batch.error).toBe('the checklist line is over the dispatch prompt limit')
+      expect(batch.checklist).toBe('')
+    }
+  })
+
+  it('repairs a goal created at an older brief commit with the same scoped ask, pinned to the commit the goal recorded', () => {
+    const OLD = 'b'.repeat(40)
+    const existing = goal('initial', 40, {
+      body: `A goal.\n\n${goalReposMarker([dashboard.nameWithOwner])}\n${goalBriefMarker(OLD)}\n${goalMarker('harness', 'initial')}\n`,
+    })
+
+    const [batch] = batchesOf(planGoals(input({standard: STANDARD}), readers({goals: [existing], comments: {40: []}})))
+
+    expect(batch?.error).toBeNull()
+    const line = lineOf(batch, dashboard.nameWithOwner)
+    expect(askOf(line, dashboard.nameWithOwner)).toContain(SCOPED)
+    expect(line).toContain(`Brief: program-domains.json@${OLD}#harness-tools.`)
+  })
+
+  it('still resumes a goal created at an older brief commit when the program holds no standard', () => {
+    const OLD = 'b'.repeat(40)
+    const existing = goal('initial', 40, {
+      body: `A goal.\n\n${goalReposMarker([dashboard.nameWithOwner])}\n${goalBriefMarker(OLD)}\n${goalMarker('harness', 'initial')}\n`,
+    })
+
+    const [batch] = batchesOf(planGoals(input(), readers({goals: [existing], comments: {40: []}})))
+
+    expect(batch?.error).toBeNull()
+    expect(batch?.checklist).toContain(`program-domains.json@${OLD}#harness-tools`)
+  })
+})
+
 describe('the seam with dispatch: the checklist comment as dispatch reads it', () => {
   it('parses into one item per repo, each with a safe prompt that names the pinned brief', () => {
     const [batch] = batchesOf(planGoals(input({part0Names: new Set()}), readers()))
