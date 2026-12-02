@@ -4396,6 +4396,15 @@ describe('a domain program: part issues with the brief', () => {
       expect(part0).not.toContain('Link the pull request on this issue')
     })
 
+    it('requires Part 0 to work for a dispatch that carries only the prompt on main, the dispatch the program sends', () => {
+      const body = issues()[systematic.nameWithOwner]?.body ?? ''
+      const part0 = body.slice(body.indexOf('## First ask: Part 0'), body.indexOf('## How to answer'))
+
+      expect(part0).toContain(
+        "The change must make a `workflow_dispatch` of `.github/workflows/fro-bot.yaml` on `main` that carries only `prompt` open a pull request for that prompt; a route that needs a mode or other input value does not count, because the program's dispatch sends only the prompt.",
+      )
+    })
+
     it('keeps a Part 0 reply on this issue: its one comment is the pull request link or the blocker, not a receipt', () => {
       const body = issues()[systematic.nameWithOwner]?.body ?? ''
       const part0 = body.slice(body.indexOf('## First ask: Part 0'), body.indexOf('## How to answer'))

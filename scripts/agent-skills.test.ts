@@ -322,16 +322,11 @@ describe('the cross-repo-program skill: a start from a program proposal', () => 
     )
   })
 
-  it('does not count an autoheal-only or explicit-mode branch-pr route, because a parity prompt would fall through to the working directory', () => {
+  it('decides Part 0 by one rule: defaults applied, a mode defaulting to autoheal counts when it runs the dispatched prompt and does not when it substitutes a fixed prompt', () => {
     expect(flat).toContain(
-      'A `branch-pr` route that only the autoheal path or an explicit mode value reaches does not count, because a parity prompt would fall through to `working-dir`',
+      'One rule decides, whatever a mode input is named: with every omitted input at its declared default (a `mode` that defaults to `autoheal` included), the member counts when the prompt-only dispatch reaches `branch-pr` and runs the dispatched prompt; it needs Part 0 when that dispatch stays in `working-dir`, needs an explicit input value to reach `branch-pr`, or runs a fixed schedule or autoheal prompt in place of the dispatched one.',
     )
-  })
-
-  it('counts a mode input whose declared default selects the branch-pr route, when that route runs the dispatched prompt', () => {
-    expect(flat).toContain(
-      'An input the dispatch omits takes its declared `default`, so a `mode` input whose default selects the `branch-pr` route counts, as long as that route runs the dispatched prompt and not a fixed schedule or autoheal prompt in its place',
-    )
+    expect(flat).not.toContain('only the autoheal path')
   })
 
   it("checks only the entry's own confirmed-public repos, the only names part0 accepts, and lists no other member", () => {
