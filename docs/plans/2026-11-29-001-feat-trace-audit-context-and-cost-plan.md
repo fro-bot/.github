@@ -1,7 +1,7 @@
 ---
 title: "feat: Report context and cost per job kind in the daily trace audit"
 type: feat
-status: active
+status: complete
 date: 2026-11-29
 origin: docs/brainstorms/2026-11-28-trace-audit-requirements.md
 ---
@@ -247,7 +247,7 @@ A failed read puts `unknown` in its cells; a job kind with no calls prints `0` a
 
 **Verification:** the Observe pins pass and the leak block still holds for the other prompts.
 
-- [ ] **Unit 4: Docs and live proof**
+- [x] **Unit 4: Docs and live proof**
 
 **Goal:** the docs describe the section, and one live run proves the numbers.
 
@@ -271,7 +271,16 @@ A failed read puts `unknown` in its cells; a job kind with no calls prints `0` a
 **Results:**
 - 2026-11-29, branch dispatch of run 46287993562 (`feat/trace-context-cost`): the class handoff published with `Result: complete`, the Context and Cost section followed (step time 4.5 of 30 minutes), and Observe copied it into report #4404. The section was `partial` only for the `fro-bot` first call: 2 of its newest 20 root attempts were skipped runs (outcome `skipped`: `duplicate`, `bot_not_requested`, `draft_pr`) with no GENERATION observation. An independent read through the trace MCP servers matched the `fro-bot`, `fro-bot-observe` and `total` rows exactly (model calls, cache hit, cost).
 - Two fixes followed from the dispatch: the first-call sample keeps the newest 20 attempts that have at least one generation and skips one with none (`unknown` only for a failed read or an attempt that has generations but no findable first one), and the section counts the `fro-bot-trace-audit` job (the `self_job` drop stays for the failure classes; the window ends at the step start, so the running audit's own calls are outside it), which had printed 0 on every row.
-- Owed: the post-merge check of the first scheduled report against an independent read. Unit 4 stays open until then.
+- 2026-11-30, first scheduled run after merge (46372782845): the publish job refused the handoff (`the first line is not the trace audit heading`), so no handoff comment was posted and Observe reported `Context and cost: not available for this run.` on #4427. The agent had written the heading as `## Trace audit handoff — 2026-11-30 (UTC)`, and the publish check then accepted only the bare heading. #4429, merged an hour later, accepts an optional Markdown heading marker.
+- 2026-12-01, scheduled run 46676641306: the handoff on #4430 carried the section (`Status: complete`, window 2026-11-30T15:14:41Z to 2026-12-01T15:14:41Z), and Observe copied the status, window and table into #4441 after Trace Findings. The `fro-bot` first-call cell was numeric (35,808 p50, 123,668 p95, 20 attempts) and the `fro-bot-trace-audit` row was nonzero (1 call). An independent read of the same window through the trace MCP servers, over public repositories only, matched all three rows. Calls and cache hit come from Tempo, using the prompt's definition (cache-read sum over input sum; the input attribute already includes cache reads and writes), and cost comes from Langfuse:
+
+  | Row | Model calls (table / read) | Cache hit (table / read) | Cost (table / read) |
+  | --- | --- | --- | --- |
+  | `fro-bot` | 1,157 / 1,157 | 92.0% / 91.98% | $23.92 / $23.9155 |
+  | `fro-bot-observe` | 20 / 20 | 94.2% / 94.19% | $1.01 / $1.0137 |
+  | `total` | 1,945 / 1,945 | 91.3% / 91.28% | $43.01 / $43.0062 |
+
+  The other rows matched the same read too. `total` covers the confirmed public repositories only.
 
 ## System-Wide Impact
 
