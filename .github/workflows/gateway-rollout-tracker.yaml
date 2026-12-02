@@ -232,6 +232,11 @@ jobs:
     if: >-
       needs.preflight.result == 'success' &&
       needs.preflight.outputs.should_comment == 'true'
+    # A called workflow's jobs cannot request more than the calling job grants (else startup_failure). The union
+    # of fro-bot.yaml's job permissions; scripts/reusable-workflow-permissions.test.ts pins it.
+    permissions:
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/fro-bot.yaml
     with:
       concurrency-key: program-tracker-${{ inputs.program }}
