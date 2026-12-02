@@ -2,8 +2,15 @@
 type: topic
 title: Security remediation integration and evidence boundaries
 created: 2026-09-30
-updated: 2026-11-25
+updated: 2026-12-01
 sources:
+  - url: https://github.com/fro-bot/.github/blob/b0788f1ffd3b08784f2053a06d9c58fbbde44770/bunfig.toml
+    sha: b0788f1ffd3b08784f2053a06d9c58fbbde44770
+    accessed: 2026-12-01
+  - url: https://github.com/fro-bot/.github/actions/runs/46625348113
+    accessed: 2026-12-01
+  - url: https://github.com/advisories/GHSA-ghv9-86vm-4v8m
+    accessed: 2026-12-01
   - url: https://github.com/fro-bot/.github/security/code-scanning/9
     sha: 1bb3368
     accessed: 2026-11-25
@@ -108,3 +115,9 @@ On fro-bot/.github `main` at `1bb3368`, OpenSSF Scorecard's open [Vulnerabilitie
 
 A code-scanning "high" from Scorecard is therefore not evidence of a high advisory. Before the label decides anything, such as whether a security remediation threshold is met, resolve the advisory the alert cites and use its own severity, cross-checked with the package audit. Here that meant the finding stayed below the critical/high bar, and its only fix crosses a major inside a transitive lint dependency, so it was left to Renovate and upstream.
 
+
+## 2026-12-01 — the install age floor can hold a critical fix out for days
+
+fro-bot/.github's `bunfig.toml` (at [`b0788f1`](https://github.com/fro-bot/.github/blob/b0788f1ffd3b08784f2053a06d9c58fbbde44770/bunfig.toml)) sets `minimumReleaseAge = 259200`, three days, and exempts only the three `@bfra.me` config packages. The GitHub Advisory Database published cross-spawn [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) (critical; vulnerable `>=7.0.0 <7.1.0`, first patched 7.1.0) at 2026-12-01 02:58 UTC. The npm registry dates cross-spawn 7.1.0 to 2026-11-28 18:48 UTC, so the only fixed release was still inside the age window when the advisory appeared. From then on `check-override-floors` failed `Lint` on the advisory ([run 46625348113](https://github.com/fro-bot/.github/actions/runs/46625348113), on the `data` promotion PR), while the `main` CI run from 04:04 UTC, before the advisory reached the audit data, had passed on the same commit.
+
+So a critical advisory can leave the floor gate red with no compliant fix for up to three days: the override that would clear it names a version the installer refuses until it ages past the floor. The window closes on its own at the release's publish time plus three days. Adding the package to `minimumReleaseAgeExcludes`, or accepting the advisory in `accepted-advisories.json`, would turn the gate green sooner, but each weakens a guardrail to do it. The remediation pass deferred the floor until the release aged in, and every PR's `Lint`, the data promotion included, stays red meanwhile. The same advisory opened Dependabot alerts in several other public repositories on the same day.
