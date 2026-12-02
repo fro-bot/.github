@@ -146,21 +146,22 @@ env:
     before any repository work starts, and stop at the start pull request: the start run opens no goal issue itself,
     because the tracker opens them after the start pull request merges.
 
-  # Rendered by the fro-bot job's DELIVERY_NOTE for an issue_comment on a pull request only. That run has no
-  # credential, and the agent can push to the PR branch only through its brokered push, which needs a
-  # trusted-head-sha input this workflow does not pass. Without this rule the run can end green with nothing
-  # pushed. Remove it when the workflow passes trusted-head-sha.
-  PR_COMMENT_DELIVERY_NOTE: |
-    PULL REQUEST COMMENT DELIVERY
-    This run cannot push commits to this pull request's branch. If the comment asks for a code or file
-    change, your reply must:
-    - say plainly that no change was pushed;
-    - give the requested change as a reviewable description or patch in the reply, when that is practical;
-    - say the change can be delivered by running the Fro Bot workflow by workflow_dispatch with a prompt
-      that describes it, which opens a branch and a pull request.
-    Never say the change is done, pushed or delivered. Do not try to work around the missing credential.
-    Do not dispatch the workflow yourself. A review, analysis, answer or knowledge capture needs no change
-    to this branch, so this rule does not affect it.
+  # Rendered by the fro-bot job's PUSH_NOTE for a same-repository pull request comment only (a run that holds a
+  # trusted PR head). The agent action diffs the whole workspace against that head and fails the push on any
+  # changed path outside its allowlist, and `knowledge/` is never on it.
+  PR_COMMENT_PUSH_NOTE: |
+    This run can push to this pull request's branch. Do not create, edit or delete anything under `knowledge/`
+    in this run: a push that includes it fails. Put any learning for the wiki in your reply instead.
+
+  # Rendered by the fro-bot job's NO_PUSH_NOTE for a pull request comment run that holds no trusted PR head (a fork
+  # PR, or a head that did not resolve): the agent action's brokered push is bypassed for it, so without this
+  # rule the run can end green with nothing pushed.
+  PR_COMMENT_NO_PUSH_NOTE: |
+    This run cannot push to this pull request's branch. If the comment asks for a code or file change, your
+    reply must say plainly that no change was pushed, give the change as a description or patch when that is
+    practical, and say that running the Fro Bot workflow by workflow_dispatch with a prompt that describes it
+    delivers it through a new branch and pull request. Never say the change is done, pushed or delivered. Do not
+    dispatch the workflow yourself. A review, analysis or answer needs no change to this branch.
 
   PR_REVIEW_PROMPT: |
     You are a skeptical reviewer for fro-bot/.github (org control center).
@@ -1428,11 +1429,42 @@ jobs:
           contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association || '')
         )
       )
+    # The workflow default plus the one read the resolve step below needs.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
+      # A PR comment carries no head SHA. Resolve it for a same-repository PR only: it is the anchor of the
+      # action's brokered push (`trusted-head-sha`), the only way a comment run can update the PR branch. A
+      # fork PR resolves to empty and keeps the default checkout, so fork code is never checked out.
+      - name: Resolve same-repo PR head
+        id: prehead
+        if: github.event_name == 'issue_comment' && github.event.issue.pull_request != null
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          sha=""
+          if [[ "${PR_NUMBER}" =~ ^[1-9][0-9]*$ ]]; then
+            pr_json="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}")"
+            if [ "$(printf '%s' "${pr_json}" | jq -r '.head.repo.full_name // empty')" = "${REPO}" ]; then
+              candidate="$(printf '%s' "${pr_json}" | jq -r '.head.sha // empty')"
+              if [[ "${candidate}" =~ ^[0-9a-f]{40}$ ]]; then
+                sha="${candidate}"
+              fi
+            fi
+          fi
+          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+
       - name: Checkout repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           fetch-depth: 0
+          # Empty (the event's own ref) except for a same-repository pull request comment, which checks out
+          # the PR head the agent action diffs against.
+          ref: ${{ steps.prehead.outputs.sha }}
           token: ${{ secrets.FRO_BOT_PAT }}
           # Content-triggered runs never retain checkout credentials.
           persist-credentials: false
@@ -1451,8 +1483,12 @@ jobs:
       - name: 📦 Setup
         uses: ./.github/actions/setup
 
+      # Skipped when the run holds a trusted PR head: the agent action diffs the whole workspace against that
+      # commit and fails the push on any changed path outside its allowlist, and the wiki restored from `data`
+      # differs from the PR head under `knowledge/`.
       - name: Sync wiki from data branch
         id: sync-wiki
+        if: steps.prehead.outputs.sha == ''
         uses: ./.github/actions/sync-data
         with:
           paths: knowledge
@@ -1525,7 +1561,8 @@ jobs:
           OPENCODE_PROMPT_ARTIFACT: 'true'
           PERSONA: ${{ steps.persona.outputs.content }}
           SOLUTIONS_CONTEXT: ${{ steps.solutions-query.outputs.excerpt }}
-          DELIVERY_NOTE: ${{ (github.event_name == 'issue_comment' && github.event.issue.pull_request != null && env.PR_COMMENT_DELIVERY_NOTE) || '' }}
+          PUSH_NOTE: ${{ (steps.prehead.outputs.sha != '' && env.PR_COMMENT_PUSH_NOTE) || '' }}
+          NO_PUSH_NOTE: ${{ (github.event_name == 'issue_comment' && github.event.issue.pull_request != null && steps.prehead.outputs.sha == '' && env.PR_COMMENT_NO_PUSH_NOTE) || '' }}
           TASK_PROMPT: >-
             ${{
               (github.event_name == 'pull_request' && env.PR_REVIEW_PROMPT)
@@ -1537,6 +1574,11 @@ jobs:
           trace-endpoint: https://traces.fro.bot/fro-bot/v1/traces
           trace-headers: 'Authorization: Bearer ${{ secrets.FRO_BOT_TRACE_TOKEN }}'
           github-token: ${{ secrets.FRO_BOT_PAT }}
+          trusted-head-sha: ${{ steps.prehead.outputs.sha }}
+          # The action rejects `scripts`, `.github`, manifests and lockfiles as extra paths (and fails input
+          # parsing if one is listed), so those stay out of a comment push. A prefix is the path itself or a path
+          # below it, so a root file is listed by its exact name.
+          brokered-push-extra-paths: .agents,program-trackers.json,program-domains.json,trace-classes.json
           auth-json: ${{ secrets.OPENCODE_AUTH_JSON }}
           model: ${{ steps.agent-model.outputs.model }}
           opencode-config: ${{ steps.knowledge-mcp.outputs.opencode-config }}
@@ -1567,7 +1609,9 @@ jobs:
             the wiki and log untouched.
             </knowledge_persistence>
           prompt: |
-            ${{ env.DELIVERY_NOTE }}
+            ${{ env.PUSH_NOTE }}
+
+            ${{ env.NO_PUSH_NOTE }}
 
             ${{ env.TASK_PROMPT }}
 
@@ -1603,9 +1647,11 @@ jobs:
         with:
           call-log: ${{ steps.knowledge-mcp.outputs.call-log }}
 
+      # Skipped on a run that holds a trusted PR head: the wiki was not synced, so a handoff would carry no base
+      # SHA and the trusted ingest rejects it. `wiki-changed` stays empty and the ingest job does not run.
       - name: Detect wiki insight changes
         id: wiki-changes
-        if: always() && !cancelled()
+        if: always() && !cancelled() && steps.prehead.outputs.sha == ''
         run: |
           git diff --no-ext-diff -- knowledge/index.md knowledge/log.md knowledge/wiki > "$RUNNER_TEMP/wiki-current.diff"
           current_hash=$(shasum -a 256 "$RUNNER_TEMP/wiki-current.diff" | cut -d ' ' -f1)
@@ -1625,6 +1671,7 @@ jobs:
         id: wiki-handoff-build
         if: >-
           success() &&
+          steps.prehead.outputs.sha == '' &&
           steps.wiki-changes.outputs.changed == 'true' &&
           contains(fromJSON('["issue_comment","pull_request_review_comment","discussion_comment","issues","pull_request"]'), github.event_name)
         env:
