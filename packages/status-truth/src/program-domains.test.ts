@@ -934,4 +934,16 @@ describe('the committed program-domains.json', () => {
     expect(() => checkProgramDomainRefs(trackers, committed)).not.toThrow()
     expect(trackers.programs.find(program => program.key === 'gateway')).toBeDefined()
   })
+
+  it('resolves the standard of every program in program-trackers.json that has one against its own domain brief', () => {
+    const trackers = parseProgramTrackers(readFileSync(resolve(root, 'program-trackers.json'), 'utf8'))
+
+    for (const program of trackers.programs) {
+      if (program.standard === undefined) continue
+      // parseProgramTrackers already requires a domain with a standard; selectDomain throws on one the file lacks.
+      const domain = selectDomain(committed, program.domain ?? '')
+
+      expect(() => resolveStandard(domain, program.standard ?? '')).not.toThrow()
+    }
+  })
 })
