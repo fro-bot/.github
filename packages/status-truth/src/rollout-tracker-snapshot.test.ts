@@ -4923,6 +4923,23 @@ describe('a domain program: part issues with the brief', () => {
       expect(bootstrapped(result)).toContain(tracker.nameWithOwner)
     })
 
+    it('does not defer a confirmed repo whose only card is the tracker issue, even when the tracker body cannot be read', () => {
+      const tracker = {nameWithOwner: 'fro-bot/.github', nodeId: 'R_github'}
+      const item = makeProjectItem({id: 'PVTI_tracker', content_number: 5000, content_repo: tracker.nameWithOwner})
+
+      const result = preflight({
+        configPath: domainConfig({repos: [systematic, spaceBus, dashboard, tracker]}),
+        domains: domainsText([systematic, spaceBus, dashboard, tracker]),
+        registry: registryText([...allRows, tracker]),
+        items: [item],
+        partIssues: {},
+        existing: everyRepo({[tracker.nameWithOwner]: []}),
+        visibility: {[tracker.nameWithOwner]: 'public'},
+      })
+
+      expect(bootstrapped(result)).toContain(tracker.nameWithOwner)
+    })
+
     it('does not count a pull request that carries the marker', () => {
       const card = partIssueCard(systematic, 7, {pull_request: true})
 
