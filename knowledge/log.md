@@ -11617,3 +11617,17 @@ commit, the workflow list and directory listings. The corrections context was
 empty.
 
 Sources: https://github.com/fro-bot/systematic
+
+## [2026-12-02 21:14] manual-edit | repo:marcusrbrown/opencode-copilot-delegate
+
+The daily Observe pass found that opencode-copilot-delegate#660 reversed the 2026-11-22 review-prompt change from #595.
+
+Added a dated section to [[marcusrbrown--opencode-copilot-delegate]]. #660 (merged 2026-12-01, `741e856`) removes the mandatory `ce:review` persona pipeline and the required `Review method:` line from the PR-review prompt in `.github/workflows/fro-bot.yaml`; its description says the pipeline drove extra review rounds. I read the merged diff to confirm the removal. The 2026-11-22 section is kept as history. I bumped `updated` and added #660 as a source.
+
+Sources: https://github.com/marcusrbrown/opencode-copilot-delegate/pull/660
+
+## [2026-12-02 21:18] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@57d2dfbe9950e7e55d43c9c6bdd7d41d9936f997
