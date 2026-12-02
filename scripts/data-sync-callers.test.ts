@@ -228,6 +228,9 @@ const CALLERS: readonly Caller[] = [
     ifAbsent: 'skip',
     follows: 'checkout',
     precedes: {id: 'wiki-baseline'},
+    // Skipped on a run that holds a trusted PR head: the restored wiki would differ from it, and the agent
+    // action's brokered push rejects any changed path outside its allowlist.
+    if: "steps.prehead.outputs.sha == ''",
   },
   {
     workflow: 'fro-bot.yaml',

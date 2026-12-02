@@ -528,29 +528,19 @@ const composeObservePrompt = (): string => composeDailyPassPrompt('fro-bot-obser
 const composeRemediatePrompt = (): string => composeDailyPassPrompt('fro-bot-remediate')
 
 /**
- * Rebuild the content-trigger agent prompt for one event. DELIVERY_NOTE is evaluated; TASK_PROMPT's `contains(...labels.*.name)`
- * is beyond the test-kit evaluator, so the task prompt is chosen by name (and the expression is checked to name it).
+ * Rebuild the content-trigger agent prompt. TASK_PROMPT's `contains(...labels.*.name)` is beyond the test-kit
+ * evaluator, so the task prompt is chosen by name (and the expression is checked to name it).
  */
-const composeContentPrompt = (
-  eventName: string,
-  taskPromptName?: 'PR_REVIEW_PROMPT' | 'GOAL_DECOMPOSITION_PROMPT',
-): string => {
+const composeContentPrompt = (taskPromptName?: 'PR_REVIEW_PROMPT' | 'GOAL_DECOMPOSITION_PROMPT'): string => {
   const step = froBotParsed.jobs['fro-bot']?.steps?.find(candidate => candidate.id === 'fro-bot-agent')
   const env = froBotParsed.env ?? {}
   if (taskPromptName !== undefined) expect(String(step?.env?.TASK_PROMPT ?? '')).toContain(`env.${taskPromptName}`)
-  const inner = /\$\{\{([\s\S]*)\}\}/.exec(String(step?.env?.DELIVERY_NOTE ?? ''))?.[1]
-  if (inner === undefined) throw new TypeError('the fro-bot agent step has no DELIVERY_NOTE env expression')
-  const note = String(
-    evaluateExpressionValue(inner, {github: {event_name: eventName, event: {issue: {number: 8}}}, env}) ?? '',
-  )
   const expressionStart = '$' + '{{'
   // The agent sees the system-prompt-append text (persona, persistence block) alongside the prompt.
   const append = String(step?.with?.['system-prompt-append'] ?? '')
-  const prompt = String(step?.with?.prompt ?? '')
-    .replace(`${expressionStart} env.TASK_PROMPT }}`, () =>
-      taskPromptName === undefined ? '' : String(env[taskPromptName] ?? ''),
-    )
-    .replace(`${expressionStart} env.DELIVERY_NOTE }}`, () => note)
+  const prompt = String(step?.with?.prompt ?? '').replace(`${expressionStart} env.TASK_PROMPT }}`, () =>
+    taskPromptName === undefined ? '' : String(env[taskPromptName] ?? ''),
+  )
   return `${append}\n${prompt}`
 }
 
@@ -1265,7 +1255,7 @@ describe('fro-bot.yaml: Remediate reports learnings in its handoff comment, Obse
       ['issue_comment', undefined],
     ] as const
     for (const [eventName, taskPromptName] of cases) {
-      const content = flat(composeContentPrompt(eventName, taskPromptName))
+      const content = flat(composeContentPrompt(taskPromptName))
       expect(content, eventName).toContain(permission)
       expect(content, eventName).not.toContain(learningsHeading)
       expect(content, eventName).not.toContain('Remediation handoff')
@@ -2379,8 +2369,8 @@ describe('fro-bot.yaml knowledge tool duties in the rendered prompts', () => {
 
   it.each(contentCases)(
     'the %s prompt of the content job carries the solutions duty and no repository duty',
-    (eventName, taskPromptName) => {
-      const prompt = flat(composeContentPrompt(eventName, taskPromptName))
+    (_eventName, taskPromptName) => {
+      const prompt = flat(composeContentPrompt(taskPromptName))
 
       expect(prompt).toContain(solutionsDuty)
       expect(prompt).not.toContain(repositoryDuty)
@@ -2405,7 +2395,7 @@ describe('fro-bot.yaml knowledge tool duties in the rendered prompts', () => {
   })
 
   it.each([
-    ['content pull_request', () => composeContentPrompt('pull_request', 'PR_REVIEW_PROMPT')],
+    ['content pull_request', () => composeContentPrompt('PR_REVIEW_PROMPT')],
     ['Remediate', composeRemediatePrompt],
     ['Observe', composeObservePrompt],
   ])(
@@ -2423,7 +2413,7 @@ describe('fro-bot.yaml knowledge tool duties in the rendered prompts', () => {
 
 describe('fro-bot.yaml PR review prompt leaves the gates to CI', () => {
   // A review that runs the build, typecheck, lint and test suites spends most of its run on gates that CI already runs.
-  const review = flat(composeContentPrompt('pull_request', 'PR_REVIEW_PROMPT'))
+  const review = flat(composeContentPrompt('PR_REVIEW_PROMPT'))
 
   it('forbids the gate commands, names the repository aliases and allows one named probe', () => {
     expect(review).toContain('Do NOT run build, lint, or type-check commands at any scope')
@@ -2505,8 +2495,8 @@ describe('fro-bot.yaml wiki context in the rendered prompts', () => {
     ['issue_comment', undefined],
   ] as const)(
     'the %s prompt of the content job says no wiki context is provided and keeps the solutions excerpt',
-    (eventName, taskPromptName) => {
-      const prompt = composeContentPrompt(eventName, taskPromptName)
+    (_eventName, taskPromptName) => {
+      const prompt = composeContentPrompt(taskPromptName)
 
       expect(wikiContextOf(prompt)).toBe('No wiki context is provided for this run.')
       expect(prompt).not.toContain('Wiki index:')
@@ -4878,8 +4868,8 @@ describe('fro-bot.yaml Observe: trace findings, read from the trace-audit handof
   describe('nothing leaks into the other prompts', () => {
     it.each([
       ['Remediate', composeRemediatePrompt],
-      ['content pull_request', () => composeContentPrompt('pull_request', 'PR_REVIEW_PROMPT')],
-      ['content issue_comment', () => composeContentPrompt('issue_comment')],
+      ['content pull_request', () => composeContentPrompt('PR_REVIEW_PROMPT')],
+      ['content issue_comment', () => composeContentPrompt()],
     ])('the %s prompt has no trace lookup, heading or trace key', (_name, compose) => {
       const prompt = flat(compose())
 
@@ -5047,7 +5037,7 @@ describe('fro-bot.yaml content job carries its standing context in system-prompt
   })
 
   it('keeps event-derived and per-run text in the prompt, out of the append', () => {
-    for (const reference of ['env.DELIVERY_NOTE', 'env.TASK_PROMPT', 'env.SOLUTIONS_CONTEXT']) {
+    for (const reference of ['env.TASK_PROMPT', 'env.SOLUTIONS_CONTEXT']) {
       expect(prompt).toContain('$' + `{{ ${reference} }}`)
       expect(append).not.toContain(reference)
     }
