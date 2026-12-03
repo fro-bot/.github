@@ -67,8 +67,8 @@ const otherItems = items.filter(
 ```
 
 Domain programs read part issues from `otherItems` too, and the tracker's bootstrap prompt says "a
-Project item other than the tracker issue itself". Another issue from the same repository still
-counts.
+Project item other than the tracker issue itself". In a non-domain program, any other issue from
+the same repository still counts; in a domain program, only a verified part issue counts.
 
 ## Why This Works
 

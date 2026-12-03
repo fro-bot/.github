@@ -39,8 +39,10 @@ blocked within two minutes: it had no authenticated push, and the agent's broker
 
 ## Guidance
 
-- Plan Part 0 as an operator-authored pull request. A comment run cannot push a workflow change, and
-  no brokered path writes `.github/**`.
+- Where a repository's comment route cannot open a pull request that changes workflows, as in all
+  three here, plan Part 0 as an operator-authored pull request: such a comment run cannot push a
+  workflow change, and the agent's brokered push denies `.github/**`. Where the route can, the
+  agent opens it, as the part issue's Part 0 instructions allow.
 - One comment run is still worth it: its blocked reply is a precise spec for the operator's pull
   request (the route change, a reference to the part issue without a closing keyword, and how to
   verify it).
