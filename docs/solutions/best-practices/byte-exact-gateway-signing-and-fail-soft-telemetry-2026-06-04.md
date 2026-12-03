@@ -116,25 +116,23 @@ const doPost = async (): Promise<Response> =>
 ```
 
 The workflow gate keeps the announce downstream of the real work and never lets it
-contribute to status:
+contribute to status. The `if:` of the `Announce survey to gateway` step in
+`.github/workflows/survey-repo.yaml` is authoritative; this is its current form:
 
 ```yaml
 - name: 📣 Announce survey to gateway
   if: >-
     ${{ !cancelled() && needs.survey-repo.outputs.agent-conclusion == 'success' && needs.survey-repo.outputs.wiki-changed == 'true' &&
     needs.survey-repo.result == 'success' && steps.recheck.conclusion == 'success' &&
-    needs.survey-repo.outputs.onboarded == 'true' && steps.wiki-commit.conclusion == 'success' }}
+    needs.survey-repo.outputs.onboarded == 'true' && steps.wiki-commit.conclusion == 'success' &&
+    steps.wiki-commit.outputs.archived != 'true' && steps.record-result.outputs.archived != 'true' }}
 ```
 
-Update (2026-09-25): the gate above grew two more terms since this doc was written —
-`needs.survey-repo.outputs.wiki-changed == 'true'` and `needs.survey-repo.result == 'success'`
-— and dropped the `wiki-commit.conclusion == 'skipped'` exemption in favor of requiring
-`onboarded == 'true'` explicitly. `survey-repo` also moved to a separate job from the one
-running `Announce survey to gateway` (hence `needs.survey-repo.outputs.*` instead of
-`steps.survey-agent.*`), and now retries a no-op agent attempt up to twice before failing
-the job. The guidance in this section — gate the announce on upstream success, never let
-it contribute to job status — is unchanged; only the exact expression above is refreshed
-to match `.github/workflows/survey-repo.yaml` as committed.
+The survey agent runs in the `survey-repo` job and the announce runs in the `survey-persist` job, so
+the gate reads `needs.survey-repo.outputs.*` rather than `steps.survey-agent.*`. It requires
+`onboarded == 'true'` explicitly, and it skips when either `steps.wiki-commit.outputs.archived` or
+`steps.record-result.outputs.archived` is `'true'`. The guidance in this section — gate the announce on
+upstream success, never let it contribute to job status — does not depend on the exact expression.
 
 ### 3. Never render a placeholder value into a public surface
 
