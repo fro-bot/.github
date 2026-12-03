@@ -6,6 +6,23 @@
       "project": {"owner": "fro-bot", "number": 1, "gateField": "gateway Unit Gate"},
       "operator": {"id": 831617, "login": "marcusrbrown"},
       "evidence": "gateway"
+    },
+    {
+      "key": "web-apps-fro-bot-pr-review",
+      "issue": "fro-bot/.github#4463",
+      "project": {"owner": "fro-bot", "number": 4, "gateField": "web-apps-fro-bot-pr-review Gate"},
+      "operator": {"id": 831617, "login": "marcusrbrown"},
+      "evidence": "none",
+      "repos": [
+        {"nameWithOwner": "marcusrbrown/gpt", "nodeId": "R_kgDOK0Z5CA"},
+        {"nameWithOwner": "marcusrbrown/vbs", "nodeId": "R_kgDOPOixzg"},
+        {"nameWithOwner": "marcusrbrown/sparkle", "nodeId": "MDEwOlJlcG9zaXRvcnkzMTYxMDA5ODY="},
+        {"nameWithOwner": "marcusrbrown/marcusrbrown.github.io", "nodeId": "R_kgDORgYjdA"},
+        {"nameWithOwner": "marcusrbrown/marcusrbrown.com", "nodeId": "R_kgDOPOkk2A"},
+        {"nameWithOwner": "marcusrbrown/tokentoilet", "nodeId": "R_kgDOJ3rINw"}
+      ],
+      "domain": "web-apps",
+      "standard": "The agent reviews pull requests opened by the fro-bot user, which GitHub cannot request a review for."
     }
   ]
 }
