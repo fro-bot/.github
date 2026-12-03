@@ -130,6 +130,15 @@ A domain is chosen only from repositories the operator works in. Structural repo
 - Defects found and fixed: reusable-workflow caller permissions caused a `startup_failure` (#4452); the Project was created private and not linked to the tracker (#4457).
 - Close-out: the `web-apps-persist-credentials` entry leaves `program-trackers.json` and its clause leaves the `fro-bot` job's `if`; the operator closes #4442 once this merges.
 
+**2026-12-03, final result, program `web-apps-fro-bot-pr-review`, tracker #4463 (Project `fro-bot/4`): all six parts accepted.**
+
+- Standard: "The agent reviews pull requests opened by the fro-bot user, which GitHub cannot request a review for." Start: a manual start request ([run 47014842042](https://github.com/fro-bot/.github/actions/runs/47014842042)), start PR #4464. Project 4 was created public with the tracker as its first item, the first live use of #4457.
+- No Part 0: every member's prompt-only dispatch already reached `branch-pr`.
+- One goal, #4465, for all six; every part accepted with a label and a success receipt: `marcusrbrown/gpt#3054`, `marcusrbrown/vbs#891`, `marcusrbrown/sparkle#2301`, `marcusrbrown/marcusrbrown.github.io#595`, `marcusrbrown/marcusrbrown.com#647`, `marcusrbrown/tokentoilet#1796`. Each already received its own `fro-bot` COMMENT review.
+- Gates met 2026-12-03, about 2.5 hours after start.
+- Follow-up filed: fro-bot/agent#2499 (a self-authored draft marked ready gets no review).
+- Close-out: the `web-apps-fro-bot-pr-review` entry leaves `program-trackers.json` and its clause leaves the `fro-bot` job's `if`; the operator closes #4463 once this merges.
+
 ---
 
 ## Sources
