@@ -11631,3 +11631,11 @@ Sources: https://github.com/marcusrbrown/opencode-copilot-delegate/pull/660
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@57d2dfbe9950e7e55d43c9c6bdd7d41d9936f997
+
+## [2026-12-03 05:09] ingest | repo:fro-bot/space-bus
+
+Surveyed fro-bot/space-bus and updated the control-plane wiki.
+
+Repeat survey of fro-bot/space-bus. `main` moved `d65a2ddf` → `da4908eb` (46 commits) and the manifest moved `0.15.0` → `0.18.0`, which ends the code freeze. One material change got a dated note in [[fro-bot--space-bus]]. #306 makes one package serve OpenCode v1 (`server`) and v2 (`setup`) hosts through a `{ id, server, setup }` default export. The v1 peer is now optional, no v2 peer is declared, and delegation to a `server.shared` v2 target is refused for now (#323). The note also records the changed release path: bundled npm with a version check replaces the npm upgrade (#283), `prepublishOnly` was added (#275), and changelog formatting (#288). I updated the current-state statement where it stands: HEAD, version, dev pin `1.19.6`, `bfra-me/.github` `v4.44.0`, and agent `v0.159.0`. It also records `output-mode: branch-pr` on all schedule and dispatch runs (#299), the trace endpoint (#293), and that README drift is fixed. It notes that Biome PR #72 merged and that commits authored by Fro Bot now land. Default branch, visibility, archived state, language and the MIT license are unchanged. No `sources` entry was added because the page already lists the repository. The Fro Bot workflow is present, so no follow-up is needed. Added a dated entry to [[opencode-plugins]] comparing space-bus's v1-only peer declaration with the two-peer shape in [[marcusrbrown--opencode-copilot-delegate]]. Reads were limited to repository metadata, the compare commit list, directory listings, the README, `package.json` and the seven workflow files. The corrections context was empty.
+
+Sources: https://github.com/fro-bot/space-bus
