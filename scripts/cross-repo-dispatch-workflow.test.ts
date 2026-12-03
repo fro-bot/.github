@@ -1,8 +1,9 @@
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import process from 'node:process'
 import {runStepWithStubs} from '@fro-bot/test-kit/workflow-step'
-import {afterEach, describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 import {parse} from 'yaml'
 
 interface Step {
@@ -27,6 +28,7 @@ const HELD_MESSAGE = 'brief read failed; remove and reapply dispatch-approved to
 
 const dispatchJob = workflow.jobs.dispatch as Job
 const trackJob = workflow.jobs.track as Job
+const reopenJob = workflow.jobs.reopen as Job
 const stepNamed = (job: Job, name: RegExp): Step => {
   const step = job.steps.find(candidate => name.test(candidate.name ?? ''))
   if (step === undefined) throw new TypeError(`no step matches ${name.source}`)
@@ -36,6 +38,7 @@ const stepNamed = (job: Job, name: RegExp): Step => {
 let directory = ''
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   if (directory !== '') rmSync(directory, {recursive: true, force: true})
   directory = ''
 })
@@ -103,5 +106,58 @@ describe('cross-repo-dispatch.yaml: a held dispatch is visible', () => {
     })
 
     expect(readFileSync(summaryPath, 'utf8')).toContain('(dispatch result unavailable)')
+  })
+})
+
+describe('cross-repo-dispatch.yaml: reopen clears the approval label', () => {
+  const removeStep = stepNamed(reopenJob, /Remove approve label if present/)
+
+  /** Runs the step with a `gh` that prints `labels` for `issue view` and exits `viewExit`, and logs each `issue edit`. */
+  function reopenEdits(labels: string, viewExit: number): string[] {
+    directory = mkdtempSync(join(tmpdir(), 'dispatch-reopen-'))
+    const editLog = join(directory, 'edits')
+    const ghPath = join(directory, 'gh')
+    writeFileSync(editLog, '')
+    writeFileSync(
+      ghPath,
+      [
+        '#!/bin/sh',
+        'case "$2" in',
+        '  view) printf "%s" "$GH_LABELS"; exit "$GH_VIEW_EXIT" ;;',
+        '  edit) echo "$*" >> "$GH_EDIT_LOG" ;;',
+        'esac',
+        'exit 0',
+      ].join('\n'),
+    )
+    chmodSync(ghPath, 0o755)
+    // The step runner puts its own stubs first on PATH; this `gh` is only found because the test's PATH is extended.
+    vi.stubEnv('PATH', `${directory}:${process.env.PATH ?? ''}`)
+
+    const run = runStepWithStubs(String(removeStep.run), {
+      env: {
+        ISSUE_NUMBER: '42',
+        REPO: 'fro-bot/.github',
+        APPROVE_LABEL: 'dispatch-approved',
+        GH_LABELS: labels,
+        GH_VIEW_EXIT: String(viewExit),
+        GH_EDIT_LOG: editLog,
+      },
+    })
+    expect(run.status).toBe(0)
+    return readFileSync(editLog, 'utf8').split('\n').filter(Boolean)
+  }
+
+  it('removes the approval label when the issue carries it', () => {
+    expect(reopenEdits('bug\ndispatch-approved\n', 0)).toEqual([
+      'issue edit 42 --repo fro-bot/.github --remove-label dispatch-approved',
+    ])
+  })
+
+  it('does nothing when the issue does not carry the label', () => {
+    expect(reopenEdits('bug\nnot-dispatch-approved\n', 0)).toEqual([])
+  })
+
+  it('does not remove the label when `gh issue view` prints it but fails', () => {
+    expect(reopenEdits('dispatch-approved\n', 1)).toEqual([])
   })
 })

@@ -171,8 +171,11 @@ jobs:
           APPROVE_LABEL: dispatch-approved
         run: |
           set -euo pipefail
-          if gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json labels \
-            --jq '.labels[].name' | grep -qxF "$APPROVE_LABEL"; then
+          # Capture the label list before matching: `grep -q` exits on the first match and, in a
+          # pipe under pipefail, can race the upstream command into SIGPIPE and flip the result.
+          # A failed `gh issue view` still skips the removal, as it did when this was a pipe.
+          if labels="$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json labels \
+            --jq '.labels[].name')" && grep -qxF "$APPROVE_LABEL" <<<"$labels"; then
             gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --remove-label "$APPROVE_LABEL"
           fi
 

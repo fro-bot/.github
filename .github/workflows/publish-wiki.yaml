@@ -66,9 +66,9 @@ jobs:
           cp quartz-site/quartz.config.yaml quartz-build/quartz.config.yaml
           # The local component plugin — the config references it as
           # `./local-plugin` relative to the Quartz build root.
-          cp -r quartz-site/local-plugin quartz-build/local-plugin
+          cp -R quartz-site/local-plugin quartz-build/local-plugin
           cp quartz-site/styles/custom.scss quartz-build/quartz/styles/custom.scss
-          cp -r quartz-site/static/. quartz-build/quartz/static/
+          cp -R quartz-site/static/. quartz-build/quartz/static/
           # The committed, pinned plugin lockfile — the three-way gate below
           # proves the build actually honors it.
           cp quartz-site/quartz.lock.json quartz-build/quartz.lock.json

@@ -68,7 +68,7 @@ jobs:
             if ! delete_output="$(gh cache delete "$key" -R "$REPOSITORY" --ref "$REF" 2>&1)"; then
               # Matches gh's human-readable error text. If gh rewords this, the guard
               # flips to fail-loud on the benign race -- noisy but safe (never silent).
-              if printf '%s' "$delete_output" | grep -q 'Could not find a cache matching'; then
+              if grep -q 'Could not find a cache matching' <<<"$delete_output"; then
                 echo "::notice::cache key already evicted, skipping: $key"
               else
                 printf '%s\n' "$delete_output" >&2

@@ -2506,7 +2506,7 @@ jobs:
             echo "::notice::daily-digest: expected 1 report issue match, got ${COUNT}; skipping announce"
           else
             CANDIDATE_URL="$(echo "$MATCHES" | jq -r '.[0].url')"
-            if echo "$CANDIDATE_URL" | grep -qE '^https://github\.com/fro-bot/\.github/issues/[0-9]+$'; then
+            if grep -qE '^https://github\.com/fro-bot/\.github/issues/[0-9]+$' <<<"$CANDIDATE_URL"; then
               echo "report_url=${CANDIDATE_URL}" >> "$GITHUB_OUTPUT"
             else
               echo "report_url=" >> "$GITHUB_OUTPUT"
@@ -2559,17 +2559,17 @@ jobs:
             echo "valid=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if ! printf '%s' "$REPORT_URL" | grep -qE '^https://github\.com/fro-bot/\.github/issues/[0-9]+$'; then
+          if ! grep -qE '^https://github\.com/fro-bot/\.github/issues/[0-9]+$' <<<"$REPORT_URL"; then
             echo "::error::daily-digest: report URL failed shape validation; skipping announce"
             echo "valid=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if ! printf '%s' "$REPOS_TRACKED" | grep -qE '^[0-9]+$'; then
+          if ! grep -qE '^[0-9]+$' <<<"$REPOS_TRACKED"; then
             echo "::error::daily-digest: repos_tracked is not a non-negative integer; skipping announce"
             echo "valid=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if ! printf '%s' "$SURVEYS_TODAY" | grep -qE '^[0-9]+$'; then
+          if ! grep -qE '^[0-9]+$' <<<"$SURVEYS_TODAY"; then
             echo "::error::daily-digest: surveys_today is not a non-negative integer; skipping announce"
             echo "valid=false" >> "$GITHUB_OUTPUT"
             exit 0
