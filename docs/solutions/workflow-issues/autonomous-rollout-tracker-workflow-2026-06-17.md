@@ -2,7 +2,7 @@
 title: Autonomous rollout tracker workflows
 module: gateway-rollout-tracker
 date: 2026-06-17
-last_updated: 2026-11-28
+last_updated: 2026-12-03
 problem_type: workflow_issue
 component: development_workflow
 severity: medium
@@ -237,6 +237,30 @@ GitHub Project. The shared concurrency group serializes them.
 
 The hop is its own workflow because `fro-bot.yaml` runs under `contents: read` for its callers. A
 job inside it that requests `actions: write` exceeds the caller's ceiling and fails at startup.
+
+The ceiling holds for every permission, read scopes included. A called workflow can keep or lower
+the `GITHUB_TOKEN` permissions its caller grants, never raise them
+([Reusing workflow configurations](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations)).
+[#4449](https://github.com/fro-bot/.github/pull/4449) gave the `fro-bot` job
+`permissions: {contents: read, pull-requests: read}`. Its two callers, `update-rollout-tracker` in
+`gateway-rollout-tracker.yaml` and `apply-branding` in `apply-branding.yaml`, still granted only
+`contents: read`. The next tracker run, started by the merge of
+[#4447](https://github.com/fro-bot/.github/pull/4447), ended in `startup_failure`
+([run 46957430306](https://github.com/fro-bot/.github/actions/runs/46957430306)):
+
+- zero jobs, an empty check suite and no log;
+- no error text from any API call, and only "likely failed because of a workflow file issue" in the
+  UI;
+- #4449's own tests passed, because they pinned the callee's block and never read the callers.
+
+The cause is found only by comparing the caller's and the callee's permission blocks.
+[#4452](https://github.com/fro-bot/.github/pull/4452) gives both calling jobs
+`contents: read` and `pull-requests: read`. `scripts/reusable-workflow-permissions.test.ts`
+checks every job that calls a workflow in this repository: the caller's effective permissions (job
+block, else workflow block) must cover the called workflow's own block and every job block in it.
+When you add or raise a permission on a job in `fro-bot.yaml`, that test lists the callers to
+update in the same pull request. The test reads permission maps only, not the `read-all` and
+`write-all` shorthands, which no workflow here uses.
 
 Explicit secret mapping keeps the caller aligned with least-privilege workflow conventions and avoids
 spreading unrelated repository secrets into reusable workflow calls.
