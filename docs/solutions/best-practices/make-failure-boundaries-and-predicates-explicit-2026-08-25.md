@@ -254,7 +254,8 @@ import {isRecord} from '@fro-bot/core/guards'
 The issue's feature-local duplication no longer exists on main. A current search across `packages/` and
 `scripts/` still finds separate local definitions, for example in `packages/registry/src/commit-metadata.ts`,
 `handle-invitation.ts` and `merge-data-pr.ts`, and in `packages/wiki-write-core/src/data-branch-bootstrap.ts`,
-`schemas.ts`, `wiki-ingest.ts`, `wiki-lint.ts` and `wiki-utils.ts`. The current imports of the shared guard are:
+`schemas.ts`, `wiki-ingest.ts`, `wiki-lint.ts` and `wiki-utils.ts`. These imports of the shared guard are
+examples, not an inventory; search for `@fro-bot/core/guards` to trace every consumer:
 
 - `capture-patterns-open.ts` and `capture-patterns-synthesis.ts` (in `@fro-bot/knowledge`) import `isRecord`
   from `@fro-bot/core/guards`;
