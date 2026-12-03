@@ -65,8 +65,8 @@ caller asked for `autoheal`" from "the caller sent only a prompt" unless the def
 ## When to Apply
 
 Before a program starts, read each member's `fro-bot.yaml` for what a prompt-only dispatch does on
-`main`. List every member whose route fails as Part 0 and expect to author those pull requests
-yourself.
+`main`. List every member whose route fails as Part 0, and expect to author its pull request
+yourself where that repository's comment route cannot open a pull request that changes workflows.
 
 ## Examples
 
