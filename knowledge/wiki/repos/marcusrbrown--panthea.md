@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/panthea
 created: 2026-09-26
-updated: 2026-11-29
+updated: 2026-11-30
 sources:
   - url: https://github.com/marcusrbrown/panthea
     sha: 33bdaa227bc2bf95ed5141d0488674b92406c0dd
@@ -35,6 +35,8 @@ node_id: R_kgDOJt6i0Q
 ---
 
 # marcusrbrown/panthea
+
+Current state (2026-11-30, `main` at `363c910`): Fro Bot is SHA-pinned at **v0.158.0** (`8cf7e48`). Its agent step now sets `isolate-agent: true` (#288) and sends run traces to the collector (#302). Both Rust shells pin `tauri = "=2.12.6"`. The client and Studio JS API and both CLIs are at **2.12.4**.
 
 ## 2026-11-29 — Dependabot queue cleared by one Python pin
 

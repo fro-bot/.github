@@ -2,8 +2,11 @@
 type: topic
 title: OpenCode Plugin Development
 created: 2026-04-23
-updated: 2026-11-24
+updated: 2026-12-03
 sources:
+  - url: https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a40ebd5c6d347/package.json
+    sha: da4908eb896b153d3fe362d6790a40ebd5c6d347
+    accessed: 2026-12-03
   - url: https://github.com/marcusrbrown/opencode-copilot-delegate/blob/b5f118679c955951dda14f3d007908ccbbac9bfd/.github/workflows/ci.yaml
     sha: b5f118679c955951dda14f3d007908ccbbac9bfd
     accessed: 2026-11-24
@@ -139,6 +142,12 @@ tags: [opencode, plugin, sdk, subprocess, async, delegation, workflow, skills, a
 # OpenCode Plugin Development
 
 Patterns and conventions for building plugins for the [OpenCode](https://opencode.ai) agent framework.
+
+## 2026-12-03: the same two-entry export with only a v1 peer
+
+[[fro-bot--space-bus]] at `da4908eb` (manifest `0.18.0`) adopted the export shape from the entry below in #306. The default export is a single `{ id, server, setup }` object, and CI's Node ESM smoke step requires exactly that key set with `id: 'space-bus'`. The README says v1 calls `server` and v2 calls `setup`. It also tells direct importers to replace `await plugin(input)` with `await plugin.server(input)`. The peer declarations differ from [[marcusrbrown--opencode-copilot-delegate]]'s. space-bus declares only `@opencode-ai/plugin >=1.17.13 <2`, now optional, and no `@opencode/plugin` v2 peer. By the 2026-11-10 entry's standard, the v2 claim rests on the entry shape and the repo's own tests, not on a declared v2 package range. A second v2 limit sits in the roster: a `server.shared` target names a v2 service by registration file, and the README says delegation to it is refused until it is supported. I read only the manifest, README and workflows, and did not observe any CI runs.
+
+Sources: [package.json](https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a40ebd5c6d347/package.json), [README](https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a40ebd5c6d347/README.md), [ci.yaml](https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a40ebd5c6d347/.github/workflows/ci.yaml).
 
 ## 2026-11-24: one package, two host entries, a host-contract matrix
 
