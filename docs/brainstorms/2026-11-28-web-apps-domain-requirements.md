@@ -118,6 +118,20 @@ A domain is chosen only from repositories the operator works in. Structural repo
 
 ---
 
+## Results
+
+**2026-12-03, final result, program `web-apps-persist-credentials`, tracker #4442 (Project `fro-bot/3`): all six parts accepted.**
+
+- Start: 2026-12-02, start PR #4447, a Fro Bot-authored replacement of #4443. One standard, the checkout `persist-credentials` standard, selected per program (#4445). Six repositories.
+- First batch, goal #4456: `marcusrbrown/gpt#3052`, `marcusrbrown/vbs#889`, `marcusrbrown/sparkle#2299`, all accepted.
+- Part 0 in three repositories was authored by the operator after the agents reported they could not push workflow changes from comment runs: `marcusrbrown/marcusrbrown.com#644`, `marcusrbrown/tokentoilet#1791`, `marcusrbrown/marcusrbrown.github.io#591`.
+- Parity goals #4458, #4459 and #4460 dispatched into the new `branch-pr` routes: `marcusrbrown/marcusrbrown.github.io#592`, `marcusrbrown/marcusrbrown.com#645`, `marcusrbrown/tokentoilet#1792`.
+- Answers: six of six accepted; no declines, no counters. Gates ticked 2026-12-03.
+- Defects found and fixed: reusable-workflow caller permissions caused a `startup_failure` (#4452); the Project was created private and not linked to the tracker (#4457).
+- Close-out: the `web-apps-persist-credentials` entry leaves `program-trackers.json` and its clause leaves the `fro-bot` job's `if`; the operator closes #4442 once this merges.
+
+---
+
 ## Sources
 
 - `docs/brainstorms/2026-11-25-foreman-domain-programs-requirements.md`
