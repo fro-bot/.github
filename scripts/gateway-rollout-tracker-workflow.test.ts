@@ -372,7 +372,7 @@ describe('gateway-rollout-tracker.yaml: the prompt of a program with no domain',
     const rendered = render(String(update?.with?.prompt ?? ''))
 
     expect(createHash('sha256').update(rendered).digest('hex')).toBe(
-      '6e94a8b65ed058e2760a590c3496aee90100a3aebd2a34ea4b467114224693d2',
+      '045a89fe881f2726213611235b615284dc32bb46ae9d50ae35222678e282f1b5',
     )
   })
 })

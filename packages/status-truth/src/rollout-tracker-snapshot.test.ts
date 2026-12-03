@@ -2489,6 +2489,7 @@ describe('gateway-rollout-tracker.yaml mention mode', () => {
         'file one issue in that repo that links back to the tracker issue and add it to the Project',
       )
       expect(flat).toContain('Skip a listed repo that already has a Project item')
+      expect(flat).toContain('other than the tracker issue itself')
       expect(flat).toContain(
         'If an issue cannot be filed in a repo that is still public, say so in your tracker comment',
       )
@@ -3412,6 +3413,29 @@ describe('the bootstrap wake', () => {
     expect(result.reason).toContain('1 confirmed repo')
     expect(result.bootstrap_repos).toEqual([repoB])
     expect(result.pending_mention_ids).toEqual([])
+  })
+
+  it('still bootstraps the tracker repo when the tracker issue is its only Project item', () => {
+    const trackerRepo = {nameWithOwner: 'fro-bot/.github', nodeId: 'R_github'}
+    const configPath = bootstrapConfig([trackerRepo, repoA])
+    const items = [itemOf(trackerRepo, 4200), itemOf(repoA)]
+
+    const result = bootstrapPreflight({configPath, items, comments: quietThread(configPath, items)})
+
+    expect(result.should_comment).toBe(true)
+    expect(result.bootstrap_repos).toEqual([trackerRepo])
+  })
+
+  it('matches the tracker issue by repo and number, ignoring case, and counts another issue of the tracker repo', () => {
+    const trackerRepo = {nameWithOwner: 'fro-bot/.github', nodeId: 'R_github'}
+    const configPath = bootstrapConfig([trackerRepo])
+    const cased = makeProjectItem({id: 'PVTI_t', content_number: 4200, content_repo: 'FRO-BOT/.github'})
+
+    expect(bootstrapPreflight({configPath, items: [cased]}).bootstrap_repos).toEqual([trackerRepo])
+    expect(bootstrapPreflight({configPath, items: [itemOf(trackerRepo, 4201)]}).bootstrap_repos).toEqual([])
+    expect(
+      bootstrapPreflight({configPath, items: [itemOf(trackerRepo, 4200), itemOf(trackerRepo, 77)]}).bootstrap_repos,
+    ).toEqual([])
   })
 
   it('wakes for a program whose Project is still empty', () => {
@@ -4864,6 +4888,56 @@ describe('a domain program: part issues with the brief', () => {
 
       expect(bootstrapped(result)).toEqual([systematic.nameWithOwner, spaceBus.nameWithOwner, dashboard.nameWithOwner])
       expect(result.domain.part_issues.map(issue => issue.repo)).toContain(systematic.nameWithOwner)
+    })
+
+    it('does not count the tracker issue itself when it is an item of its own Project', () => {
+      const tracker = makeProjectItem({id: 'PVTI_tracker', content_number: 5000, content_repo: 'fro-bot/.github'})
+
+      const result = preflight({items: [tracker]})
+
+      expect(bootstrapped(result)).toEqual([systematic.nameWithOwner, spaceBus.nameWithOwner, dashboard.nameWithOwner])
+      expect(result.domain.part_issues.map(issue => issue.repo)).toEqual([
+        systematic.nameWithOwner,
+        spaceBus.nameWithOwner,
+        dashboard.nameWithOwner,
+      ])
+    })
+
+    it('does not count the tracker issue as the part issue of a confirmed repo it lives in', () => {
+      const tracker = {nameWithOwner: 'fro-bot/.github', nodeId: 'R_github'}
+      const item = makeProjectItem({id: 'PVTI_tracker', content_number: 5000, content_repo: tracker.nameWithOwner})
+      const trackerIssue = {pull_request: false, author: 'fro-bot', body: 'The program tracker.'}
+      const rows = [...allRows, tracker]
+      const configPath = domainConfig({repos: [systematic, spaceBus, dashboard, tracker]})
+
+      const result = preflight({
+        configPath,
+        domains: domainsText([systematic, spaceBus, dashboard, tracker]),
+        registry: registryText(rows),
+        items: [item],
+        partIssues: {'fro-bot/.github#5000': trackerIssue},
+        existing: everyRepo({[tracker.nameWithOwner]: []}),
+        visibility: {[tracker.nameWithOwner]: 'public'},
+      })
+
+      expect(bootstrapped(result)).toContain(tracker.nameWithOwner)
+    })
+
+    it('does not defer a confirmed repo whose only card is the tracker issue, even when the tracker body cannot be read', () => {
+      const tracker = {nameWithOwner: 'fro-bot/.github', nodeId: 'R_github'}
+      const item = makeProjectItem({id: 'PVTI_tracker', content_number: 5000, content_repo: tracker.nameWithOwner})
+
+      const result = preflight({
+        configPath: domainConfig({repos: [systematic, spaceBus, dashboard, tracker]}),
+        domains: domainsText([systematic, spaceBus, dashboard, tracker]),
+        registry: registryText([...allRows, tracker]),
+        items: [item],
+        partIssues: {},
+        existing: everyRepo({[tracker.nameWithOwner]: []}),
+        visibility: {[tracker.nameWithOwner]: 'public'},
+      })
+
+      expect(bootstrapped(result)).toContain(tracker.nameWithOwner)
     })
 
     it('does not count a pull request that carries the marker', () => {

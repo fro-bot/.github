@@ -331,7 +331,7 @@ jobs:
         the tracker issue URL. If you find one, add that issue to the Project
         and do not file a new one. Otherwise file one issue in that repo that
         links back to the tracker issue and add it to the Project. Skip a
-        listed repo that already has a Project item. If an issue cannot be
+        listed repo that already has a Project item other than the tracker issue itself. If an issue cannot be
         filed in a repo that is still public, say so in your tracker comment.
         Report a filing failure only for a repo that is still public.${{ needs.preflight.outputs.domain_bootstrap }}${{ needs.preflight.outputs.domain_goals }}${{ needs.preflight.outputs.domain_answers }}
 
