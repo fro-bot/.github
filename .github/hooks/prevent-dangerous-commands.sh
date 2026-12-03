@@ -25,6 +25,6 @@ command="$(printf '%s' "$input" | jq -r '
 
 dangerous_pattern='(^|[;&|][[:space:]]*)(sudo[[:space:]]+)?(rm[[:space:]]+((-[[:alnum:]]*r[[:alnum:]]*f[[:alnum:]]*)|(-[[:alnum:]]*f[[:alnum:]]*r[[:alnum:]]*)|(-[[:alnum:]]*r[[:alnum:]]*[[:space:]]+-[[:alnum:]]*f[[:alnum:]]*)|(-[[:alnum:]]*f[[:alnum:]]*[[:space:]]+-[[:alnum:]]*r[[:alnum:]]*)|(--recursive[[:space:]]+--force)|(--force[[:space:]]+--recursive))[[:space:]]+/[^[:space:]]*([[:space:]]|$)|mkfs(\.[[:alnum:]_+-]+)?([[:space:]]|$)|dd[[:space:]]+if=[^[:space:]]+[[:space:]]+of=/dev/[[:alnum:]_/-]+|shutdown([[:space:]]|$)|reboot([[:space:]]|$)|poweroff([[:space:]]|$)|halt([[:space:]]|$)|curl[[:space:]].*\|[[:space:]]*(sh|bash)([[:space:]]|$)|wget[[:space:]].*\|[[:space:]]*(sh|bash)([[:space:]]|$))'
 
-if printf '%s' "$command" | grep -Eiq "$dangerous_pattern"; then
+if grep -Eiq "$dangerous_pattern" <<<"$command"; then
     jq -n '{permissionDecision: "deny", permissionDecisionReason: "Blocked potentially destructive shell command"}'
 fi
