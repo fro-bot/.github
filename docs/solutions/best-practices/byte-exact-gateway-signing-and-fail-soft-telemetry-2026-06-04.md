@@ -115,8 +115,7 @@ const doPost = async (): Promise<Response> =>
   fetchImpl(url, {method: 'POST', headers, body, signal: AbortSignal.timeout(timeoutMs)})
 ```
 
-The workflow gate keeps the announce downstream of the real work and never lets it
-contribute to status. The `if:` of the `Announce survey to gateway` step in
+The workflow gate keeps the announce downstream of the real work. The `if:` of the `Announce survey to gateway` step in
 `.github/workflows/survey-repo.yaml` is authoritative; this is its current form:
 
 ```yaml
@@ -131,8 +130,12 @@ contribute to status. The `if:` of the `Announce survey to gateway` step in
 The survey agent runs in the `survey-repo` job and the announce runs in the `survey-persist` job, so
 the gate reads `needs.survey-repo.outputs.*` rather than `steps.survey-agent.*`. It requires
 `onboarded == 'true'` explicitly, and it skips when either `steps.wiki-commit.outputs.archived` or
-`steps.record-result.outputs.archived` is `'true'`. The guidance in this section — gate the announce on
-upstream success, never let it contribute to job status — does not depend on the exact expression.
+`steps.record-result.outputs.archived` is `'true'`. The `if:` controls only when the step runs. What keeps
+the announce out of the job's status is the CLI: it exits 0 for every error it handles (kill switch, bad
+context, non-2xx, a thrown error). The step has no `continue-on-error`, so a failure before the CLI runs,
+such as `bun` failing to start or the module failing to load, can still fail the job. The guidance in this
+section — gate the announce on upstream success, keep every handled error nonfatal — does not depend on the
+exact expression.
 
 ### 3. Never render a placeholder value into a public surface
 
