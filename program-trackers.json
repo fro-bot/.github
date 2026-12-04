@@ -6,23 +6,6 @@
       "project": {"owner": "fro-bot", "number": 1, "gateField": "gateway Unit Gate"},
       "operator": {"id": 831617, "login": "marcusrbrown"},
       "evidence": "gateway"
-    },
-    {
-      "key": "web-apps-tiered-models",
-      "issue": "fro-bot/.github#4471",
-      "project": {"owner": "fro-bot", "number": 5, "gateField": "web-apps-tiered-models Gate"},
-      "operator": {"id": 831617, "login": "marcusrbrown"},
-      "evidence": "none",
-      "repos": [
-        {"nameWithOwner": "marcusrbrown/gpt", "nodeId": "R_kgDOK0Z5CA"},
-        {"nameWithOwner": "marcusrbrown/vbs", "nodeId": "R_kgDOPOixzg"},
-        {"nameWithOwner": "marcusrbrown/sparkle", "nodeId": "MDEwOlJlcG9zaXRvcnkzMTYxMDA5ODY="},
-        {"nameWithOwner": "marcusrbrown/marcusrbrown.github.io", "nodeId": "R_kgDORgYjdA"},
-        {"nameWithOwner": "marcusrbrown/marcusrbrown.com", "nodeId": "R_kgDOPOkk2A"},
-        {"nameWithOwner": "marcusrbrown/tokentoilet", "nodeId": "R_kgDOJ3rINw"}
-      ],
-      "domain": "web-apps",
-      "standard": "Each agent step's model is selected by one expression whose tier conditions are mutually exclusive, and each tier falls back to FRO_BOT_MODEL inside its own condition, so an unset tier variable never passes the choice to another tier."
     }
   ]
 }

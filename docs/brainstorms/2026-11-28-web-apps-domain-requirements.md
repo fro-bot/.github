@@ -139,6 +139,16 @@ A domain is chosen only from repositories the operator works in. Structural repo
 - Follow-up filed: fro-bot/agent#2499 (a self-authored draft marked ready gets no review).
 - Close-out: the `web-apps-fro-bot-pr-review` entry leaves `program-trackers.json` and its clause leaves the `fro-bot` job's `if`; the operator closes #4463 once this merges.
 
+**2026-12-03, final result, program `web-apps-tiered-models`, tracker #4471 (Project `fro-bot/5`): all six parts accepted.**
+
+- Standard: "Each agent step's model is selected by one expression whose tier conditions are mutually exclusive, and each tier falls back to FRO_BOT_MODEL inside its own condition, so an unset tier variable never passes the choice to another tier." Start PR #4472, merged 16:18Z. No Part 0.
+- One goal, #4473, approved 16:35Z (dispatch [run 47152462248](https://github.com/fro-bot/.github/actions/runs/47152462248)). All six parts accepted with `part-accepted` and posted receipts between 16:38Z and 16:48Z.
+- Merged pull requests: `marcusrbrown/gpt#3058` (20:29Z), `marcusrbrown/vbs#896` (20:31Z), `marcusrbrown/marcusrbrown.github.io#601` (20:59Z), `marcusrbrown/marcusrbrown.com#651` (21:00Z), `marcusrbrown/sparkle#2305` (21:03Z), `marcusrbrown/tokentoilet#1800` (21:33Z).
+- Gate ticked agent-verified by tracker [run 47209544927](https://github.com/fro-bot/.github/actions/runs/47209544927), attempt 3; attempts 1 and 2 failed on an expired model-provider credential, which the operator re-authenticated.
+- Tier variables, which the standard leaves to each repository: `gpt` and `sparkle` read `FRO_BOT_MODEL_REVIEW`, `FRO_BOT_MODEL_ACT` and `FRO_BOT_MODEL_LIGHT`; `vbs`, `tokentoilet` and `marcusrbrown.github.io` read `FRO_BOT_MODEL_REVIEW`, `FRO_BOT_MODEL_TRIAGE` and `FRO_BOT_MODEL_IMPLEMENTATION`; `marcusrbrown.com` reads `FRO_BOT_MODEL_REVIEW` and `FRO_BOT_MODEL_ACT` only, and its issue events use `FRO_BOT_MODEL` directly. Until the operator creates the variables, the in-condition `FRO_BOT_MODEL` fallback keeps each repository's current model.
+- Defect found: the `marcusrbrown.com#651` review run first failed with `isolate-agent is not supported on this runner (view)` (`/dev/shm` read-only in the view probe) and passed on re-run.
+- Close-out: the `web-apps-tiered-models` entry leaves `program-trackers.json` and its clause leaves the `fro-bot` job's `if`; the operator closes #4471 once this merges.
+
 ---
 
 ## Sources
