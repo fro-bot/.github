@@ -370,6 +370,19 @@ describe('settings.yml required status checks', () => {
     expect(mainBranch?.protection?.required_status_checks?.contexts).toContain(splitJob?.name)
   })
 
+  // With no `ref`, `actions/checkout` takes the event revision (the pull request merge ref at that event's SHA), so
+  // both split jobs test the same immutable commit; `github.head_ref` is a branch name that can move under a run.
+  it.each(['test', 'test-regex-scaling'])(
+    'checks out the event revision in the %s job: the checkout sets no ref',
+    jobId => {
+      const checkouts = parsedWorkflow.jobs[jobId]?.steps?.filter(
+        step => step.uses?.startsWith('actions/checkout@') === true,
+      )
+      expect(checkouts).toHaveLength(1)
+      expect(checkouts?.[0]?.with ?? {}).not.toHaveProperty('ref')
+    },
+  )
+
   it('has only string entries in required_status_checks.contexts (an unquoted colon-bearing context parses as a YAML mapping, not a string)', () => {
     const contexts = mainBranch?.protection?.required_status_checks?.contexts
     // Pin the premise: without this the loop below passes vacuously if the key ever moves.
