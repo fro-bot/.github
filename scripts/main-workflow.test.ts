@@ -370,18 +370,35 @@ describe('settings.yml required status checks', () => {
     expect(mainBranch?.protection?.required_status_checks?.contexts).toContain(splitJob?.name)
   })
 
-  // With no `ref`, `actions/checkout` takes the event revision (the pull request merge ref at that event's SHA), so
-  // both split jobs test the same immutable commit; `github.head_ref` is a branch name that can move under a run.
-  it.each(['test', 'test-regex-scaling'])(
-    'checks out the event revision in the %s job: the checkout sets no ref',
-    jobId => {
-      const checkouts = parsedWorkflow.jobs[jobId]?.steps?.filter(
-        step => step.uses?.startsWith('actions/checkout@') === true,
-      )
-      expect(checkouts).toHaveLength(1)
-      expect(checkouts?.[0]?.with ?? {}).not.toHaveProperty('ref')
-    },
-  )
+  // Each checkout job's exact `ref` (`undefined` is the event revision), never a branch name that can move.
+  const checkoutRefs: Readonly<Record<string, string | undefined>> = {
+    lint: undefined,
+    'check-types': undefined,
+    test: undefined,
+    'test-regex-scaling': undefined,
+    'check-wiki-write-core-dist': undefined,
+    'test-scripts-load': undefined,
+    'check-workflows': undefined,
+    'check-wiki-authority': `${EXPRESSION_START} github.event.pull_request.base.sha }}`,
+    'mutation-shard-1': HEAD_SHA,
+    'mutation-shard-2': HEAD_SHA,
+    'mutation-shard-3': HEAD_SHA,
+    'check-mutation-guards': HEAD_SHA,
+  }
+  const isCheckout = (step: MainWorkflowJobStep): boolean => step.uses?.startsWith('actions/checkout@') === true
+
+  it('classifies every job that has a checkout step, and only those', () => {
+    const checkoutJobIds = Object.entries(parsedWorkflow.jobs)
+      .filter(([, workflowJob]) => workflowJob.steps?.some(isCheckout) === true)
+      .map(([jobId]) => jobId)
+    expect(Object.keys(checkoutRefs).sort()).toEqual(checkoutJobIds.sort())
+  })
+
+  it.each(Object.entries(checkoutRefs))('the %s job checks out ref %s', (jobId, ref) => {
+    const checkouts = parsedWorkflow.jobs[jobId]?.steps?.filter(isCheckout)
+    expect(checkouts).toHaveLength(1)
+    expect(checkouts?.[0]?.with?.ref).toBe(ref)
+  })
 
   it('has only string entries in required_status_checks.contexts (an unquoted colon-bearing context parses as a YAML mapping, not a string)', () => {
     const contexts = mainBranch?.protection?.required_status_checks?.contexts
