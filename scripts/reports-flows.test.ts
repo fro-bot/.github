@@ -22,7 +22,17 @@
 import {Buffer} from 'node:buffer'
 import {execFileSync} from 'node:child_process'
 import {createHash, createHmac} from 'node:crypto'
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import {createServer, type IncomingHttpHeaders, type Server} from 'node:http'
 import {tmpdir} from 'node:os'
 import {dirname, join, relative, resolve} from 'node:path'
@@ -688,18 +698,31 @@ const SOLUTION_DOCS: Record<string, {readonly text: string; readonly addedDaysAg
   },
 }
 
-/** A checkout whose solution docs are committed on dates relative to now, with `metadata/repos.yaml` beside them. */
+const metricsTemplates = new Map<string, string>()
+
+/**
+ * A checkout whose solution docs are committed on dates relative to now, with `metadata/repos.yaml` beside them.
+ * Each option set is built once, so the commit dates are those of the first call (a few seconds to minutes
+ * before the later ones, against windows of days), and every call returns its own copy.
+ */
 function metricsCheckout(options: {readonly commit?: boolean; readonly metadata?: boolean} = {}): string {
-  const cwd = checkout(options.metadata === false ? {} : {'metadata/repos.yaml': REPOS_YAML})
-  git(cwd, ['init', '-q', '-b', 'main', '.'])
-  for (const [path, {text, addedDaysAgo}] of Object.entries(SOLUTION_DOCS)) {
-    mkdirSync(dirname(join(cwd, path)), {recursive: true})
-    writeFileSync(join(cwd, path), text)
-    if (options.commit !== false) {
-      git(cwd, ['add', path])
-      git(cwd, ['commit', '-q', '-m', `add ${path}`], daysAgo(addedDaysAgo))
+  const key = JSON.stringify([options.commit !== false, options.metadata !== false])
+  let template = metricsTemplates.get(key)
+  if (template === undefined) {
+    template = checkout(options.metadata === false ? {} : {'metadata/repos.yaml': REPOS_YAML})
+    git(template, ['init', '-q', '-b', 'main', '.'])
+    for (const [path, {text, addedDaysAgo}] of Object.entries(SOLUTION_DOCS)) {
+      mkdirSync(dirname(join(template, path)), {recursive: true})
+      writeFileSync(join(template, path), text)
+      if (options.commit !== false) {
+        git(template, ['add', path])
+        git(template, ['commit', '-q', '-m', `add ${path}`], daysAgo(addedDaysAgo))
+      }
     }
+    metricsTemplates.set(key, template)
   }
+  const cwd = mkdtempSync(join(root, 'cwd-'))
+  cpSync(template, cwd, {recursive: true, preserveTimestamps: true})
   return cwd
 }
 

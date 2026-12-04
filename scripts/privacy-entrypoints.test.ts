@@ -10,7 +10,7 @@
 
 import {Buffer} from 'node:buffer'
 import {execFileSync} from 'node:child_process'
-import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import process from 'node:process'
@@ -100,6 +100,24 @@ function scratch(name: string): string {
   counter += 1
   const directory = join(root, `${name}-${String(counter)}`)
   mkdirSync(directory, {recursive: true})
+  return directory
+}
+
+const checkoutTemplates = new Map<string, string>()
+
+/**
+ * Builds a git checkout once per `key`, then hands each call its own copy of it. A test that runs the CLI in
+ * the copy cannot see another test's state, and the init, config, add and commit spawns run once per key.
+ */
+function copiedCheckout(name: string, key: string, build: (directory: string) => void): string {
+  let template = checkoutTemplates.get(key)
+  if (template === undefined) {
+    template = scratch(`${name}-template`)
+    build(template)
+    checkoutTemplates.set(key, template)
+  }
+  const directory = scratch(name)
+  cpSync(template, directory, {recursive: true, preserveTimestamps: true})
   return directory
 }
 
@@ -261,35 +279,35 @@ describe('check-private-leak (node, check-private-leak.yaml: no argv)', () => {
 
 /** A repo whose `origin/data` differs from `origin/main` by one added line. */
 function promotionCheckout(addedLine: string, reposYaml = REPOS_WITH_PRIVATE): string {
-  const directory = scratch('promotion')
-  const git = (...args: string[]) =>
-    execFileSync('git', args, {
-      cwd: directory,
-      env: {
-        PATH: process.env.PATH ?? '',
-        HOME: process.env.HOME ?? '',
-        GIT_AUTHOR_NAME: 't',
-        GIT_AUTHOR_EMAIL: 't@t',
-        GIT_COMMITTER_NAME: 't',
-        GIT_COMMITTER_EMAIL: 't@t',
-      },
-      encoding: 'utf8',
-    })
-  git('init', '-q', '-b', 'main')
-  git('config', 'commit.gpgsign', 'false')
-  mkdirSync(join(directory, 'metadata'))
-  writeFileSync(join(directory, 'metadata', 'repos.yaml'), reposYaml)
-  writeFileSync(join(directory, 'README.md'), 'base\n')
-  git('add', '-A')
-  git('commit', '-q', '-m', 'base')
-  git('update-ref', 'refs/remotes/origin/main', 'HEAD')
-  git('checkout', '-q', '-b', 'data')
-  writeFileSync(join(directory, 'README.md'), `base\n${addedLine}\n`)
-  git('add', '-A')
-  git('commit', '-q', '-m', 'data')
-  git('update-ref', 'refs/remotes/origin/data', 'HEAD')
-  git('checkout', '-q', 'main')
-  return directory
+  return copiedCheckout('promotion', JSON.stringify(['promotion', addedLine, reposYaml]), directory => {
+    const git = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: directory,
+        env: {
+          PATH: process.env.PATH ?? '',
+          HOME: process.env.HOME ?? '',
+          GIT_AUTHOR_NAME: 't',
+          GIT_AUTHOR_EMAIL: 't@t',
+          GIT_COMMITTER_NAME: 't',
+          GIT_COMMITTER_EMAIL: 't@t',
+        },
+        encoding: 'utf8',
+      })
+    git('init', '-q', '-b', 'main')
+    git('config', 'commit.gpgsign', 'false')
+    mkdirSync(join(directory, 'metadata'))
+    writeFileSync(join(directory, 'metadata', 'repos.yaml'), reposYaml)
+    writeFileSync(join(directory, 'README.md'), 'base\n')
+    git('add', '-A')
+    git('commit', '-q', '-m', 'base')
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+    git('checkout', '-q', '-b', 'data')
+    writeFileSync(join(directory, 'README.md'), `base\n${addedLine}\n`)
+    git('add', '-A')
+    git('commit', '-q', '-m', 'data')
+    git('update-ref', 'refs/remotes/origin/data', 'HEAD')
+    git('checkout', '-q', 'main')
+  })
 }
 
 describe('check-private-leak --promotion (node, merge-data.yaml)', () => {
@@ -459,27 +477,27 @@ describe('check-wiki-private-presence (bun, merge-data.yaml: --no-install --no-e
 })
 
 function enumerateCheckout(): string {
-  const directory = scratch('enumerate')
-  const git = (...args: string[]) =>
-    execFileSync('git', args, {
-      cwd: directory,
-      env: {
-        PATH: process.env.PATH ?? '',
-        HOME: process.env.HOME ?? '',
-        GIT_AUTHOR_NAME: 't',
-        GIT_AUTHOR_EMAIL: 't@t',
-        GIT_COMMITTER_NAME: 't',
-        GIT_COMMITTER_EMAIL: 't@t',
-      },
-      encoding: 'utf8',
-    })
-  git('init', '-q', '-b', 'main')
-  git('config', 'commit.gpgsign', 'false')
-  mkdirSync(join(directory, 'metadata'))
-  writeFileSync(join(directory, 'metadata', 'repos.yaml'), REPOS_WITH_PRIVATE)
-  git('add', '-A')
-  git('commit', '-q', '-m', `Onboard ${PRIVATE_NAME}`)
-  return directory
+  return copiedCheckout('enumerate', 'enumerate', directory => {
+    const git = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: directory,
+        env: {
+          PATH: process.env.PATH ?? '',
+          HOME: process.env.HOME ?? '',
+          GIT_AUTHOR_NAME: 't',
+          GIT_AUTHOR_EMAIL: 't@t',
+          GIT_COMMITTER_NAME: 't',
+          GIT_COMMITTER_EMAIL: 't@t',
+        },
+        encoding: 'utf8',
+      })
+    git('init', '-q', '-b', 'main')
+    git('config', 'commit.gpgsign', 'false')
+    mkdirSync(join(directory, 'metadata'))
+    writeFileSync(join(directory, 'metadata', 'repos.yaml'), REPOS_WITH_PRIVATE)
+    git('add', '-A')
+    git('commit', '-q', '-m', `Onboard ${PRIVATE_NAME}`)
+  })
 }
 
 describe('enumerate-existing-leaks (node, operator)', () => {

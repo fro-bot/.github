@@ -3,6 +3,7 @@ import type {Decision, Git, InstallCommand, PluginStep, ReleaseCommit, ToolPins}
 import {execFileSync, spawnSync} from 'node:child_process'
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -14,7 +15,7 @@ import {
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import process from 'node:process'
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {afterAll, afterEach, beforeEach, describe, expect, it} from 'vitest'
 
 import {
   assertToolsInstalled,
@@ -221,8 +222,8 @@ interface TestRepo {
   tag: (name: string, ref?: string) => void
 }
 
-function createRepo(): TestRepo {
-  const dir = mkdtempSync(join(tmpdir(), 'wiki-write-core-release-repo-'))
+/** `counter` numbers the files `commit()` writes; a copied repo starts where its template stopped. */
+function bindRepo(dir: string, counterStart: number): {repo: TestRepo; counter: () => number} {
   const git: Git = args =>
     execFileSync('git', [...args], {
       cwd: dir,
@@ -238,9 +239,8 @@ function createRepo(): TestRepo {
         GIT_COMMITTER_EMAIL: 'test@example.com',
       },
     })
-  git(['init', '--quiet', '--initial-branch', 'main'])
-  let counter = 0
-  return {
+  let counter = counterStart
+  const repo: TestRepo = {
     dir,
     git,
     commit: (message, ...files) => {
@@ -257,7 +257,46 @@ function createRepo(): TestRepo {
       git(['tag', name, ref])
     },
   }
+  return {repo, counter: () => counter}
 }
+
+function createRepoWithCounter(): {repo: TestRepo; counter: () => number} {
+  const dir = mkdtempSync(join(tmpdir(), 'wiki-write-core-release-repo-'))
+  const bound = bindRepo(dir, 0)
+  bound.repo.git(['init', '--quiet', '--initial-branch', 'main'])
+  return bound
+}
+
+const seedTemplateDirs: string[] = []
+
+afterAll(() => {
+  for (const dir of seedTemplateDirs.splice(0)) rmSync(dir, {recursive: true, force: true})
+})
+
+/**
+ * Runs `seed` against a fresh repo once, on first use, and returns a function that gives each caller its own
+ * copy of the result, so the init, add, commit and tag spawns do not repeat per test.
+ */
+function seededRepoFactory(seed: (repo: TestRepo) => void): () => TestRepo {
+  let template: {dir: string; counter: number} | undefined
+  return () => {
+    if (template === undefined) {
+      const built = createRepoWithCounter()
+      seedTemplateDirs.push(built.repo.dir)
+      seed(built.repo)
+      template = {dir: built.repo.dir, counter: built.counter()}
+    }
+    const dir = mkdtempSync(join(tmpdir(), 'wiki-write-core-release-repo-'))
+    cpSync(template.dir, dir, {recursive: true, preserveTimestamps: true})
+    return bindRepo(dir, template.counter).repo
+  }
+}
+
+/** The state both the decision tests and the pinned-tools tests start from: one seed commit, tagged v0.0.0. */
+const createSeededRepo = seededRepoFactory(repo => {
+  repo.commit('chore: seed', 'README.md')
+  repo.tag('wiki-write-core-v0.0.0')
+})
 
 describe('decideRelease', () => {
   let repo: TestRepo
@@ -287,10 +326,8 @@ describe('decideRelease', () => {
   }
 
   beforeEach(() => {
-    repo = createRepo()
+    repo = createSeededRepo()
     analyzed.length = 0
-    repo.commit('chore: seed', 'README.md')
-    repo.tag('wiki-write-core-v0.0.0')
   })
 
   afterEach(() => {
@@ -732,6 +769,14 @@ describe('command line', () => {
   const workflowFile = join(repositoryRoot, TOOLS_WORKFLOW_FILE)
   const pins = parseToolPins(readFileSync(workflowFile, 'utf8'), TOOLS_WORKFLOW_FILE)
   const releasercText = readFileSync(join(repositoryRoot, RELEASERC_FILE), 'utf8')
+  // An `origin` remote, the committed release config and a tagged seed commit; built once, copied per test.
+  const createCliSeededRepo = seededRepoFactory(seed => {
+    seed.git(['remote', 'add', 'origin', 'https://github.com/fro-bot/.github.git'])
+    mkdirSync(join(seed.dir, dirname(RELEASERC_FILE)), {recursive: true})
+    writeFileSync(join(seed.dir, RELEASERC_FILE), releasercText)
+    seed.commit('chore: seed', 'README.md')
+    seed.tag('wiki-write-core-v0.0.0')
+  })
 
   let repo: TestRepo
   let scratch: string
@@ -782,15 +827,10 @@ describe('command line', () => {
   }
 
   beforeEach(() => {
-    repo = createRepo()
+    repo = createCliSeededRepo()
     scratch = mkdtempSync(join(tmpdir(), 'wiki-write-core-release-cli-'))
     prefix = join(scratch, 'prefix')
     installFakeTools()
-    repo.git(['remote', 'add', 'origin', 'https://github.com/fro-bot/.github.git'])
-    mkdirSync(join(repo.dir, dirname(RELEASERC_FILE)), {recursive: true})
-    writeFileSync(join(repo.dir, RELEASERC_FILE), releasercText)
-    repo.commit('chore: seed', 'README.md')
-    repo.tag('wiki-write-core-v0.0.0')
   })
 
   afterEach(() => {
@@ -909,9 +949,7 @@ describe.skipIf(process.env[PREFIX_ENV] === undefined)('against the pinned relea
   let repo: TestRepo
 
   beforeEach(() => {
-    repo = createRepo()
-    repo.commit('chore: seed', 'README.md')
-    repo.tag('wiki-write-core-v0.0.0')
+    repo = createSeededRepo()
   })
 
   afterEach(() => {

@@ -6,7 +6,7 @@
  */
 
 import {execFileSync} from 'node:child_process'
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import process from 'node:process'
@@ -536,9 +536,14 @@ describe('sync-data action: real repositories (integration)', () => {
     for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true})
   })
 
-  function createOrigin(options: {withData: boolean}): Fixture {
-    const root = mkdtempSync(join(tmpdir(), 'sync-data-real-'))
-    roots.push(root)
+  // The seed and bare origin of each shape are built once; every test copies the pair into its own root.
+  const originTemplates = new Map<boolean, Fixture>()
+  afterAll(() => {
+    for (const template of originTemplates.values()) rmSync(template.root, {recursive: true, force: true})
+  })
+
+  function buildOrigin(options: {withData: boolean}): Fixture {
+    const root = mkdtempSync(join(tmpdir(), 'sync-data-origin-template-'))
     const seed = join(root, 'seed')
     const origin = join(root, 'origin.git')
     mkdirSync(seed)
@@ -573,6 +578,18 @@ describe('sync-data action: real repositories (integration)', () => {
     git(root, 'init', '-q', '--bare', '-b', 'main', origin)
     git(seed, 'push', '-q', origin, '--all')
     return {root, origin, dataTip}
+  }
+
+  function createOrigin(options: {withData: boolean}): Fixture {
+    let template = originTemplates.get(options.withData)
+    if (template === undefined) {
+      template = buildOrigin(options)
+      originTemplates.set(options.withData, template)
+    }
+    const root = mkdtempSync(join(tmpdir(), 'sync-data-real-'))
+    roots.push(root)
+    cpSync(template.root, root, {recursive: true, preserveTimestamps: true})
+    return {root, origin: join(root, 'origin.git'), dataTip: template.dataTip}
   }
 
   it('a shallow clone: restores the data tip, writes its SHA, leaves the index untouched', () => {

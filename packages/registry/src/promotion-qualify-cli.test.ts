@@ -1,6 +1,6 @@
 import {Buffer} from 'node:buffer'
 import {execFileSync} from 'node:child_process'
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import process from 'node:process'
@@ -49,6 +49,28 @@ function commit(cwd: string, files: Readonly<Record<string, string | null>>, mes
   return git(cwd, 'rev-parse', 'HEAD').trim()
 }
 
+const baseTemplates = new Map<string, string>()
+
+/**
+ * A new checkout holding one `base` commit on `main`. Each distinct `files` set is committed once into a
+ * template under `root`, and every call returns its own copy of it, so no test sees another's refs or files.
+ */
+function baseCheckout(files: Readonly<Record<string, string>>): string {
+  const key = JSON.stringify(files)
+  let template = baseTemplates.get(key)
+  if (template === undefined) {
+    template = join(root, `template-${String(baseTemplates.size)}`)
+    mkdirSync(template)
+    git(template, 'init', '-q', '-b', 'main')
+    commit(template, files, 'base')
+    baseTemplates.set(key, template)
+  }
+  counter += 1
+  const cwd = join(root, `repo-${String(counter)}`)
+  cpSync(template, cwd, {recursive: true, preserveTimestamps: true})
+  return cwd
+}
+
 /**
  * A checkout whose `origin/main` and `origin/data` are the tips of `main` and `data`, with a shared
  * history first. `onData` and `onMain` apply after the fork.
@@ -57,11 +79,7 @@ function fixture(options: {
   readonly onData: Readonly<Record<string, string | null>>
   readonly onMain?: Readonly<Record<string, string | null>>
 }): string {
-  counter += 1
-  const cwd = join(root, `repo-${String(counter)}`)
-  mkdirSync(cwd)
-  git(cwd, 'init', '-q', '-b', 'main')
-  commit(cwd, {'README.md': 'base\n', 'scripts/x.ts': 'x\n', 'knowledge/a.md': 'a\n'}, 'base')
+  const cwd = baseCheckout({'README.md': 'base\n', 'scripts/x.ts': 'x\n', 'knowledge/a.md': 'a\n'})
   git(cwd, 'checkout', '-q', '-b', 'data')
   const data = commit(cwd, options.onData, 'data')
   git(cwd, 'checkout', '-q', 'main')
@@ -93,11 +111,7 @@ function commitRaw(
 
 /** A checkout like `fixture`, whose `data` tip is made of raw index entries on top of the shared base. */
 function rawFixture(entries: readonly {readonly path: Buffer; readonly content: string}[]): string {
-  counter += 1
-  const cwd = join(root, `repo-${String(counter)}`)
-  mkdirSync(cwd)
-  git(cwd, 'init', '-q', '-b', 'main')
-  commit(cwd, {'README.md': 'base\n', 'knowledge/a.md': 'a\n'}, 'base')
+  const cwd = baseCheckout({'README.md': 'base\n', 'knowledge/a.md': 'a\n'})
   const main = git(cwd, 'rev-parse', 'HEAD').trim()
   git(cwd, 'checkout', '-q', '-b', 'data')
   const data = commitRaw(cwd, entries, 'data')

@@ -1,10 +1,10 @@
 import {execFileSync} from 'node:child_process'
-import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import process from 'node:process'
 import {runStepWithStubs} from '@fro-bot/test-kit/workflow-step'
-import {describe, expect, it} from 'vitest'
+import {afterAll, describe, expect, it} from 'vitest'
 import {parse} from 'yaml'
 
 interface WorkflowStep {
@@ -44,19 +44,41 @@ function findStepIndex(job: WorkflowJob | undefined, predicate: (step: WorkflowS
   return (job?.steps ?? []).findIndex(predicate)
 }
 
+const repoTemplates = new Map<string, string>()
+
+afterAll(() => {
+  for (const template of repoTemplates.values()) rmSync(template, {recursive: true, force: true})
+})
+
+/**
+ * Builds a template repo once per `name` and returns a fresh copy of it, so a test owns a private repo and the
+ * init, config, add and commit spawns run once per file. The copy lands in a new temp directory the caller removes.
+ */
+function copyOfRepoTemplate(name: string, build: (dir: string) => void): string {
+  let template = repoTemplates.get(name)
+  if (template === undefined) {
+    template = mkdtempSync(join(tmpdir(), `survey-repo-${name}-template-`))
+    build(template)
+    repoTemplates.set(name, template)
+  }
+  const dir = mkdtempSync(join(tmpdir(), `survey-repo-${name}-`))
+  cpSync(template, dir, {recursive: true, preserveTimestamps: true})
+  return dir
+}
+
 /** A real git repo with this repo's own `.gitignore` swap-file rules, for the eligibility-filtered detector's gate tests. */
 function makeHandoffGateRepo(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'survey-repo-handoff-gate-'))
-  execFileSync('git', ['init', '-q', '-b', 'main'], {cwd: dir})
-  execFileSync('git', ['config', 'user.email', 'test@example.com'], {cwd: dir})
-  execFileSync('git', ['config', 'user.name', 'Test'], {cwd: dir})
-  mkdirSync(join(dir, 'knowledge', 'wiki', 'repos'), {recursive: true})
-  writeFileSync(join(dir, 'knowledge', 'index.md'), '# Index\n')
-  writeFileSync(join(dir, 'knowledge', 'log.md'), '# Log\n')
-  writeFileSync(join(dir, '.gitignore'), '.DS_Store\n*.swp\n*.swo\n')
-  execFileSync('git', ['add', '-A'], {cwd: dir})
-  execFileSync('git', ['commit', '-q', '-m', 'init'], {cwd: dir})
-  return dir
+  return copyOfRepoTemplate('handoff-gate', dir => {
+    execFileSync('git', ['init', '-q', '-b', 'main'], {cwd: dir})
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], {cwd: dir})
+    execFileSync('git', ['config', 'user.name', 'Test'], {cwd: dir})
+    mkdirSync(join(dir, 'knowledge', 'wiki', 'repos'), {recursive: true})
+    writeFileSync(join(dir, 'knowledge', 'index.md'), '# Index\n')
+    writeFileSync(join(dir, 'knowledge', 'log.md'), '# Log\n')
+    writeFileSync(join(dir, '.gitignore'), '.DS_Store\n*.swp\n*.swo\n')
+    execFileSync('git', ['add', '-A'], {cwd: dir})
+    execFileSync('git', ['commit', '-q', '-m', 'init'], {cwd: dir})
+  })
 }
 
 /** Builds the final-attempt script's env from up to three detects' `changed` values, short-circuiting at the first 'true' (matching the real retry gate: a retry only runs after a 'false'). */
@@ -76,16 +98,16 @@ function finalAttemptEnv(changed: readonly [string, string, string]): Record<str
 
 /** A real git repo (not mocked) with the scoped knowledge/ layout already committed, for the gate tie-in tests. */
 function makeGateTestRepo(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'survey-repo-gate-tiein-'))
-  execFileSync('git', ['init', '-q', '-b', 'main'], {cwd: dir})
-  execFileSync('git', ['config', 'user.email', 'test@example.com'], {cwd: dir})
-  execFileSync('git', ['config', 'user.name', 'Test'], {cwd: dir})
-  mkdirSync(join(dir, 'knowledge', 'wiki', 'repos'), {recursive: true})
-  writeFileSync(join(dir, 'knowledge', 'index.md'), '# Index\n')
-  writeFileSync(join(dir, 'knowledge', 'log.md'), '# Log\n')
-  execFileSync('git', ['add', '-A'], {cwd: dir})
-  execFileSync('git', ['commit', '-q', '-m', 'init'], {cwd: dir})
-  return dir
+  return copyOfRepoTemplate('gate-tiein', dir => {
+    execFileSync('git', ['init', '-q', '-b', 'main'], {cwd: dir})
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], {cwd: dir})
+    execFileSync('git', ['config', 'user.name', 'Test'], {cwd: dir})
+    mkdirSync(join(dir, 'knowledge', 'wiki', 'repos'), {recursive: true})
+    writeFileSync(join(dir, 'knowledge', 'index.md'), '# Index\n')
+    writeFileSync(join(dir, 'knowledge', 'log.md'), '# Log\n')
+    execFileSync('git', ['add', '-A'], {cwd: dir})
+    execFileSync('git', ['commit', '-q', '-m', 'init'], {cwd: dir})
+  })
 }
 
 /** Only status function this repo's retry/detect conditions may use, per KTD4/KTD8. */

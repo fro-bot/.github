@@ -6,7 +6,7 @@
 
 import {Buffer} from 'node:buffer'
 import {execFile} from 'node:child_process'
-import {access, chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile} from 'node:fs/promises'
+import {access, chmod, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -18,7 +18,7 @@ import {
   draftedSolutionsHandoffMaxTotalBytes,
   type GitRunner,
 } from '@fro-bot/wiki-ops/wiki-handoff-core'
-import {afterEach, describe, expect, it} from 'vitest'
+import {afterAll, afterEach, describe, expect, it} from 'vitest'
 import {buildDraftedHandoff} from './drafted-solutions-handoff-build.ts'
 
 const execFileAsync = promisify(execFile)
@@ -41,11 +41,16 @@ async function writeIn(cwd: string, relativePath: string, content: string): Prom
   await writeFile(dest, content)
 }
 
-/** A committed checkout with two tracked solution docs, plus a sibling file outside the repo. */
-async function arrange() {
-  const root = await mkdtemp(path.join(tmpdir(), 'drafted-handoff-build-test-'))
-  tempDirs.push(root)
-  const cwd = path.join(root, 'checkout')
+/** The committed seed checkout is built once; `arrange()` copies it so each test owns a private repo. */
+let seedCheckout: Promise<string> | undefined
+
+afterAll(async () => {
+  if (seedCheckout !== undefined) await rm(path.dirname(await seedCheckout), {recursive: true, force: true})
+})
+
+async function buildSeedCheckout(): Promise<string> {
+  const seedRoot = await mkdtemp(path.join(tmpdir(), 'drafted-handoff-build-seed-'))
+  const cwd = path.join(seedRoot, 'checkout')
   await mkdir(cwd, {recursive: true})
   await git(cwd, 'init', '-q', '-b', 'main')
   await git(cwd, 'config', 'user.email', 'test@example.test')
@@ -56,6 +61,17 @@ async function arrange() {
   await writeIn(cwd, 'README.md', '# readme\n')
   await git(cwd, 'add', '-A')
   await git(cwd, 'commit', '-q', '-m', 'seed')
+  return cwd
+}
+
+/** A committed checkout with two tracked solution docs, plus a sibling file outside the repo. */
+async function arrange() {
+  seedCheckout ??= buildSeedCheckout()
+  const seed = await seedCheckout
+  const root = await mkdtemp(path.join(tmpdir(), 'drafted-handoff-build-test-'))
+  tempDirs.push(root)
+  const cwd = path.join(root, 'checkout')
+  await cp(seed, cwd, {recursive: true, preserveTimestamps: true})
 
   const outside = path.join(root, 'outside')
   await mkdir(outside, {recursive: true})

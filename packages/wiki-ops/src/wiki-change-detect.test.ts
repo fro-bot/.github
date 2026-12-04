@@ -2,11 +2,11 @@ import type {Dirent} from 'node:fs'
 
 import {Buffer} from 'node:buffer'
 import {execFileSync} from 'node:child_process'
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join, resolve} from 'node:path'
 import process from 'node:process'
-import {afterEach, describe, expect, it} from 'vitest'
+import {afterAll, afterEach, describe, expect, it} from 'vitest'
 
 import {
   captureWikiScopeSnapshot,
@@ -40,9 +40,15 @@ function git(cwd: string, args: string[]): string {
   return execFileSync('git', args, {cwd, encoding: 'utf8'})
 }
 
-/** A real git repo (not mocked) with the scoped knowledge/ layout and this repo's own `.gitignore` rules already committed. */
-function makeRepo(): string {
-  const dir = makeTempDir('wiki-change-detect-')
+/** The seeded repo is built once and each `makeRepo()` call copies it, so a test still owns a private repo. */
+let seedRepo: string | undefined
+
+afterAll(() => {
+  if (seedRepo !== undefined) rmSync(seedRepo, {recursive: true, force: true})
+})
+
+function buildSeedRepo(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'wiki-change-detect-seed-'))
   git(dir, ['init', '-q', '-b', 'main'])
   git(dir, ['config', 'user.email', 'test@example.com'])
   git(dir, ['config', 'user.name', 'Test'])
@@ -53,6 +59,14 @@ function makeRepo(): string {
   writeFileSync(join(dir, '.gitignore'), REPO_GITIGNORE_RULES)
   git(dir, ['add', '-A'])
   git(dir, ['commit', '-q', '-m', 'init'])
+  return dir
+}
+
+/** A real git repo (not mocked) with the scoped knowledge/ layout and this repo's own `.gitignore` rules already committed. */
+function makeRepo(): string {
+  seedRepo ??= buildSeedRepo()
+  const dir = makeTempDir('wiki-change-detect-')
+  cpSync(seedRepo, dir, {recursive: true, preserveTimestamps: true})
   return dir
 }
 

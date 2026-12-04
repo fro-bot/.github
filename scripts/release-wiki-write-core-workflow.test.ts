@@ -9,6 +9,7 @@ import {Buffer} from 'node:buffer'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -21,7 +22,7 @@ import {
 import {tmpdir} from 'node:os'
 import {dirname, join, resolve} from 'node:path'
 import process from 'node:process'
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {afterAll, afterEach, beforeEach, describe, expect, it} from 'vitest'
 import {parse} from 'yaml'
 
 import {runBuild} from './build-wiki-write-core.ts'
@@ -487,13 +488,30 @@ describe('publish: validate release decision (run under bash against a real repo
     })
   }
 
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'release-publish-validate-'))
+  // The seeded repository is built once; each test copies it, so it still owns a private repository.
+  let seedDir: string | undefined
+
+  function buildSeed(): string {
+    // `commit()` writes into `dir`, so the seed is built there; `beforeEach` then points `dir` at a copy.
+    dir = mkdtempSync(join(tmpdir(), 'release-publish-validate-seed-'))
     counter = 0
     gitIn(dir, 'init', '--quiet', '--initial-branch', 'main')
     commit('chore: seed', 'README.md')
     gitIn(dir, 'tag', 'wiki-write-core-v0.1.0')
     commit('feat: change the package', 'packages/wiki-write-core/src/x.ts')
+    return dir
+  }
+
+  beforeEach(() => {
+    seedDir ??= buildSeed()
+    // `commit()` numbers its files from `counter`, and the seed made two commits.
+    counter = 2
+    dir = mkdtempSync(join(tmpdir(), 'release-publish-validate-'))
+    cpSync(seedDir, dir, {recursive: true, preserveTimestamps: true})
+  })
+
+  afterAll(() => {
+    if (seedDir !== undefined) rmSync(seedDir, {recursive: true, force: true})
   })
 
   afterEach(() => {

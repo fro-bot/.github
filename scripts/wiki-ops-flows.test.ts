@@ -12,7 +12,17 @@
 
 import {Buffer} from 'node:buffer'
 import {execFileSync} from 'node:child_process'
-import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join, resolve} from 'node:path'
 import {createFakeGithub, route, type FakeGithub, type FakeRoute} from '@fro-bot/test-kit/fake-github'
@@ -55,12 +65,24 @@ function git(cwd: string, ...args: string[]): void {
   )
 }
 
-/** A checkout that is a git repository with everything committed. */
+const repositoryTemplates = new Map<string, string>()
+
+/**
+ * A checkout that is a git repository with everything committed. The repository for one set of `files` is
+ * built once under `root`; each call returns its own copy, so a CLI that writes still cannot affect another test.
+ */
 function repository(files: Readonly<Record<string, string>>): string {
-  const directory = checkout(files)
-  git(directory, 'init', '-q', '-b', 'main')
-  git(directory, 'add', '-A')
-  git(directory, 'commit', '-q', '-m', 'init')
+  const key = JSON.stringify(files)
+  let template = repositoryTemplates.get(key)
+  if (template === undefined) {
+    template = checkout(files)
+    git(template, 'init', '-q', '-b', 'main')
+    git(template, 'add', '-A')
+    git(template, 'commit', '-q', '-m', 'init')
+    repositoryTemplates.set(key, template)
+  }
+  const directory = mkdtempSync(join(root, 'cwd-'))
+  cpSync(template, directory, {recursive: true, preserveTimestamps: true})
   return directory
 }
 
