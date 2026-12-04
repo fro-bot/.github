@@ -9,8 +9,9 @@
  * - The PR is re-read before the wait, on every poll, before the approval and before the merge. A moved
  *   head, a closed PR, a missing `automerge` label or a `hold-merge` label stops the run with exit 0.
  * - The run yields to people, by the Renovate approver's rule (`isYieldTarget` in `required-checks`): while one
- *   of their PRs is open it approves and merges nothing and ends `YIELDED` to the lowest number. It checks on the
- *   first poll, before the approval and before the merge. An unreadable or capped open list is `API_FAILED`.
+ *   of their PRs is open it sends no approval, or skips the merge once approved, and ends `YIELDED` to the lowest
+ *   number. Each scan (first poll, before the approval, before the merge) runs before the PR and switch reads
+ *   that gate the next write, so an operator stop wins. An unreadable or capped open list is `API_FAILED`.
  * - The repository variable `PROMOTION_SELF_MERGE` must be exactly `on` when the step starts for the run to
  *   be live, and `on` again in a fresh read before the approval and before the merge. A run that started
  *   as a dry run stays one to the end, whatever the variable becomes; it waits and polls as a live run
@@ -589,12 +590,14 @@ async function promote(input: SelfMergeInput, state: RunState): Promise<SelfMerg
   if (waited === 'changed') return outcomeOf(state, 'PROTECTION_CHANGED')
   if (waited !== null) return waited
 
+  // A person may have opened a PR during the wait. The scan comes first and its answer is held, so every read
+  // that can stop the run (the PR's labels and head, the switch) is newer than the scan: an operator stop
+  // given while it ran is seen. A stop of the PR's own wins over the yield; both are exit 0. The scan comes
+  // before the dry-run stop, so a dry run reports a yield too.
+  const scannedBeforeApproval = await yieldCheck()
   const beforeApproval = guard(state, await readPull())
   if (beforeApproval !== null) return beforeApproval
-
-  // A person may have opened a PR during the wait. This comes before the dry-run stop, so a dry run reports it too.
-  const yieldedBeforeApproval = await yieldCheck()
-  if (yieldedBeforeApproval !== null) return yieldedBeforeApproval
+  if (scannedBeforeApproval !== null) return scannedBeforeApproval
 
   // Only a run that started live can approve or merge, and only while a fresh read still says `on`.
   if (input.switchAtStart !== 'on') return outcomeOf(state, 'DRY_RUN')
@@ -648,6 +651,11 @@ async function promote(input: SelfMergeInput, state: RunState): Promise<SelfMerg
       },
     )
 
+  // The approval and the merge are separate acts: a PR opened in between still yields, and the approval stays.
+  // The scan comes first and its answer is held, so the last reads before the merge are the operator's stops
+  // (the PR's labels and head, then the switch), newer than the scan. Those stops win over the yield.
+  const scannedBeforeMerge = await yieldCheck()
+
   const ready = await settle()
   if (ready.stop !== null) return ready.stop
 
@@ -655,9 +663,7 @@ async function promote(input: SelfMergeInput, state: RunState): Promise<SelfMerg
   if (mergeSwitch === 'unreadable') return outcomeOf(state, 'SWITCH_UNREADABLE')
   if (mergeSwitch !== 'on') return outcomeOf(state, 'SWITCH_TURNED_OFF')
 
-  // The approval and the merge are separate acts: a PR opened in between still yields, and the approval stays.
-  const yieldedBeforeMerge = await yieldCheck()
-  if (yieldedBeforeMerge !== null) return yieldedBeforeMerge
+  if (scannedBeforeMerge !== null) return scannedBeforeMerge
 
   try {
     const merged = await timed(async signal =>

@@ -239,12 +239,12 @@ describe('required-check readers, through selfMerge: the request transcript', ()
         signalMs: WAIT_MS,
       },
       {name: 'getBranch', params: {owner: 'fro-bot', repo: '.github', branch: 'main'}, signalMs: WAIT_MS + RESERVE_MS},
-      {name: 'getPull', params: {owner: 'fro-bot', repo: '.github', pull_number: 77}, signalMs: WAIT_MS + RESERVE_MS},
       {
         name: 'listPulls',
         params: {owner: 'fro-bot', repo: '.github', state: 'open', base: 'main', per_page: 100, page: 1},
         signalMs: WAIT_MS + RESERVE_MS,
       },
+      {name: 'getPull', params: {owner: 'fro-bot', repo: '.github', pull_number: 77}, signalMs: WAIT_MS + RESERVE_MS},
       {
         name: 'getVariable',
         params: {owner: 'fro-bot', repo: '.github', name: 'PROMOTION_SELF_MERGE'},
@@ -262,15 +262,15 @@ describe('required-check readers, through selfMerge: the request transcript', ()
         },
         signalMs: WAIT_MS + RESERVE_MS,
       },
+      {
+        name: 'listPulls',
+        params: {owner: 'fro-bot', repo: '.github', state: 'open', base: 'main', per_page: 100, page: 1},
+        signalMs: WAIT_MS + RESERVE_MS,
+      },
       {name: 'getPull', params: {owner: 'fro-bot', repo: '.github', pull_number: 77}, signalMs: WAIT_MS + RESERVE_MS},
       {
         name: 'getVariable',
         params: {owner: 'fro-bot', repo: '.github', name: 'PROMOTION_SELF_MERGE'},
-        signalMs: WAIT_MS + RESERVE_MS,
-      },
-      {
-        name: 'listPulls',
-        params: {owner: 'fro-bot', repo: '.github', state: 'open', base: 'main', per_page: 100, page: 1},
         signalMs: WAIT_MS + RESERVE_MS,
       },
       {
@@ -311,8 +311,8 @@ describe('required-check readers, through selfMerge: the request transcript', ()
       'listRuns',
       'listStatuses',
       'getBranch',
-      'getPull',
       'listPulls',
+      'getPull',
       'getVariable',
     ])
     expect(w.sleeps).toEqual([MINUTE])

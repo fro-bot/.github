@@ -3262,7 +3262,52 @@ describe('selfMerge: it yields to open pull requests by people', () => {
         open: listing => (listing >= 2 ? [person(3)] : []),
       })
       expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'STALE_HEAD'})
-      expect(w.requests.listPulls).toHaveLength(1)
+      expect(w.requests.listPulls).toHaveLength(2)
+    })
+
+    it('scans first: a hold-merge label added while the scan runs is read afterwards, and nothing is approved', async () => {
+      let held = false
+      const w = world({
+        pulls: () => ({labels: held ? ['automerge', 'hold-merge'] : ['automerge']}),
+        open: listing => {
+          if (listing === 2) held = true
+          return []
+        },
+      })
+      expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'HOLD_MERGE'})
+      expect(w.log).toEqual([])
+    })
+
+    it('scans first: the switch turned off while the scan runs is read afterwards, and nothing is approved', async () => {
+      let off = false
+      const w = world({
+        variable: () => (off ? 'off' : 'on'),
+        open: listing => {
+          if (listing === 2) off = true
+          return []
+        },
+      })
+      expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'DRY_RUN'})
+      expect(w.log).toEqual([])
+    })
+
+    it('lets the PR’s own stop win over a yield that the same scan found', async () => {
+      let held = false
+      const w = world({
+        pulls: () => ({labels: held ? ['automerge', 'hold-merge'] : ['automerge']}),
+        open: listing => {
+          if (listing === 2) held = true
+          return listing === 2 ? [person(3)] : []
+        },
+      })
+      expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'HOLD_MERGE'})
+      expect(w.log).toEqual([])
+    })
+
+    it('fails with API_FAILED, approving nothing, when the scan cannot be read', async () => {
+      const w = world({open: listing => (listing >= 2 ? apiError(404) : [])})
+      expect(await selfMerge(w.input())).toMatchObject({exitCode: 1, code: 'API_FAILED'})
+      expect(w.log).toEqual([])
     })
   })
 
@@ -3278,13 +3323,65 @@ describe('selfMerge: it yields to open pull requests by people', () => {
       expect(outcome.summary).not.toContain('Nothing was approved.')
     })
 
-    it('reads the variable first, so a switch turned off after the approval still ends as SWITCH_TURNED_OFF', async () => {
+    it('ends as SWITCH_TURNED_OFF, not as a yield, when the switch is off at the last read', async () => {
       const w = world({
         variable: script<string | undefined>('on', 'off'),
         open: listing => (listing >= 3 ? [person(3)] : []),
       })
       expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'SWITCH_TURNED_OFF'})
-      expect(w.requests.listPulls).toHaveLength(2)
+      expect(w.requests.listPulls).toHaveLength(3)
+      expect(w.log).toEqual(['approve'])
+    })
+
+    it('scans first: the switch turned off while the scan runs is read afterwards, and no merge is sent', async () => {
+      let off = false
+      const w = world({
+        variable: () => (off ? 'off' : 'on'),
+        open: listing => {
+          if (listing === 3) off = true
+          return []
+        },
+      })
+      const outcome = await selfMerge(w.input())
+      expect(outcome).toMatchObject({exitCode: 0, code: 'SWITCH_TURNED_OFF'})
+      expect(w.log).toEqual(['approve'])
+      expect(outcome.summary).toContain('The approval was already submitted')
+    })
+
+    it('scans first: a hold-merge label added while the scan runs is read afterwards, and no merge is sent', async () => {
+      let held = false
+      const w = world({
+        pulls: () => ({labels: held ? ['automerge', 'hold-merge'] : ['automerge']}),
+        open: listing => {
+          if (listing === 3) held = true
+          return []
+        },
+      })
+      const outcome = await selfMerge(w.input())
+      expect(outcome).toMatchObject({exitCode: 0, code: 'HOLD_MERGE'})
+      expect(w.log).toEqual(['approve'])
+      expect(outcome.summary).toContain('The approval was already submitted')
+    })
+
+    it('lets the operator’s stop win over a yield that the same scan found', async () => {
+      let held = false
+      const w = world({
+        pulls: () => ({labels: held ? ['automerge', 'hold-merge'] : ['automerge']}),
+        open: listing => {
+          if (listing === 3) held = true
+          return listing === 3 ? [person(3)] : []
+        },
+      })
+      expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'HOLD_MERGE'})
+      expect(w.log).toEqual(['approve'])
+    })
+
+    it('fails with API_FAILED, sends no merge and says the approval stays, when the scan cannot be read', async () => {
+      const w = world({open: listing => (listing >= 3 ? apiError(404) : [])})
+      const outcome = await selfMerge(w.input())
+      expect(outcome).toMatchObject({exitCode: 1, code: 'API_FAILED'})
+      expect(w.log).toEqual(['approve'])
+      expect(outcome.summary).toContain('The approval was already submitted as `fro-bot` on the pinned commit')
     })
   })
 
