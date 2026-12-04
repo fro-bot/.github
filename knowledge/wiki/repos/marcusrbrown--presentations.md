@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/Presentations
 created: 2026-08-05
-updated: 2026-11-17
+updated: 2026-12-04
 sources:
   - url: https://github.com/marcusrbrown/Presentations
     sha: 34321a4c4a38c99c4bd8b683f267ddba05cd6fe4
@@ -270,8 +270,8 @@ Each presentation is a self-contained subtree. There is no root `package.json` â
 | Path | Purpose | First seen |
 | --- | --- | --- |
 | `.github/workflows/ci.yaml` | CI: build + test + **assemble and deploy both decks to Pages** (deploy half added 2026-08-05, `#60`) | 2026-08-05 |
-| `.github/workflows/renovate.yaml` | Renovate runner (reusable from `bfra-me/.github@v4.43.0`) | 2026-08-05 |
-| `.github/workflows/update-repo-settings.yaml` | Probot settings sync (reusable from `bfra-me/.github@v4.43.0`) | 2026-08-05 |
+| `.github/workflows/renovate.yaml` | Renovate runner (reusable from `bfra-me/.github@v4.45.0`) | 2026-08-05 |
+| `.github/workflows/update-repo-settings.yaml` | Probot settings sync (reusable from `bfra-me/.github@v4.45.0`) | 2026-08-05 |
 | `.github/settings.yml` | Probot settings, extends `.github:common-settings.yaml` | 2026-08-05 |
 | `.github/renovate.json5` | Renovate config (extends `marcusrbrown/renovate-config#5.2.12`) | 2026-08-05 |
 | `.editorconfig`, `.gitignore` | Editor / VCS hygiene (root `.gitignore` is now OpenCode-aware â€” see below) | 2026-08-05 |

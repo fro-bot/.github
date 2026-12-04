@@ -11675,3 +11675,27 @@ Repeat survey of marcusrbrown/marcusrbrown.com at `52aea5b0` (2026-12-03, #651).
 Nothing material changed. Default branch `main`, public, not archived, linguist language JavaScript, pnpm, the MIT declaration with no `LICENSE` file, the Pages deploy, and both Fro Bot and Renovate remain as recorded. The tree still has 66 blobs. Following the repeat-survey rules, I updated only the current-state line in [[marcusrbrown--marcusrbrown-com]]: HEAD, the agent pin (v0.144.5 → v0.160.0), pnpm (→ 11.29.0), `bfra-me/.github` (v4.43.0 → v4.45.0) and the override count (17 → 18, adding `cross-spawn`). It also records that `Run Fro Bot` now passes an explicit `output-mode` (`branch-pr` for a prompted non-review dispatch, otherwise `auto`), a tiered `model` and a `trace-endpoint`. Dated sections that say no `output-mode` exists are left as written. I added no dated section and no `sources` entry. The README badge, `repository.url` and all three agent prompts still name `marcusrbrown.github.io` and Vite 7, and the jq `// "unknown"` fork preflight is still present. Neither is new. Added a dated follow-up to [[github-actions-ci]]'s no-delivery-half section noting the explicit `output-mode`. Both crons still use `auto` and the caller still has no commit step, so whether scheduled fixes now reach a branch is unverified. The tiered-model change is already recorded there. Fro Bot workflow present, so no follow-up draft is needed.
 
 Sources: https://github.com/marcusrbrown/marcusrbrown.com
+
+## [2026-12-04 06:03] ingest | repo:marcusrbrown/Presentations
+
+Surveyed marcusrbrown/Presentations and updated the control-plane wiki.
+
+Surveyed marcusrbrown/Presentations and updated the control-plane wiki.
+
+Repeat survey of the public `main` snapshot at
+`eff366504747fd754dfea5aed4681cc137097bd3`, compared with `25ca8e0a`. All three
+commits in between are `mrbro-bot[bot]` bumps of `bfra-me/.github` (#110 v4.43.1,
+#111 v4.44.0, #112 v4.45.0). They touch only `renovate.yaml` and
+`update-repo-settings.yaml`. Nothing material changed: default branch `main`,
+public, not archived, Shell, no license. The tree is still 53 entries and 42
+blobs. The workflows are still `ci.yaml`, `renovate.yaml` and
+`update-repo-settings.yaml`. In [[marcusrbrown--presentations]] I changed one
+contradicted current-state statement in place: the structure table now shows
+both reusable callers at `bfra-me/.github` v4.45.0 (`dc506d5a`). I also bumped
+`updated`. I added no dated section and no `sources` entry. There is still no
+Fro Bot workflow, and the page already says so. No topic pages changed. Reads
+were limited to repository metadata, the commit comparison, directory and tree
+listings, and the two changed workflow files. The corrections context was
+empty.
+
+Sources: https://github.com/marcusrbrown/Presentations
