@@ -38,8 +38,6 @@ jobs:
     steps:
       - name: ⤵ Checkout Branch
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          ref: ${{ github.head_ref }}
 
       - name: 📦 Setup
         uses: ./.github/actions/setup
@@ -58,8 +56,6 @@ jobs:
     steps:
       - name: ⤵ Checkout Branch
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          ref: ${{ github.head_ref }}
 
       - name: 📦 Setup
         uses: ./.github/actions/setup
@@ -114,8 +110,6 @@ jobs:
     steps:
       - name: ⤵ Checkout Branch
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          ref: ${{ github.head_ref }}
 
       - name: 📦 Setup
         uses: ./.github/actions/setup
@@ -132,8 +126,6 @@ jobs:
     steps:
       - name: ⤵ Checkout Branch
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          ref: ${{ github.head_ref }}
 
       - name: 📦 Setup
         uses: ./.github/actions/setup
@@ -184,8 +176,6 @@ jobs:
     steps:
       - name: ⤵ Checkout Branch
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          ref: ${{ github.head_ref }}
 
       - name: 📦 Setup
         uses: ./.github/actions/setup
@@ -235,8 +225,6 @@ jobs:
     steps:
       - name: ⤵ Checkout Branch
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          ref: ${{ github.head_ref }}
 
       - name: 📦 Setup
         uses: ./.github/actions/setup
