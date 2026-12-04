@@ -35,6 +35,8 @@
     "check:solutions-examples": "bun scripts/check-solutions-examples.ts",
     "lint": "bun run check:md-links && bun run check:override-floors && bun run check:solutions-examples && eslint",
     "test": "vitest run",
+    "test:fast": "vitest run --exclude '**/*scaling.test.ts' --exclude '**/*redos-regressions.test.ts'",
+    "test:scaling": "vitest run scaling.test.ts redos-regressions.test.ts",
     "test:watch": "vitest"
   },
   "prettier": "@bfra.me/prettier-config/120-proof",

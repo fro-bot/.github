@@ -53,6 +53,7 @@ If guidance conflicts, follow the order above.
 ### Tests
 
 - Vitest runs tests colocated as `scripts/*.test.ts` and `packages/*/src/*.test.ts`.
+- CI splits the suite in two jobs: `Test` runs `bun run test:fast` and `Test Regex Scaling` runs `bun run test:scaling`, the timing guards whose names end in `scaling.test.ts` or `redos-regressions.test.ts`. Both are required checks (`.github/settings.yml`). `bun run test` still runs everything, and a new timing guard keeps the naming so it lands in the second job.
 - Shared fakes and helpers live in `@fro-bot/test-kit` (`git-data-fake`, `workflow-step`, `workflow-expression`, `repo-page-move-fixtures`). Tests import them by package name; no non-test module may import the test kit.
 - A test that must kill mutants imports the mutated module by relative path. The Stryker sandbox links `node_modules` to the real tree, so a package-name import runs against the un-mutated file and every mutant survives. `packages/ci-checks/src/mutation-guards-config.test.ts` rejects a `mutate` entry whose tests reach it only through an `@fro-bot/` name. Keep regexes and other constants whose mutants matter inside functions: a mutant in a module-level constant is covered by no test and survives.
 - Mocks use `vi.hoisted()` + `vi.mock()` for static `@octokit/rest` shims.
