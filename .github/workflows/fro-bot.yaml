@@ -1556,7 +1556,7 @@ jobs:
 
       - name: Run Fro Bot
         id: fro-bot-agent
-        uses: fro-bot/agent@287d00d66c486c9773e6300e0f073ab508445317 # v0.161.0
+        uses: fro-bot/agent@f69d2efdd346531825749faea71d2462c01ef263 # v0.161.1
         env:
           OPENCODE_PROMPT_ARTIFACT: 'true'
           PERSONA: ${{ steps.persona.outputs.content }}
@@ -1854,7 +1854,7 @@ jobs:
 
       - name: Run Fro Bot
         id: fro-bot-agent
-        uses: fro-bot/agent@287d00d66c486c9773e6300e0f073ab508445317 # v0.161.0
+        uses: fro-bot/agent@f69d2efdd346531825749faea71d2462c01ef263 # v0.161.1
         env:
           OPENCODE_PROMPT_ARTIFACT: 'true'
           PERSONA: ${{ steps.persona.outputs.content }}
@@ -2037,7 +2037,7 @@ jobs:
 
       - name: Run Fro Bot
         id: fro-bot-agent
-        uses: fro-bot/agent@287d00d66c486c9773e6300e0f073ab508445317 # v0.161.0
+        uses: fro-bot/agent@f69d2efdd346531825749faea71d2462c01ef263 # v0.161.1
         env:
           OPENCODE_PROMPT_ARTIFACT: 'true'
           # Same expression as Remediate and Observe: all daily-pass jobs share one run id.
@@ -2288,7 +2288,7 @@ jobs:
 
       - name: Run Fro Bot
         id: fro-bot-agent
-        uses: fro-bot/agent@287d00d66c486c9773e6300e0f073ab508445317 # v0.161.0
+        uses: fro-bot/agent@f69d2efdd346531825749faea71d2462c01ef263 # v0.161.1
         env:
           OPENCODE_PROMPT_ARTIFACT: 'true'
           PERSONA: ${{ steps.persona.outputs.content }}
