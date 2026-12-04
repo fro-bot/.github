@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/marcusrbrown.com
 created: 2026-07-13
-updated: 2026-11-17
+updated: 2026-12-04
 node_id: R_kgDOPOkk2A
 sources:
   - url: https://github.com/marcusrbrown/marcusrbrown.com
@@ -61,7 +61,7 @@ related:
 
 Personal brand site for Marcus R. Brown ("Principal Software Engineer"). Single-page React 19 landing site deployed to [[github-pages]] at [marcusrbrown.com](https://marcusrbrown.com). Simpler than [[marcusrbrown--marcusrbrown-github-io]] (the full developer portfolio at mrbro.dev) — no routing, no theme system, no blog.
 
-**Current state:** `main` at `4f94a35d`; Fro Bot pinned to `fro-bot/agent` **v0.144.5** (`f334bf90`) with `isolate-agent: 'true'` and no `omo-providers` input; pnpm **11.28.12**; Renovate preset `#5.2.17` via `bfra-me/.github` **v4.43.0**; `pnpm/action-setup` v6.1.1; the workspace declares **17** overrides (adds `zod@<4.6.6`; `minimatch` range widened to `>=7.0.0 <11.0.1`).
+**Current state:** `main` at `52aea5b0`; Fro Bot pinned to `fro-bot/agent` **v0.160.0** (`9d9be65b`) with `isolate-agent: 'true'` and no `omo-providers` input; pnpm **11.29.0**; Renovate preset `#5.2.17` via `bfra-me/.github` **v4.45.0**; `pnpm/action-setup` v6.1.1; the workspace declares **18** overrides (adds `zod@<4.6.6` and `cross-spawn: '>=7.1.0 <8'`; `minimatch` range widened to `>=7.0.0 <11.0.1`). The `Run Fro Bot` step now passes an explicit `output-mode` (`branch-pr` for a prompted non-review dispatch, otherwise `auto`), a tiered `model` (`FRO_BOT_MODEL_REVIEW` / `FRO_BOT_MODEL_ACT`, each falling back to `FRO_BOT_MODEL`), and a `trace-endpoint`; the dated sections below that say the caller has no explicit `output-mode` describe earlier commits.
 
 ## Bounded source snapshot (2026-11-01)
 
