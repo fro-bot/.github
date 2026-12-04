@@ -2887,8 +2887,8 @@ describe('the program config in a snapshot run', () => {
     })
   })
 
-  it("prints #3512's whole preflight line byte for byte, with no field a domain program adds", async () => {
-    const result = await runCliRaw(goldenEnv())
+  it("prints #3512's whole preflight line byte for byte, with no field a domain program adds", () => {
+    const result = runCliSubprocess(goldenEnv())
     const tail =
       ',"bootstrap_repos":[],"bootstrap_blocked":[],"public_items":[{"item_id":"PVTI_4","repo":"fro-bot/.github","number":3512},{"item_id":"PVTI_1","repo":"fro-bot/agent","number":907},{"item_id":"PVTI_2","repo":"fro-bot/dashboard","number":24},{"item_id":"PVTI_3","repo":"marcusrbrown/infra","number":1712}],"operator_comment_ids":[101,103,104],"program":{"key":"gateway","issue":"fro-bot/.github#3512","repo":"fro-bot/.github","project_url":"https://github.com/users/fro-bot/projects/1","operator_login":"marcusrbrown","evidence":"gateway"}}\n'
 
