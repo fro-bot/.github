@@ -652,12 +652,16 @@ async function promote(input: SelfMergeInput, state: RunState): Promise<SelfMerg
     )
 
   // The approval and the merge are separate acts: a PR opened in between still yields, and the approval stays.
-  // The scan comes first and its answer is held, so the last reads before the merge are the operator's stops
-  // (the PR's labels and head, then the switch), newer than the scan. Those stops win over the yield.
-  const scannedBeforeMerge = await yieldCheck()
-
+  // Order: settle the mergeability (its retries sleep), scan, then read the PR and the switch again, and only
+  // then return the held yield. The scan is newer than any sleep, and the last reads before the merge are the
+  // operator's stops, newer than the scan. Those stops win over the yield.
   const ready = await settle()
   if (ready.stop !== null) return ready.stop
+
+  const scannedBeforeMerge = await yieldCheck()
+
+  const lastLook = guard(state, await readPull())
+  if (lastLook !== null) return lastLook
 
   const mergeSwitch = await readSwitch()
   if (mergeSwitch === 'unreadable') return outcomeOf(state, 'SWITCH_UNREADABLE')

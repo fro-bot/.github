@@ -826,11 +826,11 @@ describe('selfMerge: a moving head, labels and state during the wait', () => {
     expect(w.log).toEqual([])
   })
 
-  it('reads the pull request once per poll, once before the approval and once before the merge', async () => {
+  it('reads the pull request once per poll, once before the approval and twice before the merge', async () => {
     const w = world()
     await selfMerge(w.input())
-    // the one poll, before the approval, before the merge
-    expect(w.requests.getPull).toHaveLength(3)
+    // the one poll, before the approval, the settle before the merge, the last look after the final scan
+    expect(w.requests.getPull).toHaveLength(4)
   })
 })
 
@@ -1024,7 +1024,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'behind'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'behind'}),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'OPEN_WAITING'})
   })
@@ -1034,7 +1034,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'blocked'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'blocked'}),
     })
     const outcome = await selfMerge(w.input())
     expect(outcome).toMatchObject({exitCode: 1, code: 'MERGE_BLOCKED'})
@@ -1047,7 +1047,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'dirty'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'dirty'}),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 1, code: 'MERGE_BLOCKED'})
   })
@@ -1057,7 +1057,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'unknown'}, {mergeable: 'unknown'}, {mergeable: 'behind'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'unknown'}, {mergeable: 'unknown'}, {mergeable: 'behind'}),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'OPEN_WAITING'})
     expect(w.sleeps).toEqual([2000, 2000])
@@ -1068,7 +1068,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'unknown'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'unknown'}),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 1, code: 'MERGE_BLOCKED'})
     expect(w.sleeps).toEqual([2000, 2000, 2000])
@@ -1126,7 +1126,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(502)
       },
-      pulls: script<PullState>({}, {}, {}, {merged: true, state: 'closed'}),
+      pulls: script<PullState>({}, {}, {}, {}, {merged: true, state: 'closed'}),
     })
     expect(await selfMerge(w.input())).toMatchObject(LIVE)
     expect(w.requests.merge).toHaveLength(1)
@@ -1142,7 +1142,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(500)
       },
-      pulls: script<PullState | Error>({}, {}, {}, apiError(404)),
+      pulls: script<PullState | Error>({}, {}, {}, {}, apiError(404)),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 1, code: 'MERGE_UNKNOWN'})
   })
@@ -1255,7 +1255,7 @@ describe('selfMerge: summaries for every outcome', () => {
             merge: () => {
               throw apiError(405)
             },
-            pulls: script<PullState>({}, {}, {}, {mergeable: 'blocked'}),
+            pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'blocked'}),
           }).input(),
         ),
       ),
@@ -1633,7 +1633,9 @@ describe('selfMerge: the full text of every summary', () => {
     [
       'merge blocked',
       async () =>
-        selfMerge(world({merge: throwing(405), pulls: script<PullState>({}, {}, {}, {mergeable: 'blocked'})}).input()),
+        selfMerge(
+          world({merge: throwing(405), pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'blocked'})}).input(),
+        ),
       approvedSummary('merge blocked', 'GitHub refused the merge. The pull request stays open.', [
         '- Merge refused (405): unavailable; mergeable_state: blocked',
       ]),
@@ -1713,7 +1715,7 @@ describe('selfMerge: odd thrown values and response shapes', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {head: MOVED}),
+      pulls: script<PullState>({}, {}, {}, {}, {head: MOVED}),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'STALE_HEAD'})
   })
@@ -1725,7 +1727,7 @@ describe('selfMerge: why GitHub refused a merge (405)', () => {
       merge: () => {
         throw refusedWith(405, data)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable}),
     })
 
   it('records GitHub message and the mergeable_state in the summary', async () => {
@@ -1758,7 +1760,7 @@ describe('selfMerge: why GitHub refused a merge (405)', () => {
       merge: () => {
         throw refusedWith(405, {message: 'Merge conflict'})
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'unknown'}, {mergeable: 'dirty'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'unknown'}, {mergeable: 'dirty'}),
     })
     const outcome = await selfMerge(w.input())
     expect(outcome).toMatchObject({exitCode: 1, code: 'MERGE_BLOCKED'})
@@ -1792,7 +1794,7 @@ describe('selfMerge: why GitHub refused a merge (405)', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'blocked'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'blocked'}),
     })
     expect((await selfMerge(w.input())).summary).toContain(
       '- Merge refused (405): unavailable; mergeable_state: blocked',
@@ -1888,7 +1890,7 @@ describe('selfMerge: why GitHub refused a merge (405)', () => {
         merge: () => {
           throw refusedWith(status, {message: 'Head branch was modified'})
         },
-        pulls: script<PullState>({}, {}, {}, {}, {}, {}, {}, {}),
+        pulls: script<PullState>({}, {}, {}, {}, {}, {}, {}, {}, {}),
       })
       const outcome = await selfMerge(w.input())
       expect(outcome.summary).not.toContain('Merge refused')
@@ -2240,7 +2242,7 @@ describe('selfMerge: every outcome after the approval says it was submitted', ()
         merge: () => {
           throw apiError(405)
         },
-        pulls: script<PullState>({}, {}, {}, {mergeable: 'blocked'}),
+        pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'blocked'}),
       },
     ],
     [
@@ -2250,7 +2252,7 @@ describe('selfMerge: every outcome after the approval says it was submitted', ()
         merge: () => {
           throw apiError(500)
         },
-        pulls: script<PullState | Error>({}, {}, {}, {}, {}, {}, {}, {}),
+        pulls: script<PullState | Error>({}, {}, {}, {}, {}, {}, {}, {}, {}),
       },
     ],
     ['MERGE_FAILED', 'the merge did not merge', {merge: () => ({data: {merged: false}})}],
@@ -2434,10 +2436,10 @@ describe('selfMerge: boundaries of the deadline and of the summaries', () => {
   it('does not look the merge up again when the merge answers 200 and says it did not merge', async () => {
     const w = world({
       merge: () => ({data: {merged: false}}),
-      pulls: script<PullState>({}, {}, {}, {merged: true, state: 'closed'}),
+      pulls: script<PullState>({}, {}, {}, {}, {merged: true, state: 'closed'}),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 1, code: 'MERGE_FAILED'})
-    expect(w.requests.getPull).toHaveLength(3)
+    expect(w.requests.getPull).toHaveLength(4)
   })
 
   it('says only that the wait ran out when no poll finished', async () => {
@@ -2543,7 +2545,7 @@ describe('selfMerge: an abort signal on every request and sleep', () => {
     expect(sizes.getVariable).toBe(70 * MINUTE)
     expect(sizes.approve).toBe(70 * MINUTE)
     expect(sizes.merge).toBe(70 * MINUTE)
-    expect(w.signals).toHaveLength(15)
+    expect(w.signals).toHaveLength(16)
   })
 
   it('shrinks the signal as the clock moves', async () => {
@@ -2634,8 +2636,8 @@ describe('selfMerge: an abort signal on every request and sleep', () => {
 describe('selfMerge: a write that stalls in flight is reconciled with one read', () => {
   const stallApprove = {hang: (name: string, count: number) => name === 'approve' && count === 1}
   const stallMerge = {hang: (name: string, count: number) => name === 'merge' && count === 1}
-  // reads: poll, before the approval, [settle], reconcile
-  const afterWrite = (...later: readonly (PullState | Error)[]) => script<PullState | Error>({}, {}, ...later)
+  // reads: poll, before the approval, [settle, last look before the merge], reconcile
+  const afterWrite = (...later: readonly (PullState | Error)[]) => script<PullState | Error>({}, {}, {}, ...later)
 
   it('says the approval is unknown, and that no approval was found, when the approval stalls', async () => {
     const w = world({...stallApprove})
@@ -2713,11 +2715,11 @@ describe('selfMerge: a write that stalls in flight is reconciled with one read',
   it('treats a stall in the reconciling read as unknown, and reads only once', async () => {
     const w = world({
       ...stallMerge,
-      hang: (name, count) => (name === 'merge' && count === 1) || (name === 'getPull' && count === 4),
+      hang: (name, count) => (name === 'merge' && count === 1) || (name === 'getPull' && count === 5),
     })
     const outcome = await selfMerge(w.input())
     expect(outcome).toMatchObject({exitCode: 1, code: 'MERGE_UNKNOWN'})
-    expect(w.requests.getPull).toHaveLength(4)
+    expect(w.requests.getPull).toHaveLength(5)
   })
 
   it('also reconciles an ambiguous merge failure with a read of its own, past the deadline', async () => {
@@ -2760,7 +2762,7 @@ describe('selfMerge: the new outcomes, exactly', () => {
   const stallMerge = {hang: (name: string, count: number) => name === 'merge' && count === 1}
 
   it('titles and words a merge that was cut off and went through, without the approval note', async () => {
-    const w = world({...stallMerge, pulls: script<PullState>({}, {}, {}, {merged: true})})
+    const w = world({...stallMerge, pulls: script<PullState>({}, {}, {}, {}, {merged: true})})
     expect((await selfMerge(w.input())).summary).toBe(
       [
         '### Promotion self-merge: merged after a cut-off request',
@@ -2773,7 +2775,7 @@ describe('selfMerge: the new outcomes, exactly', () => {
   })
 
   it('titles and words a merge that was cut off and did not go through, with the approval note', async () => {
-    const w = world({...stallMerge, pulls: script<PullState>({}, {}, {}, {})})
+    const w = world({...stallMerge, pulls: script<PullState>({}, {}, {}, {}, {})})
     expect((await selfMerge(w.input())).summary).toBe(
       [
         '### Promotion self-merge: merge cut off',
@@ -2786,7 +2788,7 @@ describe('selfMerge: the new outcomes, exactly', () => {
   })
 
   it('titles and words a merge whose state could not be read back, with the approval note', async () => {
-    const w = world({...stallMerge, pulls: script<PullState | Error>({}, {}, {}, apiError(404))})
+    const w = world({...stallMerge, pulls: script<PullState | Error>({}, {}, {}, {}, apiError(404))})
     expect((await selfMerge(w.input())).summary).toBe(
       [
         '### Promotion self-merge: merge state unknown',
@@ -3382,6 +3384,40 @@ describe('selfMerge: it yields to open pull requests by people', () => {
       expect(outcome).toMatchObject({exitCode: 1, code: 'API_FAILED'})
       expect(w.log).toEqual(['approve'])
       expect(outcome.summary).toContain('The approval was already submitted as `fro-bot` on the pinned commit')
+    })
+
+    it('times out, sends no merge and says the approval stays, when the final scan stalls in flight', async () => {
+      const w = world({hang: (name, count) => name === 'listPulls' && count === 3})
+      const outcome = await selfMerge(w.input())
+
+      expect(outcome).toMatchObject({exitCode: 0, code: 'TIMEOUT'})
+      expect(w.log).toEqual(['approve'])
+      expect(w.requests.listPulls).toHaveLength(3)
+      expect(w.requests.merge).toBeUndefined()
+      expect(outcome.summary).toContain('The approval was already submitted as `fro-bot` on the pinned commit')
+      expect(outcome.summary).not.toContain('Nothing was approved.')
+    })
+
+    it('yields to a PR that first appears after a mergeability retry sleep, and sends no merge', async () => {
+      const w: ReturnType<typeof world> = world({
+        // the mergeability is unknown on the first read before the merge, and settles after one sleep
+        pulls: script<PullState>({}, {}, {mergeable: 'unknown'}, {}),
+        open: () => (w.sleeps.length > 0 ? [person(3)] : []),
+      })
+      const outcome = await selfMerge(w.input())
+
+      expect(w.sleeps).toEqual([2000])
+      expect(outcome).toMatchObject({...YIELDED, yieldedTo: 3})
+      expect(w.log).toEqual(['approve'])
+      expect(w.requests.merge).toBeUndefined()
+      expect(outcome.summary).toContain('The approval was already submitted')
+    })
+
+    it('reads the PR and the switch after the final scan: the last reads before the merge are the stops', async () => {
+      const w = world()
+      await selfMerge(w.input())
+      const order = [...w.signals.map(entry => entry.name)]
+      expect(order.slice(-5)).toEqual(['getPull', 'listPulls', 'getPull', 'getVariable', 'merge'])
     })
   })
 

@@ -262,6 +262,7 @@ describe('required-check readers, through selfMerge: the request transcript', ()
         },
         signalMs: WAIT_MS + RESERVE_MS,
       },
+      {name: 'getPull', params: {owner: 'fro-bot', repo: '.github', pull_number: 77}, signalMs: WAIT_MS + RESERVE_MS},
       {
         name: 'listPulls',
         params: {owner: 'fro-bot', repo: '.github', state: 'open', base: 'main', per_page: 100, page: 1},
