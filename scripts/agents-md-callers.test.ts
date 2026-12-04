@@ -136,8 +136,14 @@ describe('AGENTS.md callers: the persona step reads the default branch', () => {
     for (const dir of dirs.splice(0)) rmSync(dir, {recursive: true, force: true})
   })
 
-  /** A repository whose `refs/remotes/origin/main` holds `defaultFiles`; `worktreeFiles` are written after the commit. */
-  function makeRepo(defaultFiles: Record<string, string>, worktreeFiles: Record<string, string> = {}): string {
+  /**
+   * A repository whose `refs/remotes/origin/main` holds `defaultFiles`. `checkout.committed` lands in one more commit
+   * on the checked-out branch, so `HEAD` is not the default branch ref; `checkout.uncommitted` is written after that.
+   */
+  function makeRepo(
+    defaultFiles: Record<string, string>,
+    checkout: {committed?: Record<string, string>; uncommitted?: Record<string, string>} = {},
+  ): string {
     const dir = mkdtempSync(join(tmpdir(), 'agents-md-callers-'))
     dirs.push(dir)
     const git = (...args: string[]): void => {
@@ -167,7 +173,12 @@ describe('AGENTS.md callers: the persona step reads the default branch', () => {
     git('add', '-A')
     git('commit', '-q', '-m', 'seed')
     git('update-ref', 'refs/remotes/origin/main', 'HEAD')
-    write(worktreeFiles)
+    if (checkout.committed !== undefined) {
+      write(checkout.committed)
+      git('add', '-A')
+      git('commit', '-q', '-m', 'checkout branch')
+    }
+    write(checkout.uncommitted ?? {})
     return dir
   }
 
@@ -232,20 +243,29 @@ describe('AGENTS.md callers: the persona step reads the default branch', () => {
     expect(outputs.has('agents')).toBe(false)
   })
 
+  it.each(PERSONA_JOBS)('%s binds DEFAULT_BRANCH to the repository default branch', jobKey => {
+    expect(personaStep(jobKey).env?.DEFAULT_BRANCH).toBe(expr('github.event.repository.default_branch'))
+  })
+
   it.each(PERSONA_JOBS)('%s ignores an AGENTS.md that exists only in the checkout', jobKey => {
-    const dir = makeRepo(PERSONA, {'AGENTS.md': 'checkout rules\n'})
+    const committed = runPersona(jobKey, makeRepo(PERSONA, {committed: {'AGENTS.md': 'checkout rules\n'}}))
+    const uncommitted = runPersona(jobKey, makeRepo(PERSONA, {uncommitted: {'AGENTS.md': 'checkout rules\n'}}))
+
+    for (const {status, outputs} of [committed, uncommitted]) {
+      expect(status).toBe(0)
+      expect(outputs.has('agents')).toBe(false)
+    }
+  })
+
+  it.each(PERSONA_JOBS)('%s emits only the default branch AGENTS.md when the checkout HEAD differs', jobKey => {
+    const dir = makeRepo(
+      {...PERSONA, 'AGENTS.md': 'default rules\n'},
+      {committed: {'AGENTS.md': 'checkout rules\n'}, uncommitted: {'AGENTS.md': 'edited checkout rules\n'}},
+    )
     const {status, outputs} = runPersona(jobKey, dir)
 
     expect(status).toBe(0)
-    expect(outputs.has('agents')).toBe(false)
-  })
-
-  it.each(PERSONA_JOBS)('%s prefers the default branch AGENTS.md over a different one in the checkout', jobKey => {
-    const dir = makeRepo({...PERSONA, 'AGENTS.md': 'default rules\n'}, {'AGENTS.md': 'checkout rules\n'})
-    const {outputs} = runPersona(jobKey, dir)
-
-    expect(outputs.get('agents')).toContain('default rules')
-    expect(outputs.get('agents')).not.toContain('checkout rules')
+    expect(outputs.get('agents')).toBe('<agents_md>\ndefault rules\n</agents_md>')
   })
 
   it.each(PERSONA_JOBS)('%s fails when the default branch ref cannot be read', jobKey => {

@@ -350,8 +350,8 @@ env:
     categories 1–4 (reactive autohealing): find what is broken and fix it.
     Categories 5–8 (proactive oversight, report-only) and the daily report run
     afterward in a separate pass and are out of scope here. Prioritize minimal,
-    reversible changes. Read the canonical context first: README.md and
-    AGENTS.md (plus the AGENTS.md of any directory you change).
+    reversible changes. The root AGENTS.md (default branch) is in your system
+    prompt. Read README.md first, and the AGENTS.md of any directory you change.
 
     EXECUTION MODEL
     This run delivers in branch-pr mode: every fix below lands by checking out a
@@ -825,9 +825,9 @@ env:
     autonomous control center for the fro-bot GitHub account. This run handles
     categories 5–8 (proactive oversight, report-only) and writes the daily
     report. A separate remediation pass already ran categories 1–4 (reactive
-    autohealing) via branch+PR before this run started. Read the canonical
-    context first: README.md and AGENTS.md (plus the AGENTS.md of any directory
-    you change).
+    autohealing) via branch+PR before this run started. The root AGENTS.md
+    (default branch) is in your system prompt. Read README.md first, and the
+    AGENTS.md of any directory you change.
 
     EXECUTION MODEL
     This run delivers in working-dir mode: never run `git branch`, `git commit`,
