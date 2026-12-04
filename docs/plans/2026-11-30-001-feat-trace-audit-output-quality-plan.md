@@ -143,13 +143,13 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 **Verification:** the hand scores match within one rubric level, and every linked review is public.
 
 **Results:**
-- Branch proof run 46347875007: 4 reviews scored, 1 unscored, mean 0.88.
-- `### Quality` has appeared in the scheduled reports #4430, #4441, #4455 and #4480, each with a status line ending `; scores are against the current diff`, and Observe copies it.
-- Hand scores against the rubric, all within one level (section score vs hand score):
-  - #4455: fro-bot/.github#4452 0.5 vs 0.5; fro-bot/space-bus#321 0.5 vs 0.5; fro-bot/.github#4451 (two reviews) 0.5 vs 1; marcusrbrown/systematic#1607 unscored vs unscored (a 2.94 MB diff, over the 60,000-character cap).
-  - #4480 (mean 0.40): fro-bot/agent#2509 0.5 vs 0; fro-bot/space-bus#330 0 vs 0.5; fro-bot/.github#4476 1 vs 0.5; fro-bot/.github#4475 0.5 vs 0.5; marcusrbrown/sparkle#2305 0.5 vs 0.5.
+- Branch proof run 46347875007 (4 reviews scored, 1 unscored, mean 0.88) shows the section runs, not per-review agreement or visibility. The scheduled samples below, each read against its review and diff, are the verification of record, and every repository in them is public.
+- `### Quality` has appeared in the scheduled reports #4441, #4455 and #4480 (runs 46676641306, 46968768373 and 47237367949) and in #4430 (branch dispatch 46382927711), each with a status line ending `; scores are against the current diff`, and Observe copies it. A report prints only the three lowest-scored links, so the other scores below are derived from its mean, and the mean is the judge's.
+- Hand scores against the rubric, all within one level (hand vs judge):
+  - #4455 (judge mean 0.75, 4 scored, 1 unscored): fro-bot/.github#4452 0.5 vs 0.5; fro-bot/space-bus#321 0.5 vs 0.5; fro-bot/.github#4451 (two reviews) 0.5 vs 1, where the report prints one of them at 1 and the second is derived as 1 from the mean; marcusrbrown/systematic#1607 unscored vs unscored (a 2.94 MB diff, over the 60,000-character cap).
+  - #4480 (judge mean 0.40, hand mean 0.50, 5 scored): fro-bot/agent#2509 0.5 vs 0; fro-bot/space-bus#330 0 vs 0.5; fro-bot/.github#4476 1 vs 0.5; fro-bot/.github#4475 and marcusrbrown/sparkle#2305 0.5 each vs a judge score the report does not print (the two sum to 1.0 from the mean).
 - The scores differ by one level in both directions, so the judge is noisy at the 0 / 0.5 boundary.
-- Report #4427 (2026-11-30, the day the change shipped) printed `Quality: not available` because its handoff posted after the report. It has not recurred.
+- Report #4427 (2026-11-30, the day the change shipped) printed `Quality: not available for this run.` because scheduled run 46372782845 produced no handoff comment: its publish job failed with `the first line is not the trace audit heading`, since the agent wrote the heading as `## Trace audit handoff — 2026-11-30 (UTC)` and the check then accepted only the bare heading. #4429 (merged 08:33Z) accepts an optional heading marker. The comment 7273297255 on #4427 at 08:45Z is from a different run, branch dispatch 46382927711, whose own publish job succeeded; that run also wrote #4430. It has not recurred.
 
 ## System-Wide Impact
 
