@@ -8,6 +8,9 @@
  *   `.github/settings.yml`. A read that fails, or a list that is empty or short, stops the run with exit 1.
  * - The PR is re-read before the wait, on every poll, before the approval and before the merge. A moved
  *   head, a closed PR, a missing `automerge` label or a `hold-merge` label stops the run with exit 0.
+ * - The run yields to people, by the Renovate approver's rule (`isYieldTarget` in `required-checks`): while one
+ *   of their PRs is open it approves and merges nothing and ends `YIELDED` to the lowest number. It checks on the
+ *   first poll, before the approval and before the merge. An unreadable or capped open list is `API_FAILED`.
  * - The repository variable `PROMOTION_SELF_MERGE` must be exactly `on` when the step starts for the run to
  *   be live, and `on` again in a fresh read before the approval and before the merge. A run that started
  *   as a dry run stays one to the end, whatever the variable becomes; it waits and polls as a live run
@@ -18,7 +21,7 @@
  *   more read, which has 2 minutes of its own. The step needs at most 72 minutes, which leaves 18 of the
  *   job's 90 for the steps before it.
  * - The live required list is read again on every poll, and a change restarts the wait.
- * - Exit 0: merged, held, dry run, stale, timed out, 409 or behind. Exit 1: a failed check, unreadable or
+ * - Exit 0: merged, held, yielded, dry run, stale, timed out, 409 or behind. Exit 1: a failed check, unreadable or
  *   short protection, an approval that did not count, any other API failure. Stderr carries fixed codes
  *   only. The job summary may also carry GitHub's own `message` for a refused merge (a 405), on one line,
  *   capped at 200 characters and escaped, with the pull request's `mergeable_state`; nothing else from the
@@ -35,10 +38,12 @@ import {
   DeadlineError,
   evaluateChecks,
   isTransient,
+  lowestYield,
   parseDeclaredContexts,
   propertyOf,
   readCheckRuns,
   readCommitStatuses,
+  readOpenPulls,
   readRequiredChecks,
   sameChecks,
   statusOf,
@@ -50,7 +55,7 @@ export interface SelfMergeOctokit {
   readonly rest: {
     readonly repos: Pick<Octokit['rest']['repos'], 'getBranch' | 'listCommitStatusesForRef'>
     readonly checks: Pick<Octokit['rest']['checks'], 'listForRef'>
-    readonly pulls: Pick<Octokit['rest']['pulls'], 'get' | 'listReviews' | 'createReview' | 'merge'>
+    readonly pulls: Pick<Octokit['rest']['pulls'], 'get' | 'list' | 'listReviews' | 'createReview' | 'merge'>
     readonly actions: Pick<Octokit['rest']['actions'], 'getRepoVariable'>
   }
 }
@@ -83,6 +88,7 @@ export type SelfMergeCode =
   | 'STALE_HEAD'
   | 'NOT_LABELED'
   | 'HOLD_MERGE'
+  | 'YIELDED'
   | 'DRY_RUN'
   | 'TIMEOUT'
   | 'CHECK_FAILED'
@@ -109,6 +115,8 @@ export interface SelfMergeOutcome {
   readonly code: SelfMergeCode
   /** Markdown for the job summary. */
   readonly summary: string
+  /** On a `YIELDED` outcome, the number of the PR it yielded to; the stdout line prints it. Absent otherwise. */
+  readonly yieldedTo?: number
 }
 
 interface PullView {
@@ -127,7 +135,7 @@ interface ReviewView {
 }
 
 /** Codes whose summary text is built from the run, so the caller supplies it. */
-type DynamicCode = 'TIMEOUT' | 'CHECK_FAILED' | 'PROTECTION_EMPTY' | 'PROTECTION_SHORT' | 'APPROVAL_UNKNOWN'
+type DynamicCode = 'TIMEOUT' | 'YIELDED' | 'CHECK_FAILED' | 'PROTECTION_EMPTY' | 'PROTECTION_SHORT' | 'APPROVAL_UNKNOWN'
 type FixedCode = Exclude<SelfMergeCode, DynamicCode>
 
 /** Settings that read as numbers and durations, inside a function so a mutant in them is exercised. */
@@ -163,6 +171,7 @@ function titles(): Readonly<Record<SelfMergeCode, string>> {
     STALE_HEAD: 'stale head',
     NOT_LABELED: 'not labeled automerge',
     HOLD_MERGE: 'held by hold-merge',
+    YIELDED: 'yielded to a pull request by a person',
     DRY_RUN: 'dry run',
     TIMEOUT: 'timed out',
     CHECK_FAILED: 'a required check failed',
@@ -276,6 +285,12 @@ function outcomeWith(context: OutcomeContext, code: DynamicCode, detail: string)
 /** What a summary says once an approval is on the pull request: it was submitted, and it stays. */
 function afterApproval(detail: string): string {
   return `${detail.replace(' Nothing was approved.', '').replace(' Nothing further was done.', '')} The approval was already submitted as \`fro-bot\` on the pinned commit and stays on the pull request until the head moves or someone dismisses it; check the pull request.`
+}
+
+/** The outcome of a run that yields to the lowest-numbered open PR by a person; only its number is named. */
+function yieldedOutcome(context: OutcomeContext, to: number): SelfMergeOutcome {
+  const detail = `An open pull request by a user account (#${String(to)}) comes first: a merge here would put it behind \`main\`. Merge, close or draft it to release the promotion. The pull request stays open and the next daily run handles it. Nothing was approved.`
+  return {...outcomeWith(context, 'YIELDED', detail), yieldedTo: to}
 }
 
 function build(context: OutcomeContext, code: SelfMergeCode, detail: string): SelfMergeOutcome {
@@ -500,6 +515,14 @@ async function promote(input: SelfMergeInput, state: RunState): Promise<SelfMerg
     }
   }
 
+  /** The open list once more: the outcome that yields to a PR by a person, `API_FAILED` for a list cut off, or `null`. */
+  const yieldCheck = async (): Promise<SelfMergeOutcome | null> => {
+    const open = await readOpenPulls({client: octokit, owner, repo, read})
+    if (open.capped) return outcomeOf(state, 'API_FAILED')
+    const to = lowestYield(open.items, pullRequest)
+    return to === null ? null : yieldedOutcome(state, to)
+  }
+
   if (input.declaredContexts.length === 0) return outcomeOf(state, 'NO_DECLARED_CONTEXTS')
 
   const initial = await readProtection()
@@ -510,9 +533,17 @@ async function promote(input: SelfMergeInput, state: RunState): Promise<SelfMerg
   // clock never moves; it ends sooner once the wait has used up its 60 minutes. A poll reads the live
   // required list first. It answers with the outcome that stops the run, with `changed` when the list differs
   // (the wait starts over on it), or with the names of the checks still pending.
+  // The first poll also reads the open list, after the PR's own stops and before any waiting, so a PR by a
+  // person costs no 60 minutes of polling. A restart of the wait does not read it again.
+  let listedAtEntry = false
   const poll = async (): Promise<SelfMergeOutcome | 'changed' | readonly string[]> => {
     const stopped = guard(state, await readPull())
     if (stopped !== null) return stopped
+    if (!listedAtEntry) {
+      listedAtEntry = true
+      const yieldedAtEntry = await yieldCheck()
+      if (yieldedAtEntry !== null) return yieldedAtEntry
+    }
     const live = await readProtection()
     if (!Array.isArray(live)) return live as SelfMergeOutcome
     if (!sameChecks(required, live as readonly RequiredCheck[])) {
@@ -560,6 +591,10 @@ async function promote(input: SelfMergeInput, state: RunState): Promise<SelfMerg
 
   const beforeApproval = guard(state, await readPull())
   if (beforeApproval !== null) return beforeApproval
+
+  // A person may have opened a PR during the wait. This comes before the dry-run stop, so a dry run reports it too.
+  const yieldedBeforeApproval = await yieldCheck()
+  if (yieldedBeforeApproval !== null) return yieldedBeforeApproval
 
   // Only a run that started live can approve or merge, and only while a fresh read still says `on`.
   if (input.switchAtStart !== 'on') return outcomeOf(state, 'DRY_RUN')
@@ -619,6 +654,10 @@ async function promote(input: SelfMergeInput, state: RunState): Promise<SelfMerg
   const mergeSwitch = await readSwitch()
   if (mergeSwitch === 'unreadable') return outcomeOf(state, 'SWITCH_UNREADABLE')
   if (mergeSwitch !== 'on') return outcomeOf(state, 'SWITCH_TURNED_OFF')
+
+  // The approval and the merge are separate acts: a PR opened in between still yields, and the approval stays.
+  const yieldedBeforeMerge = await yieldCheck()
+  if (yieldedBeforeMerge !== null) return yieldedBeforeMerge
 
   try {
     const merged = await timed(async signal =>
@@ -698,7 +737,8 @@ export async function runSelfMerge(params: RunSelfMergeParams): Promise<number> 
   const finish = (outcome: SelfMergeOutcome): number => {
     appendStepSummary(outcome.summary, {onMissing: 'skip', env, append: params.append})
     if (outcome.exitCode === 0) {
-      params.stdout(`promotion-self-merge: ${outcome.code}\n`)
+      const target = outcome.yieldedTo === undefined ? '' : ` to #${String(outcome.yieldedTo)}`
+      params.stdout(`promotion-self-merge: ${outcome.code}${target}\n`)
       return 0
     }
     return fail(outcome.code)

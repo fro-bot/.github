@@ -159,6 +159,10 @@ function world(scenario: Scenario = {}) {
             },
           }
         },
+        list: async (params: unknown) => {
+          record('listPulls', params)
+          return {data: []}
+        },
         listReviews: async (params: unknown) => {
           record('listReviews', params)
           return {data: []}
@@ -218,6 +222,11 @@ describe('required-check readers, through selfMerge: the request transcript', ()
     expect(w.calls).toEqual([
       {name: 'getBranch', params: {owner: 'fro-bot', repo: '.github', branch: 'main'}, signalMs: WAIT_MS},
       {name: 'getPull', params: {owner: 'fro-bot', repo: '.github', pull_number: 77}, signalMs: WAIT_MS},
+      {
+        name: 'listPulls',
+        params: {owner: 'fro-bot', repo: '.github', state: 'open', base: 'main', per_page: 100, page: 1},
+        signalMs: WAIT_MS,
+      },
       {name: 'getBranch', params: {owner: 'fro-bot', repo: '.github', branch: 'main'}, signalMs: WAIT_MS},
       {
         name: 'listRuns',
@@ -231,6 +240,11 @@ describe('required-check readers, through selfMerge: the request transcript', ()
       },
       {name: 'getBranch', params: {owner: 'fro-bot', repo: '.github', branch: 'main'}, signalMs: WAIT_MS + RESERVE_MS},
       {name: 'getPull', params: {owner: 'fro-bot', repo: '.github', pull_number: 77}, signalMs: WAIT_MS + RESERVE_MS},
+      {
+        name: 'listPulls',
+        params: {owner: 'fro-bot', repo: '.github', state: 'open', base: 'main', per_page: 100, page: 1},
+        signalMs: WAIT_MS + RESERVE_MS,
+      },
       {
         name: 'getVariable',
         params: {owner: 'fro-bot', repo: '.github', name: 'PROMOTION_SELF_MERGE'},
@@ -252,6 +266,11 @@ describe('required-check readers, through selfMerge: the request transcript', ()
       {
         name: 'getVariable',
         params: {owner: 'fro-bot', repo: '.github', name: 'PROMOTION_SELF_MERGE'},
+        signalMs: WAIT_MS + RESERVE_MS,
+      },
+      {
+        name: 'listPulls',
+        params: {owner: 'fro-bot', repo: '.github', state: 'open', base: 'main', per_page: 100, page: 1},
         signalMs: WAIT_MS + RESERVE_MS,
       },
       {
@@ -280,9 +299,10 @@ describe('required-check readers, through selfMerge: the request transcript', ()
     const outcome = await selfMerge(w.input())
 
     expect(outcome).toMatchObject({exitCode: 0, code: 'MERGED'})
-    expect(w.order().slice(0, 12)).toEqual([
+    expect(w.order().slice(0, 14)).toEqual([
       'getBranch',
       'getPull',
+      'listPulls',
       'getBranch',
       'listRuns',
       'listStatuses',
@@ -292,6 +312,7 @@ describe('required-check readers, through selfMerge: the request transcript', ()
       'listStatuses',
       'getBranch',
       'getPull',
+      'listPulls',
       'getVariable',
     ])
     expect(w.sleeps).toEqual([MINUTE])
@@ -623,11 +644,11 @@ describe('required-check readers, through selfMerge: a request that is cut off o
 
     expect(w.named('getBranch').map(call => call.signalMs)).toEqual([
       WAIT_MS,
-      WAIT_MS - 2000,
-      WAIT_MS + RESERVE_MS - 5000,
+      WAIT_MS - 3000,
+      WAIT_MS + RESERVE_MS - 6000,
     ])
-    expect(w.named('listRuns')[0]?.signalMs).toBe(WAIT_MS - 3000)
-    expect(w.named('listStatuses')[0]?.signalMs).toBe(WAIT_MS - 4000)
+    expect(w.named('listRuns')[0]?.signalMs).toBe(WAIT_MS - 4000)
+    expect(w.named('listStatuses')[0]?.signalMs).toBe(WAIT_MS - 5000)
   })
 })
 
@@ -642,9 +663,10 @@ describe('required-check readers, through selfMerge: the required list changes u
     expect(outcome).toMatchObject({exitCode: 0, code: 'MERGED'})
     // initial read; poll (same list), runs, statuses; the last read before the approval sees the new list and
     // the wait starts over: pull, live list, runs.
-    expect(w.order().slice(0, 10)).toEqual([
+    expect(w.order().slice(0, 11)).toEqual([
       'getBranch',
       'getPull',
+      'listPulls',
       'getBranch',
       'listRuns',
       'listStatuses',

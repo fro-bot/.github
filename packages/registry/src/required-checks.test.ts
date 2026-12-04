@@ -3,14 +3,19 @@ import {
   CutOffError,
   DeadlineError,
   evaluateChecks,
+  inThisRepository,
   isTransient,
+  isYieldTarget,
+  lowestYield,
   parseDeclaredContexts,
   readCheckRuns,
   readCommitStatuses,
+  readOpenPulls,
   readRequiredChecks,
   sameChecks,
   statusOf,
   type CheckRunView,
+  type OpenPullsClient,
   type ReadRequest,
   type RequiredCheck,
   type RequiredChecksClient,
@@ -523,5 +528,117 @@ describe('readCheckRuns and readCommitStatuses', () => {
     await expect(readCommitStatuses({client: f.client, owner: 'o', repo: 'r', read: failing, ref: 'abc'})).rejects.toBe(
       late,
     )
+  })
+})
+
+describe('the yield rule', () => {
+  const open = (number: number, overrides: Record<string, unknown> = {}) => ({
+    number,
+    user: {id: 1234, type: 'User', login: 'octocat'},
+    head: {ref: 'feature/x', repo: {id: 1}},
+    base: {ref: 'main', repo: {id: 1}},
+    draft: false,
+    ...overrides,
+  })
+
+  it('counts a non-draft PR against main from this repository by a person', () => {
+    expect(isYieldTarget(open(3))).toBe(true)
+  })
+
+  it.each([
+    ['a draft', {draft: true}],
+    ['another base', {base: {ref: 'develop', repo: {id: 1}}}],
+    ['a fork', {head: {ref: 'x', repo: {id: 2}}}],
+    ['a Bot', {user: {id: 1, type: 'Bot', login: 'renovate[bot]'}}],
+    ['the fro-bot user', {user: {id: 19_864_447, type: 'User', login: 'fro-bot'}}],
+  ])('does not count %s', (_name, overrides) => {
+    expect(isYieldTarget(open(3, overrides))).toBe(false)
+  })
+
+  it.each([
+    ['no draft flag', {draft: undefined}],
+    ['no author type', {user: {id: 1}}],
+    ['no base ref', {base: {repo: {id: 1}}}],
+    ['a login that differs in case', {user: {id: 1, type: 'User', login: 'Fro-Bot'}}],
+  ])('counts a same-repository PR with %s: doubt yields', (_name, overrides) => {
+    expect(isYieldTarget(open(3, overrides))).toBe(true)
+  })
+
+  it.each([null, undefined, 'x', 7, {}])('does not count %j: no head repository is not this repository', entry => {
+    expect(isYieldTarget(entry)).toBe(false)
+    expect(inThisRepository(entry)).toBe(false)
+  })
+
+  it('names the lowest number, or null when none counts', () => {
+    expect(lowestYield([open(40), open(12), open(5, {draft: true}), open(9, {head: {repo: {id: 2}}})])).toBe(12)
+    expect(lowestYield([])).toBeNull()
+    expect(lowestYield([open(5, {draft: true})])).toBeNull()
+  })
+
+  it('leaves out the PR it is told to except', () => {
+    expect(lowestYield([open(3), open(8)], 3)).toBe(8)
+    expect(lowestYield([open(3)], 3)).toBeNull()
+    expect(lowestYield([open(3)], 4)).toBe(3)
+  })
+})
+
+describe('readOpenPulls', () => {
+  const entry = (number: number) => ({number})
+  const fakePulls = (answer: (page: number) => readonly {number: number}[] | Error) => {
+    const calls: {params: Record<string, unknown>; signal: AbortSignal | undefined}[] = []
+    const client = {
+      rest: {
+        pulls: {
+          list: async (params: {page: number; request?: {signal?: AbortSignal}}) => {
+            const {request, ...rest} = params
+            calls.push({params: rest, signal: request?.signal})
+            const result = answer(params.page)
+            if (result instanceof Error) throw result
+            return {data: result}
+          },
+        },
+      },
+    } as unknown as OpenPullsClient
+    const signals: AbortSignal[] = []
+    const read: ReadRequest = async operation => {
+      const signal = new AbortController().signal
+      signals.push(signal)
+      return operation(signal)
+    }
+    return {client, calls, read, signals}
+  }
+
+  it('asks for the open PRs against main, a hundred to a page, through the wrapper', async () => {
+    const f = fakePulls(() => [entry(1), entry(2)])
+    const result = await readOpenPulls({client: f.client, owner: 'o', repo: 'r', read: f.read})
+
+    expect(result).toEqual({items: [entry(1), entry(2)], capped: false})
+    expect(f.calls).toHaveLength(1)
+    expect(f.calls[0]?.params).toEqual({owner: 'o', repo: 'r', state: 'open', base: 'main', per_page: 100, page: 1})
+    expect(f.calls[0]?.signal).toBe(f.signals[0])
+  })
+
+  it('reads page after page until a short one', async () => {
+    const f = fakePulls(page => Array.from({length: page === 3 ? 7 : 100}, (_, index) => entry(page * 1000 + index)))
+    const result = await readOpenPulls({client: f.client, owner: 'o', repo: 'r', read: f.read})
+
+    expect(result.items).toHaveLength(207)
+    expect(result.capped).toBe(false)
+    expect(f.calls.map(call => call.params.page)).toEqual([1, 2, 3])
+  })
+
+  it('stops after page 50 and says so when that page was full', async () => {
+    const f = fakePulls(page => Array.from({length: 100}, (_, index) => entry(page * 1000 + index)))
+    const result = await readOpenPulls({client: f.client, owner: 'o', repo: 'r', read: f.read})
+
+    expect(result.capped).toBe(true)
+    expect(result.items).toHaveLength(5000)
+    expect(f.calls).toHaveLength(50)
+  })
+
+  it('throws when a page read fails', async () => {
+    const failure = Object.assign(new Error('secret body'), {status: 500})
+    const f = fakePulls(() => failure)
+    await expect(readOpenPulls({client: f.client, owner: 'o', repo: 'r', read: f.read})).rejects.toBe(failure)
   })
 })

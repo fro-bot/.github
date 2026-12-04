@@ -53,7 +53,9 @@ import {
   CutOffError,
   DeadlineError,
   evaluateChecks,
+  inThisRepository,
   isTransient,
+  lowestYield,
   parseDeclaredContexts,
   readCheckRuns,
   readCommitStatuses,
@@ -212,18 +214,6 @@ function isApp(user: unknown): boolean {
   return Reflect.get(candidate, 'type') === app.appType && Reflect.get(candidate, 'id') === app.appId
 }
 
-/**
- * Whether a PR's head branch lives in this repository: the head repository id is a number and is the base's.
- * A fork, a deleted fork (`head.repo` is `null`) and a missing or non-numeric id on either side are all `false`.
- */
-function inThisRepository(pull: unknown): boolean {
-  // `Object()` makes a primitive, `null` or `undefined` safe to read.
-  const object = new Object(pull)
-  const headId: unknown = Reflect.get(new Object(Reflect.get(new Object(Reflect.get(object, 'head')), 'repo')), 'id')
-  const baseId: unknown = Reflect.get(new Object(Reflect.get(new Object(Reflect.get(object, 'base')), 'repo')), 'id')
-  return typeof headId === 'number' && headId === baseId
-}
-
 function viewOf(data: PullData): PullView {
   return {
     number: data.number,
@@ -343,34 +333,6 @@ function details(): Readonly<
 /** The text of a `yielded` row: the lowest number of the PR yielded to, and how to release it. Never a title. */
 function yieldDetail(number: number): string {
   return `an open PR by a user account (#${String(number)}) comes first; merge, close or draft it to release the sweep`
-}
-
-/**
- * Whether an open PR is one the sweep yields to: from a branch in this repository, by a person (not a `Bot`
- * and not the `fro-bot` user, Fro Bot's own service account), not a draft and against `main`. A fork PR never
- * counts, whatever its other fields say: an outsider controls whether one is open, and a deleted fork is not
- * this repository either. For a same-repository PR a `user.type`, `draft` or base ref that cannot be read, or a
- * `User` whose `login` cannot be read, counts, so doubt never lets an approval through.
- */
-function isYieldTarget(entry: unknown): boolean {
-  if (!inThisRepository(entry)) return false
-  // `Object()` makes a primitive, `null` or `undefined` safe to read.
-  const pull = new Object(entry)
-  const user = new Object(Reflect.get(pull, 'user'))
-  const type: unknown = Reflect.get(user, 'type')
-  const login: unknown = Reflect.get(user, 'login')
-  const draft: unknown = Reflect.get(pull, 'draft')
-  const ref: unknown = Reflect.get(new Object(Reflect.get(pull, 'base')), 'ref')
-  if (typeof type !== 'string') return true
-  if (type === identity().appType || login === identity().approver) return false
-  if (typeof draft !== 'boolean' || typeof ref !== 'string') return true
-  return !draft && ref === 'main'
-}
-
-/** The lowest number among the PRs the sweep yields to, or `null` when there is none. */
-function lowestYield(items: readonly PullData[]): number | null {
-  const numbers = items.filter(isYieldTarget).map(item => item.number)
-  return numbers.length === 0 ? null : Math.min(...numbers)
 }
 
 /** The fixed reasons a PR ends as `error`. */

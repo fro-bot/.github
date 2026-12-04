@@ -12,6 +12,9 @@
  *   retry of a transient failure. A deadline error from that wrapper is never turned into a result: it
  *   propagates, so a run that timed out is not reported as an unreadable list.
  * - Lists are read a hundred to a page, up to fifty pages. A reader says when it stopped at that cap.
+ * - The yield rule is here too, so the two callers cannot drift: `isYieldTarget` says whether an open PR is one
+ *   to yield to (from a branch in this repository, by a person, not a draft, against `main`), `lowestYield`
+ *   names the lowest such number, and `readOpenPulls` reads the open list the promotion step judges.
  */
 
 import type {Octokit} from '@octokit/rest'
@@ -23,6 +26,13 @@ export interface RequiredChecksClient {
   readonly rest: {
     readonly repos: Pick<Octokit['rest']['repos'], 'getBranch' | 'listCommitStatusesForRef'>
     readonly checks: Pick<Octokit['rest']['checks'], 'listForRef'>
+  }
+}
+
+/** The slice of Octokit `readOpenPulls` calls. */
+export interface OpenPullsClient {
+  readonly rest: {
+    readonly pulls: Pick<Octokit['rest']['pulls'], 'list'>
   }
 }
 
@@ -255,4 +265,68 @@ export async function readCommitStatuses(
     return response.data.map(status => ({context: status.context, state: status.state}))
   })
   return {statuses: items, capped}
+}
+
+/**
+ * The open PRs against `main`, all pages. A failed read throws; `capped` says the page cap was reached, so the
+ * list may go on past what was read and cannot be trusted to hold no PR to yield to.
+ */
+export async function readOpenPulls(
+  params: Omit<RequiredChecksRead, 'client'> & {readonly client: OpenPullsClient},
+): Promise<{readonly items: readonly {readonly number: number}[]; readonly capped: boolean}> {
+  const {client, owner, repo, read} = params
+  return pages(async page => {
+    const response = await read(async signal =>
+      client.rest.pulls.list({
+        owner,
+        repo,
+        state: 'open',
+        base: 'main',
+        per_page: pagination().pageSize,
+        page,
+        request: {signal},
+      }),
+    )
+    return response.data
+  })
+}
+
+/**
+ * Whether a PR's head branch lives in this repository: the head repository id is a number and is the base's.
+ * A fork, a deleted fork (`head.repo` is `null`) and a missing or non-numeric id on either side are all `false`.
+ */
+export function inThisRepository(pull: unknown): boolean {
+  // `Object()` makes a primitive, `null` or `undefined` safe to read.
+  const object = new Object(pull)
+  const headId: unknown = Reflect.get(new Object(Reflect.get(new Object(Reflect.get(object, 'head')), 'repo')), 'id')
+  const baseId: unknown = Reflect.get(new Object(Reflect.get(new Object(Reflect.get(object, 'base')), 'repo')), 'id')
+  return typeof headId === 'number' && headId === baseId
+}
+
+/**
+ * Whether an open PR is one to yield to: from a branch in this repository, by a person (not a `Bot` and not the
+ * `fro-bot` user, Fro Bot's own service account), not a draft and against `main`. A fork PR never counts,
+ * whatever its other fields say: an outsider controls whether one is open, and a deleted fork is not this
+ * repository either. For a same-repository PR a `user.type`, `draft` or base ref that cannot be read, or a
+ * `User` whose `login` cannot be read, counts, so doubt never lets an approval through.
+ */
+export function isYieldTarget(entry: unknown): boolean {
+  if (!inThisRepository(entry)) return false
+  // `Object()` makes a primitive, `null` or `undefined` safe to read.
+  const pull = new Object(entry)
+  const user = new Object(Reflect.get(pull, 'user'))
+  const type: unknown = Reflect.get(user, 'type')
+  const login: unknown = Reflect.get(user, 'login')
+  const draft: unknown = Reflect.get(pull, 'draft')
+  const ref: unknown = Reflect.get(new Object(Reflect.get(pull, 'base')), 'ref')
+  if (typeof type !== 'string') return true
+  if (type === 'Bot' || login === 'fro-bot') return false
+  if (typeof draft !== 'boolean' || typeof ref !== 'string') return true
+  return !draft && ref === 'main'
+}
+
+/** The lowest number among the PRs to yield to, or `null` when there is none. `except` is a PR that never counts. */
+export function lowestYield(items: readonly {readonly number: number}[], except?: number): number | null {
+  const numbers = items.filter(item => item.number !== except && isYieldTarget(item)).map(item => item.number)
+  return numbers.length === 0 ? null : Math.min(...numbers)
 }
