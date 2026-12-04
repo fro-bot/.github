@@ -358,6 +358,31 @@ describe('settings.yml required status checks', () => {
     expect(mainBranch?.protection?.required_status_checks?.contexts).toContain(job?.name)
   })
 
+  // The `Test` and `Test Regex Scaling` jobs split the suite (`scripts/test-split-partition.test.ts` checks the file
+  // sets); each name is read from its job, so a rename in either file fails here.
+  it.each([
+    {jobId: 'test', script: 'bun run test:fast'},
+    {jobId: 'test-regex-scaling', script: 'bun run test:scaling'},
+  ])('runs $script in the $jobId job and lists the job name as a required status check context', ({jobId, script}) => {
+    const splitJob = parsedWorkflow.jobs[jobId]
+    expect(splitJob?.name).toBeDefined()
+    expect(splitJob?.steps?.filter(step => step.run !== undefined).map(step => step.run)).toEqual([script])
+    expect(mainBranch?.protection?.required_status_checks?.contexts).toContain(splitJob?.name)
+  })
+
+  // With no `ref`, `actions/checkout` takes the event revision (the pull request merge ref at that event's SHA), so
+  // both split jobs test the same immutable commit; `github.head_ref` is a branch name that can move under a run.
+  it.each(['test', 'test-regex-scaling'])(
+    'checks out the event revision in the %s job: the checkout sets no ref',
+    jobId => {
+      const checkouts = parsedWorkflow.jobs[jobId]?.steps?.filter(
+        step => step.uses?.startsWith('actions/checkout@') === true,
+      )
+      expect(checkouts).toHaveLength(1)
+      expect(checkouts?.[0]?.with ?? {}).not.toHaveProperty('ref')
+    },
+  )
+
   it('has only string entries in required_status_checks.contexts (an unquoted colon-bearing context parses as a YAML mapping, not a string)', () => {
     const contexts = mainBranch?.protection?.required_status_checks?.contexts
     // Pin the premise: without this the loop below passes vacuously if the key ever moves.

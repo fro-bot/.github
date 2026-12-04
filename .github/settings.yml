@@ -25,6 +25,7 @@ branches:
           - Review Dependencies
           - 'Security: Private Leak Scan'
           - Test
+          - Test Regex Scaling
           - Test Scripts Load
 
 # Base labels come from common-settings.yaml via _extends, merged by name (requires bfra-me/.github >= v4.32.0; older pins replace the base list and delete it).
