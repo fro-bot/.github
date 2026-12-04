@@ -46,7 +46,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@octokit/rest": "^22.0.1",
-        "goke": "6.19.0",
+        "goke": "6.20.0",
         "zod": "4.6.7",
       },
       "devDependencies": {
@@ -144,7 +144,7 @@
         "@fro.bot/wiki-write-core": "workspace:*",
         "@goke/mcp": "0.1.2",
         "@octokit/rest": "^22.0.1",
-        "goke": "6.19.0",
+        "goke": "6.20.0",
         "yaml": "^2.6.0",
         "zod": "4.6.7",
       },
@@ -870,7 +870,7 @@
 
     "globrex": ["globrex@0.1.2", "", {}, "sha512-uHJgbwAMwNFf5mLst7IWLNg14x1CkeqglJb/K3doi4dw6q2IvAAmM/Y81kevy83wP+Sst+nutFTYOGg3d1lsxg=="],
 
-    "goke": ["goke@6.19.0", "", {}, "sha512-DIa2fRYXImClU8YoPaJHyORb7Q05oQ7dATcak1V9LgLd4qaKOqteBcbAuZteSmJOx4JZpWuafpFlRODQjCaa7Q=="],
+    "goke": ["goke@6.20.0", "", {}, "sha512-u3+42NcXhAaHWyqad2RuefEuUTJkeuOISowAdMlwo83X27BPjOuMyv6uMirmmWJzWqHrUXYCfppiED2KZWIAsg=="],
 
     "gopd": ["gopd@1.2.0", "", {}, "sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg=="],
 
