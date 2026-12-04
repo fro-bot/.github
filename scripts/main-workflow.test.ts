@@ -374,10 +374,15 @@ describe('settings.yml required status checks', () => {
       `bun run test:fast -- --shard=${EXPRESSION_START} matrix.shard }}/2`,
     ])
     expect(testJob?.name).toBe(`Test (${EXPRESSION_START} matrix.shard }}/2)`)
-    const contexts = mainBranch?.protection?.required_status_checks?.contexts
     // GitHub names each matrix job by its evaluated `name`; the pull request check context is that exact string.
-    for (const shard of [1, 2]) expect(contexts).toContain(`Test (${String(shard)}/2)`)
-    expect(contexts).not.toContain('Test')
+    // The declared shard contexts must equal that set, so a stale `Test (3/2)` or a bare `Test` fails here.
+    const matrix = testJob?.strategy?.matrix?.shard
+    expect(Array.isArray(matrix), 'jobs.test.strategy.matrix.shard must be a list').toBe(true)
+    const expected = (matrix as readonly unknown[]).map(shard => `Test (${String(shard)}/2)`)
+    const declared = (mainBranch?.protection?.required_status_checks?.contexts ?? []).filter(
+      (context): context is string => typeof context === 'string' && /^Test(?: \(|$)/u.test(context),
+    )
+    expect(declared.toSorted()).toEqual(expected.toSorted())
   })
 
   it('runs bun run test:scaling in the test-regex-scaling job and lists the job name as a required status check context', () => {

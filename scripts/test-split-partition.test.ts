@@ -53,31 +53,58 @@ async function discover(args: readonly string[]): Promise<Set<string>> {
 
 // What `vitest run <args>` would execute, minus running it: the same CLI parser, specification glob and sequencer shard
 // step the pool uses. Plain JavaScript for `node -e`; it resolves `vitest/node` from the repository root.
-const LIST_SHARD_SOURCE = String.raw`
-import {relative} from 'node:path'
+// Vitest's own commands (`normalizeCliOptions` in vitest/dist/chunks/cac.*.js, shared by `run` and `list`) turn the CLI
+// `exclude` into `cliExclude`, which `resolveConfig` (vitest/dist/chunks/index.*.js) appends to the configured
+// `exclude`; a raw `exclude` option would replace the configured one and drop `reports/**`, `node_modules` and the rest.
+// `PROBES` are repository-relative paths asked of the root project's own include/exclude matcher, so a path that only
+// the configuration excludes (no real test file lives under such a path) is checked without writing a file.
+const LIST_SHARD_SOURCE = `
+import {relative, resolve} from 'node:path'
 import {createVitest, parseCLI} from 'vitest/node'
 const {filter, options} = parseCLI(['vitest', 'run', ...process.argv.slice(1)])
-const vitest = await createVitest('test', {...options, watch: false})
+const {exclude, ...rest} = options
+const vitest = await createVitest('test', {...rest, ...(exclude === undefined ? {} : {cliExclude: [exclude].flat()}), watch: false})
 try {
   const specs = await vitest.globTestSpecifications(filter)
   const Sequencer = vitest.config.sequence.sequencer
   const picked = vitest.config.shard ? await new Sequencer(vitest).shard([...specs]) : specs
-  process.stdout.write(picked.map(spec => relative(vitest.config.root, spec.moduleId)).join('\n') + '\n')
+  const root = vitest.getRootProject()
+  const matches = Object.fromEntries(JSON.parse(process.env.SHARD_PROBES ?? '[]').map(path => [path, root.matchesTestGlob(resolve(vitest.config.root, path))]))
+  process.stdout.write(JSON.stringify({files: picked.map(spec => relative(vitest.config.root, spec.moduleId)), matches}))
 } finally {
   await vitest.close()
 }
 `
 
-/** The test files the shard `index` of `count` of these arguments executes, as repository-relative paths. */
-async function discoverShard(args: readonly string[], index: number, count: number): Promise<string[]> {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('VITEST')))
+interface ShardPlan {
+  readonly files: string[]
+  readonly matches: Record<string, boolean>
+}
+
+/** The test files the shard `index` of `count` of these arguments executes, and whether each probe path would run. */
+async function discoverShard(
+  args: readonly string[],
+  index: number,
+  count: number,
+  probes: readonly string[] = [],
+): Promise<ShardPlan> {
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('VITEST'))),
+    SHARD_PROBES: JSON.stringify(probes),
+  }
   const {stdout} = await execFileAsync(
     process.execPath,
     ['--input-type=module', '-e', LIST_SHARD_SOURCE, '--', ...args, `--shard=${String(index)}/${String(count)}`],
     {cwd: ROOT, env, maxBuffer: 16 * 1024 * 1024},
   )
-  return stdout.split('\n').filter(line => line.endsWith('.test.ts'))
+  return JSON.parse(stdout) as ShardPlan
 }
+
+// Matches the include globs, so only an exclusion can keep it out: the first by `vitest.config.ts` alone (the
+// `**/node_modules/**` default it spreads back in), the second by the `--exclude` globs of `test:fast`.
+const CONFIG_EXCLUDED_PROBE = 'packages/probe/node_modules/probe.test.ts'
+const CLI_EXCLUDED_PROBE = 'scripts/probe.scaling.test.ts'
+const INCLUDED_PROBE = 'scripts/probe.test.ts'
 
 const TEST_JOB_COMMAND = /^bun run test:fast -- --shard=\$\{\{ matrix\.shard \}\}\/(?<count>\d+)$/u
 
@@ -140,11 +167,21 @@ describe('the test:fast and test:scaling scripts split the suite', () => {
 describe('the shards of the test job together run exactly the test:fast files', () => {
   const {matrix, count} = testJobShards()
   let fast = new Set<string>()
+  let plans: ShardPlan[] = []
   let shards: string[][] = []
 
   beforeAll(async () => {
     fast = await discover(scriptArguments('test:fast'))
-    shards = await Promise.all(matrix.map(async index => discoverShard(scriptArguments('test:fast'), index, count)))
+    plans = await Promise.all(
+      matrix.map(async index =>
+        discoverShard(scriptArguments('test:fast'), index, count, [
+          INCLUDED_PROBE,
+          CONFIG_EXCLUDED_PROBE,
+          CLI_EXCLUDED_PROBE,
+        ]),
+      ),
+    )
+    shards = plans.map(plan => plan.files)
   }, 60_000)
 
   it('has one matrix entry per shard, numbered 1 to the shard count', () => {
@@ -165,5 +202,13 @@ describe('the shards of the test job together run exactly the test:fast files', 
     const covered = new Set(shards.flat())
     expect([...fast].filter(file => !covered.has(file))).toEqual([])
     expect([...covered].filter(file => !fast.has(file))).toEqual([])
+  })
+
+  it('keeps the configured exclusions next to the --exclude globs, as the vitest CLI does', () => {
+    for (const plan of plans) {
+      expect(plan.matches[INCLUDED_PROBE]).toBe(true)
+      expect(plan.matches[CONFIG_EXCLUDED_PROBE]).toBe(false)
+      expect(plan.matches[CLI_EXCLUDED_PROBE]).toBe(false)
+    }
   })
 })
