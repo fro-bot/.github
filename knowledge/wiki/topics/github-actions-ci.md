@@ -4,6 +4,9 @@ title: GitHub Actions CI
 created: 2026-04-18
 updated: 2026-12-04
 sources:
+  - url: https://github.com/marcusrbrown/marcusrbrown.com/blob/52aea5b0e17b73582c4b6d34b796835668989f6c/.github/workflows/fro-bot.yaml
+    sha: 52aea5b0e17b73582c4b6d34b796835668989f6c
+    accessed: 2026-12-04
   - url: https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a40ebd5c6d347/.github/workflows/fro-bot.yaml
     sha: da4908eb896b153d3fe362d6790a40ebd5c6d347
     accessed: 2026-12-04
@@ -3522,6 +3525,8 @@ Two mitigations, in order of cost:
 - **Make the write path explicit and single-sourced**, as [[marcusrbrown--sparkle]] (`Resolve delivery mode` gate) and [[fro-bot--dashboard]] have both done, so "propose" and "report that I proposed" cannot diverge.
 
 Fourth repo in this class after [[marcusrbrown--tokentoilet]] (fully-permissioned daemon, caller workflow never grew the delivery half), [[marcusrbrown--sparkle]], and [[fro-bot--dashboard]] — and the first where the undelivered artifact was a **security fix for a live high-severity advisory that then took the repo's merge gate down**.
+
+**2026-12-04 follow-up.** At `52aea5b0` the [[marcusrbrown--marcusrbrown-com]] caller now passes an explicit `output-mode` to `Run Fro Bot`: `branch-pr` for a `workflow_dispatch` that carries a prompt outside review mode, and `auto` for every other event, including both crons. The job still ends at `Run Fro Bot`, with no caller-owned commit step, so delivery now depends on what the agent does with `auto`. The workflow comment says a manual `auto` resolves to `working-dir`. This survey read only the workflow file, not any run, so it does not show whether a scheduled autoheal fix now reaches a branch. Source: [`fro-bot.yaml`@52aea5b0](https://github.com/marcusrbrown/marcusrbrown.com/blob/52aea5b0e17b73582c4b6d34b796835668989f6c/.github/workflows/fro-bot.yaml).
 
 ### A Warning Printed Every Run in Unread Logs Is the Same as No Warning (2026-09-16)
 

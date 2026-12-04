@@ -11663,3 +11663,15 @@ Sources: https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a4
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@166a228409a4ec208579f971ee8c966bb0db2e69
+
+## [2026-12-04 06:02] ingest | repo:marcusrbrown/marcusrbrown.com
+
+Surveyed marcusrbrown/marcusrbrown.com and updated the control-plane wiki.
+
+Surveyed marcusrbrown/marcusrbrown.com and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/marcusrbrown.com at `52aea5b0` (2026-12-03, #651). Reads were limited to repository metadata, the root and workflow directory listings, `README.md`, `package.json`, `pnpm-workspace.yaml`, `.github/renovate.json5`, the setup composite action and the five workflow files. The corrections context was empty.
+
+Nothing material changed. Default branch `main`, public, not archived, linguist language JavaScript, pnpm, the MIT declaration with no `LICENSE` file, the Pages deploy, and both Fro Bot and Renovate remain as recorded. The tree still has 66 blobs. Following the repeat-survey rules, I updated only the current-state line in [[marcusrbrown--marcusrbrown-com]]: HEAD, the agent pin (v0.144.5 → v0.160.0), pnpm (→ 11.29.0), `bfra-me/.github` (v4.43.0 → v4.45.0) and the override count (17 → 18, adding `cross-spawn`). It also records that `Run Fro Bot` now passes an explicit `output-mode` (`branch-pr` for a prompted non-review dispatch, otherwise `auto`), a tiered `model` and a `trace-endpoint`. Dated sections that say no `output-mode` exists are left as written. I added no dated section and no `sources` entry. The README badge, `repository.url` and all three agent prompts still name `marcusrbrown.github.io` and Vite 7, and the jq `// "unknown"` fork preflight is still present. Neither is new. Added a dated follow-up to [[github-actions-ci]]'s no-delivery-half section noting the explicit `output-mode`. Both crons still use `auto` and the caller still has no commit step, so whether scheduled fixes now reach a branch is unverified. The tiered-model change is already recorded there. Fro Bot workflow present, so no follow-up draft is needed.
+
+Sources: https://github.com/marcusrbrown/marcusrbrown.com
