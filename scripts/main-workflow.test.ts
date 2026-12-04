@@ -358,6 +358,18 @@ describe('settings.yml required status checks', () => {
     expect(mainBranch?.protection?.required_status_checks?.contexts).toContain(job?.name)
   })
 
+  // The `Test` and `Test Regex Scaling` jobs split the suite (`scripts/test-split-partition.test.ts` checks the file
+  // sets); each name is read from its job, so a rename in either file fails here.
+  it.each([
+    {jobId: 'test', script: 'bun run test:fast'},
+    {jobId: 'test-regex-scaling', script: 'bun run test:scaling'},
+  ])('runs $script in the $jobId job and lists the job name as a required status check context', ({jobId, script}) => {
+    const splitJob = parsedWorkflow.jobs[jobId]
+    expect(splitJob?.name).toBeDefined()
+    expect(splitJob?.steps?.filter(step => step.run !== undefined).map(step => step.run)).toEqual([script])
+    expect(mainBranch?.protection?.required_status_checks?.contexts).toContain(splitJob?.name)
+  })
+
   it('has only string entries in required_status_checks.contexts (an unquoted colon-bearing context parses as a YAML mapping, not a string)', () => {
     const contexts = mainBranch?.protection?.required_status_checks?.contexts
     // Pin the premise: without this the loop below passes vacuously if the key ever moves.
