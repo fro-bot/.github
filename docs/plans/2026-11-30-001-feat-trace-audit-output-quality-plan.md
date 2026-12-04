@@ -1,7 +1,7 @@
 ---
 title: "feat: Judge a daily sample of public PR reviews in the trace audit"
 type: feat
-status: active
+status: complete
 date: 2026-11-30
 origin: docs/brainstorms/2026-11-28-trace-audit-requirements.md
 ---
@@ -89,7 +89,7 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 
 ## Implementation Units
 
-- [ ] **Unit 1: The trace step judges and reports**
+- [x] **Unit 1: The trace step judges and reports**
 
 **Goal:** `TRACE_AUDIT` appends `### Quality`, and Observe copies it.
 
@@ -123,7 +123,7 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 
 **Verification:** the trace prompt, Observe and publish tests pass.
 
-- [ ] **Unit 2: Docs and live proof**
+- [x] **Unit 2: Docs and live proof**
 
 **Goal:** Docs describe the section, and one run proves it.
 
@@ -142,6 +142,15 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 
 **Verification:** the hand scores match within one rubric level, and every linked review is public.
 
+**Results:**
+- Branch proof run 46347875007: 4 reviews scored, 1 unscored, mean 0.88.
+- `### Quality` has appeared in the scheduled reports #4430, #4441, #4455 and #4480, each with a status line ending `; scores are against the current diff`, and Observe copies it.
+- Hand scores against the rubric, all within one level (section score vs hand score):
+  - #4455: fro-bot/.github#4452 0.5 vs 0.5; fro-bot/space-bus#321 0.5 vs 0.5; fro-bot/.github#4451 (two reviews) 0.5 vs 1; marcusrbrown/systematic#1607 unscored vs unscored (a 2.94 MB diff, over the 60,000-character cap).
+  - #4480 (mean 0.40): fro-bot/agent#2509 0.5 vs 0; fro-bot/space-bus#330 0 vs 0.5; fro-bot/.github#4476 1 vs 0.5; fro-bot/.github#4475 0.5 vs 0.5; marcusrbrown/sparkle#2305 0.5 vs 0.5.
+- The scores differ by one level in both directions, so the judge is noisy at the 0 / 0.5 boundary.
+- Report #4427 (2026-11-30, the day the change shipped) printed `Quality: not available` because its handoff posted after the report. It has not recurred.
+
 ## System-Wide Impact
 
 - **Interaction graph:** the trace step reads GitHub; Observe copies the section.
@@ -159,4 +168,4 @@ Feature 3 of the origin document (see origin: Feature 3: Output Quality). The tr
 ## Sources & References
 
 - **Origin document:** docs/brainstorms/2026-11-28-trace-audit-requirements.md
-- Related past work: docs/plans/2026-11-29-002-feat-trace-audit-cross-dispatch-review-plan.md, recorded `active`; this plan adds the next section to the same step.
+- Related past work: docs/plans/2026-11-29-002-feat-trace-audit-cross-dispatch-review-plan.md, recorded `complete`; this plan adds the next section to the same step.
