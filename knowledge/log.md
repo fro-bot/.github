@@ -11651,3 +11651,51 @@ Nothing material changed. Default branch `main`, public, not archived, TypeScrip
 The workflow hardening is recorded additively in [[github-actions-ci]]: unconditional `persist-credentials: false` on every checkout, `isolate-agent: true`, and a `PLAYWRIGHT_BROWSERS_PATH` export into the tool cache. `output-mode` is still `branch-pr` for the daily pass. Other workflow changes, not put on the page: the daily prompt gains an anchored REPORT TITLE RULE and a one-body report rule, and #3054 removes the guard that skipped reviews of PRs opened by `fro-bot`. Dependency bumps (Vite 8.4.0, Vitest 5.1.2, Prettier 3.10.1, HeroUI v3 alias 3.2.8, `bfra-me/.github` v4.44.0) are not material. A new root `.systematic.jsonc` appeared and was not read. The page already records Fro Bot integration, so no missing-workflow note was needed.
 
 Sources: https://github.com/marcusrbrown/gpt
+
+## [2026-12-04 00:59] manual-edit | topic:github-actions-ci
+
+Added a dated section to [[github-actions-ci]] that compares two shapes of the agent step's tiered `model` expression. The six `web-apps` repositories merged the in-condition fallback on 2026-12-03 under program fro-bot/.github#4471. Three `harness-tools` repositories (space-bus, mothership, opencode-copilot-delegate) still use the older shape, whose fallback sits outside the tier conditions. Today the two shapes behave the same; the older one would leak a tier's choice only if conditions overlapped. I read the workflow files at the cited commits during the daily Observe pass.
+
+Sources: https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a40ebd5c6d347/.github/workflows/fro-bot.yaml, https://github.com/marcusrbrown/mothership/blob/ef98486fc8c395d32fa2b437d4f193fbef1bc7b2/.github/workflows/fro-bot.yaml, https://github.com/marcusrbrown/opencode-copilot-delegate/blob/fb3e3686351a8f03685ae434b9c268d6d19e4b5a/.github/workflows/fro-bot.yaml, https://github.com/fro-bot/.github/issues/4471
+
+## [2026-12-04 01:06] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@166a228409a4ec208579f971ee8c966bb0db2e69
+
+## [2026-12-04 06:02] ingest | repo:marcusrbrown/marcusrbrown.com
+
+Surveyed marcusrbrown/marcusrbrown.com and updated the control-plane wiki.
+
+Surveyed marcusrbrown/marcusrbrown.com and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/marcusrbrown.com at `52aea5b0` (2026-12-03, #651). Reads were limited to repository metadata, the root and workflow directory listings, `README.md`, `package.json`, `pnpm-workspace.yaml`, `.github/renovate.json5`, the setup composite action and the five workflow files. The corrections context was empty.
+
+Nothing material changed. Default branch `main`, public, not archived, linguist language JavaScript, pnpm, the MIT declaration with no `LICENSE` file, the Pages deploy, and both Fro Bot and Renovate remain as recorded. The tree still has 66 blobs. Following the repeat-survey rules, I updated only the current-state line in [[marcusrbrown--marcusrbrown-com]]: HEAD, the agent pin (v0.144.5 → v0.160.0), pnpm (→ 11.29.0), `bfra-me/.github` (v4.43.0 → v4.45.0) and the override count (17 → 18, adding `cross-spawn`). It also records that `Run Fro Bot` now passes an explicit `output-mode` (`branch-pr` for a prompted non-review dispatch, otherwise `auto`), a tiered `model` and a `trace-endpoint`. Dated sections that say no `output-mode` exists are left as written. I added no dated section and no `sources` entry. The README badge, `repository.url` and all three agent prompts still name `marcusrbrown.github.io` and Vite 7, and the jq `// "unknown"` fork preflight is still present. Neither is new. Added a dated follow-up to [[github-actions-ci]]'s no-delivery-half section noting the explicit `output-mode`. Both crons still use `auto` and the caller still has no commit step, so whether scheduled fixes now reach a branch is unverified. The tiered-model change is already recorded there. Fro Bot workflow present, so no follow-up draft is needed.
+
+Sources: https://github.com/marcusrbrown/marcusrbrown.com
+
+## [2026-12-04 06:03] ingest | repo:marcusrbrown/Presentations
+
+Surveyed marcusrbrown/Presentations and updated the control-plane wiki.
+
+Surveyed marcusrbrown/Presentations and updated the control-plane wiki.
+
+Repeat survey of the public `main` snapshot at
+`eff366504747fd754dfea5aed4681cc137097bd3`, compared with `25ca8e0a`. All three
+commits in between are `mrbro-bot[bot]` bumps of `bfra-me/.github` (#110 v4.43.1,
+#111 v4.44.0, #112 v4.45.0). They touch only `renovate.yaml` and
+`update-repo-settings.yaml`. Nothing material changed: default branch `main`,
+public, not archived, Shell, no license. The tree is still 53 entries and 42
+blobs. The workflows are still `ci.yaml`, `renovate.yaml` and
+`update-repo-settings.yaml`. In [[marcusrbrown--presentations]] I changed one
+contradicted current-state statement in place: the structure table now shows
+both reusable callers at `bfra-me/.github` v4.45.0 (`dc506d5a`). I also bumped
+`updated`. I added no dated section and no `sources` entry. There is still no
+Fro Bot workflow, and the page already says so. No topic pages changed. Reads
+were limited to repository metadata, the commit comparison, directory and tree
+listings, and the two changed workflow files. The corrections context was
+empty.
+
+Sources: https://github.com/marcusrbrown/Presentations
