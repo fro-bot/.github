@@ -1,7 +1,7 @@
 ---
 title: "feat: Follow dispatched goal items into their target runs in the daily trace audit"
 type: feat
-status: active
+status: complete
 date: 2026-11-29
 origin: docs/brainstorms/2026-11-28-trace-audit-requirements.md
 ---
@@ -124,7 +124,7 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 
 ## Implementation Units
 
-- [ ] **Unit 1: The dispatcher records the target run**
+- [x] **Unit 1: The dispatcher records the target run**
 
 **Goal:** Each dispatched item carries the target run ID when one run matches, and the crash repair and the no-receipt diagnostic use it.
 
@@ -158,7 +158,7 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 
 **Verification:** the dispatch tests pass, and no caller of `findWorkflowRunByCorrelationId` remains.
 
-- [ ] **Unit 2: The trace step reports dispatches**
+- [x] **Unit 2: The trace step reports dispatches**
 
 **Goal:** `TRACE_AUDIT` appends a `### Dispatches` section after Context and Cost.
 
@@ -194,7 +194,7 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 
 **Verification:** the trace prompt and publish tests pass.
 
-- [ ] **Unit 3: Observe copies the section**
+- [x] **Unit 3: Observe copies the section**
 
 **Goal:** Observe copies the Dispatches section into the daily report.
 
@@ -219,7 +219,7 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 
 **Verification:** the Observe pins pass.
 
-- [ ] **Unit 4: Docs and live proof**
+- [x] **Unit 4: Docs and live proof**
 
 **Goal:** Docs describe the section and the recorded run, and one live dispatch proves both.
 
@@ -237,6 +237,13 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 **Test expectation:** none -- documentation and a live check.
 
 **Verification:** the recorded run ID equals the target run, and the outcome matches a read of the run.
+
+**Results:**
+- Unit 1: the goal markers carry each target's real run ID and `intentAt`. Goal #4456 recorded gpt 46978771632, vbs 46978782527 and sparkle 46978794223. Goal #4465 (marker comment 7366699852) recorded gpt 47028625960, vbs 47028633407, sparkle 47028640604, marcusrbrown.github.io 47028648632, marcusrbrown.com 47028656123 and tokentoilet 47028664166. Each is a successful `fro-bot.yaml` `workflow_dispatch` run that matches its item's intent time.
+- Units 2 and 3: daily report fro-bot/.github#4480 (scheduled run 47237367949, trace window 2026-12-03T00:36:08Z to 2026-12-04T00:36:08Z) has a `### Dispatches` section with its own `Status:` line (`partial — the traces of one dispatched run were not readable`) and no `Result:` line. It has 12 rows (of at most 40) for goals #4465 and #4473 (marker comment 7385120407), each linking its target run. Observe's copy in the #4480 body is identical to the handoff artifact `trace-audit-handoff`. Every repository named is public. #4456, dispatched 2026-12-02 21:50Z, fell outside the window.
+- Outcomes: 11 rows read `delivered`; each also matches a `fro-bot` pull request opened in the target during its run, which is corroboration by timing, not the check itself (gpt#3054, vbs#891, sparkle#2301, marcusrbrown.github.io#595, marcusrbrown.com#647, gpt#3058, vbs#896, sparkle#2305, marcusrbrown.github.io#601, marcusrbrown.com#651, tokentoilet#1800). One run was read end to end: gpt run 47028625960 (a successful `fro-bot.yaml` `workflow_dispatch`, trace session `marcusrbrown/gpt:dispatch-47028625960-fro-bot`) made a `shell` tool call at 2026-12-03T03:35:59Z (Langfuse and Tempo observation `d18a6eced180e160`) that ran `gh pr create --repo marcusrbrown/gpt` and returned `https://github.com/marcusrbrown/gpt/pull/3054`, and GitHub shows gpt#3054 created at 03:36:00Z by `fro-bot` from `ci/fro-bot-review-fro-bot-prs`. The other 10 are corroborated by timing only. One row, #4465 item 6 (tokentoilet run 47028664166, which succeeded and opened tokentoilet#1796), reads `unknown` because Tempo holds no spans for that run. `unknown` is the closed list's answer for unreadable traces, and the section's status says so.
+- Unit 4 docs: `.github/copilot-instructions.md` and `packages/dispatch/README.md` already described the section and the recorded run; the root `README.md` had no Dispatches entry in its trace audit list, so one is added.
+- Open: the tokentoilet run with no traces is unexplained.
 
 ## System-Wide Impact
 
@@ -257,5 +264,5 @@ Traces carry no correlation ID. They key a run by target repository and `run_id`
 ## Sources & References
 
 - **Origin document:** docs/brainstorms/2026-11-28-trace-audit-requirements.md
-- Related past work: docs/plans/2026-11-25-001-feat-foreman-domain-programs-plan.md, recorded `complete`; this plan reads its goals and does not change its clocks. docs/plans/2026-11-29-001-feat-trace-audit-context-and-cost-plan.md, recorded `active`; this plan adds the next section to the same step.
+- Related past work: docs/plans/2026-11-25-001-feat-foreman-domain-programs-plan.md, recorded `complete`; this plan reads its goals and does not change its clocks. docs/plans/2026-11-29-001-feat-trace-audit-context-and-cost-plan.md, recorded `complete`; this plan adds the next section to the same step.
 - Related issues: #4359 (harness pilot goal), dashboard#929 (edited, nothing delivered).
