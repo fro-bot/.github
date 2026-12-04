@@ -350,8 +350,8 @@ env:
     categories 1–4 (reactive autohealing): find what is broken and fix it.
     Categories 5–8 (proactive oversight, report-only) and the daily report run
     afterward in a separate pass and are out of scope here. Prioritize minimal,
-    reversible changes. Read the canonical context first: README.md,
-    .github/copilot-instructions.md, and AGENTS.md if present.
+    reversible changes. Read the canonical context first: README.md and
+    AGENTS.md (plus the AGENTS.md of any directory you change).
 
     EXECUTION MODEL
     This run delivers in branch-pr mode: every fix below lands by checking out a
@@ -826,8 +826,8 @@ env:
     categories 5–8 (proactive oversight, report-only) and writes the daily
     report. A separate remediation pass already ran categories 1–4 (reactive
     autohealing) via branch+PR before this run started. Read the canonical
-    context first: README.md, .github/copilot-instructions.md, and AGENTS.md if
-    present.
+    context first: README.md and AGENTS.md (plus the AGENTS.md of any directory
+    you change).
 
     EXECUTION MODEL
     This run delivers in working-dir mode: never run `git branch`, `git commit`,
@@ -1044,7 +1044,7 @@ env:
        Scan for durable improvement opportunities: tool-version drift in
        package.json (ESLint, Prettier, TypeScript, Vitest more than a minor
        behind), missing or degraded CI jobs, convention drift from
-       copilot-instructions.md, and stale TODO/FIXME annotations. Also scan
+       AGENTS.md, and stale TODO/FIXME annotations. Also scan
        open issues labeled `learning-proposal`: the expected action for each
        is authoring the learning into `docs/solutions/`, so any older than 14
        days, or two or more open at once, means the compounding pipeline has
@@ -1509,11 +1509,12 @@ jobs:
           WIKI_HANDOFF_BASELINE_PATH: ${{ runner.temp }}/wiki-content-baseline-fro-bot.json
         run: bun scripts/wiki-handoff-baseline.ts
 
-      - name: 🎭 Load Persona
+      - name: 🎭 Load Persona and AGENTS.md
         id: persona
         env:
-          # The persona rides in the system prompt, so it always comes from the default branch, never from the
-          # checkout (a PR merge ref, or a stacked PR's target). A failed read fails the step; there is no fallback.
+          # The persona and AGENTS.md ride in the system prompt, so they always come from the default branch, never
+          # from the checkout (a PR merge ref, or a stacked PR's target). A failed read fails the step; there is no
+          # fallback. A default branch without AGENTS.md leaves the `agents` output empty.
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           delimiter="EOF_$(openssl rand -hex 8)"
@@ -1522,6 +1523,17 @@ jobs:
             git show "refs/remotes/origin/$DEFAULT_BRANCH:persona/fro-bot-persona.md"
             echo "$delimiter"
           } >> "$GITHUB_OUTPUT"
+          default_ref="refs/remotes/origin/$DEFAULT_BRANCH"
+          agents_listed="$(git ls-tree --name-only "$default_ref" -- AGENTS.md)"
+          if [ -n "$agents_listed" ]; then
+            {
+              echo "agents<<$delimiter"
+              echo "<agents_md>"
+              git show "$default_ref:AGENTS.md"
+              echo "</agents_md>"
+              echo "$delimiter"
+            } >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Query solutions context
         id: solutions-query
@@ -1560,6 +1572,7 @@ jobs:
         env:
           OPENCODE_PROMPT_ARTIFACT: 'true'
           PERSONA: ${{ steps.persona.outputs.content }}
+          AGENTS_MD: ${{ steps.persona.outputs.agents }}
           SOLUTIONS_CONTEXT: ${{ steps.solutions-query.outputs.excerpt }}
           PUSH_NOTE: ${{ (steps.prehead.outputs.sha != '' && env.PR_COMMENT_PUSH_NOTE) || '' }}
           NO_PUSH_NOTE: ${{ (github.event_name == 'issue_comment' && github.event.issue.pull_request != null && steps.prehead.outputs.sha == '' && env.PR_COMMENT_NO_PUSH_NOTE) || '' }}
@@ -1584,12 +1597,14 @@ jobs:
           opencode-config: ${{ steps.knowledge-mcp.outputs.opencode-config }}
           repo-skills: 'true'
           # Standing context rides in the system prompt of the root session; `prompt` carries the task. Only
-          # static text and the persona go here (the persona is always read from the default branch, never the
+          # static text, the persona and AGENTS.md go here (both are always read from the default branch, never the
           # checkout); never event payloads.
           system-prompt-append: |
             <persona>
             ${{ env.PERSONA }}
             </persona>
+
+            ${{ env.AGENTS_MD }}
 
             <knowledge_persistence>
             Use the wiki context when it materially improves the response.
@@ -1798,8 +1813,12 @@ jobs:
           paths: knowledge
           if-absent: skip
 
-      - name: 🎭 Load Persona
+      - name: 🎭 Load Persona and AGENTS.md
         id: persona
+        env:
+          # The persona comes from the run's checkout. AGENTS.md always comes from the default branch, never from
+          # the checkout. A default branch without AGENTS.md leaves the `agents` output empty.
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           delimiter="EOF_$(openssl rand -hex 8)"
           {
@@ -1807,6 +1826,17 @@ jobs:
             cat persona/fro-bot-persona.md
             echo "$delimiter"
           } >> "$GITHUB_OUTPUT"
+          default_ref="refs/remotes/origin/$DEFAULT_BRANCH"
+          agents_listed="$(git ls-tree --name-only "$default_ref" -- AGENTS.md)"
+          if [ -n "$agents_listed" ]; then
+            {
+              echo "agents<<$delimiter"
+              echo "<agents_md>"
+              git show "$default_ref:AGENTS.md"
+              echo "</agents_md>"
+              echo "$delimiter"
+            } >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Build wiki index
         id: wiki-index
@@ -1858,6 +1888,7 @@ jobs:
         env:
           OPENCODE_PROMPT_ARTIFACT: 'true'
           PERSONA: ${{ steps.persona.outputs.content }}
+          AGENTS_MD: ${{ steps.persona.outputs.agents }}
           WIKI_CONTEXT: ${{ steps.wiki-index.outputs.index || env.WIKI_INDEX_UNAVAILABLE_NOTE }}
           SOLUTIONS_CONTEXT: ${{ steps.solutions-query.outputs.excerpt }}
           PROGRAM_NOTE: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.prompt && env.PROGRAM_REQUEST_NOTE) || '' }}
@@ -1883,11 +1914,14 @@ jobs:
           trace-headers: 'Authorization: Bearer ${{ secrets.FRO_BOT_TRACE_TOKEN }}'
           repo-skills: 'true'
           # Standing context rides in the system prompt of the root session; `prompt` carries the task. Only
-          # static text and the persona from the run's checkout go here (never event payloads or PR-head files).
+          # static text, the persona from the run's checkout and AGENTS.md from the default branch go here (never
+          # event payloads or PR-head files).
           system-prompt-append: |
             <persona>
             ${{ env.PERSONA }}
             </persona>
+
+            ${{ env.AGENTS_MD }}
 
             ${{ env.STANDING_RULES }}
           prompt: |
@@ -2241,8 +2275,12 @@ jobs:
           WIKI_HANDOFF_BASELINE_PATH: ${{ runner.temp }}/wiki-content-baseline-observe.json
         run: bun scripts/wiki-handoff-baseline.ts
 
-      - name: 🎭 Load Persona
+      - name: 🎭 Load Persona and AGENTS.md
         id: persona
+        env:
+          # The persona comes from the run's checkout. AGENTS.md always comes from the default branch, never from
+          # the checkout. A default branch without AGENTS.md leaves the `agents` output empty.
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           delimiter="EOF_$(openssl rand -hex 8)"
           {
@@ -2250,6 +2288,17 @@ jobs:
             cat persona/fro-bot-persona.md
             echo "$delimiter"
           } >> "$GITHUB_OUTPUT"
+          default_ref="refs/remotes/origin/$DEFAULT_BRANCH"
+          agents_listed="$(git ls-tree --name-only "$default_ref" -- AGENTS.md)"
+          if [ -n "$agents_listed" ]; then
+            {
+              echo "agents<<$delimiter"
+              echo "<agents_md>"
+              git show "$default_ref:AGENTS.md"
+              echo "</agents_md>"
+              echo "$delimiter"
+            } >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Build wiki index
         id: wiki-index
@@ -2292,6 +2341,7 @@ jobs:
         env:
           OPENCODE_PROMPT_ARTIFACT: 'true'
           PERSONA: ${{ steps.persona.outputs.content }}
+          AGENTS_MD: ${{ steps.persona.outputs.agents }}
           WIKI_CONTEXT: ${{ steps.wiki-index.outputs.index || env.WIKI_INDEX_UNAVAILABLE_NOTE }}
           SOLUTIONS_CONTEXT: ${{ steps.solutions-query.outputs.excerpt }}
           PROGRAM_NOTE: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.prompt && env.PROGRAM_REQUEST_NOTE) || '' }}
@@ -2324,11 +2374,14 @@ jobs:
           # Observe runs 20-30 minutes; the job's 60-minute limit stays the backstop.
           timeout: '2700000'
           # Standing context rides in the system prompt of the root session; `prompt` carries the task. Only
-          # static text and the persona from the run's checkout go here (never event payloads or PR-head files).
+          # static text, the persona from the run's checkout and AGENTS.md from the default branch go here (never
+          # event payloads or PR-head files).
           system-prompt-append: |
             <persona>
             ${{ env.PERSONA }}
             </persona>
+
+            ${{ env.AGENTS_MD }}
 
             ${{ env.STANDING_RULES }}
 
