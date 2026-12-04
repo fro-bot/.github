@@ -12,9 +12,11 @@ Remove this floor only when all parent ranges exclude the affected versions.
 
 GHSA-ghv9-86vm-4v8m (critical; `bun audit` id 1250823): command injection through Windows batch files. It affects >=7.0.0 <7.1.0 and <6.0.7; 7.1.0 is the first patched 7.x release.
 
-The installed copy is a transitive of `eslint` (`^7.0.6`), `@modelcontextprotocol/sdk` (`^7.0.5`) and `execa`, which pins `cross-spawn` to the exact version 7.0.6, so a parent bump cannot move it and the floor is the only way to lift the `execa` requester. The floor stops below 8 (`>=7.1.0 <8`): cross-spawn 8 removes the default export and `_parse` that `execa` 9.6.1 calls.
+GHSA-w3gc-668g-rf8f (high; `bun audit` id 1251581): command injection on Windows when the command is not a plain program name or path. It affects >=7.0.0 <7.1.1; 7.1.1 is the first patched release.
 
-Remove this floor when the `execa` release in use requires `cross-spawn >=7.1.0` and the `eslint` and `@modelcontextprotocol/sdk` ranges exclude the affected versions.
+The installed copy is a transitive of `eslint` (`^7.0.6`), `@modelcontextprotocol/sdk` (`^7.0.5`) and `execa`, which pins `cross-spawn` to the exact version 7.0.6, so a parent bump cannot move it and the floor is the only way to lift the `execa` requester. The floor stops below 8 (`>=7.1.1 <8`): cross-spawn 8 removes the default export and `_parse` that `execa` 9.6.1 calls.
+
+Remove this floor when the `execa` release in use requires `cross-spawn >=7.1.1` and the `eslint` and `@modelcontextprotocol/sdk` ranges exclude the affected versions.
 
 ## `fast-uri`
 
