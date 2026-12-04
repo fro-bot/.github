@@ -223,8 +223,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: ⤵ Checkout Branch
+      # The base revision, not the merge ref: the guard and the setup action run from trusted code, never from the pull request.
+      - name: ⤵ Checkout Base Revision
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
 
       - name: 📦 Setup
         uses: ./.github/actions/setup
