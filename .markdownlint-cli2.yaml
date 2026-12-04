@@ -8,8 +8,6 @@ config:
 globs:
   - '!.agents/skills/**'
   - '!.ai/**'
-  - '!.github/copilot-instructions.md'
-  - '!**/AGENTS.md'
   - '!coverage/**'
   - '!.worktrees/**'
   - '!knowledge/**'

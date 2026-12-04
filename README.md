@@ -48,7 +48,7 @@ Fro Bot is an AI-powered GitHub bot for repository review, maintenance, and cont
 
 - Bun-run TypeScript scripts with strict type-checking and Node strip-only compatibility checks
 - ESLint + Prettier enforcement and colocated Vitest coverage for `scripts/*.ts`
-- Canonical AI-assistant guidance in [`.github/copilot-instructions.md`](.github/copilot-instructions.md)
+- Canonical AI-assistant guidance in [`AGENTS.md`](AGENTS.md), with a short summary for Copilot-only surfaces in [`.github/copilot-instructions.md`](.github/copilot-instructions.md)
 
 ## Branding
 
@@ -159,7 +159,7 @@ This repository provides shared configurations and automation for the Fro Bot ec
 │   ├── actions/setup/      # Composite bootstrap action
 │   ├── hooks/              # Copilot governance hooks
 │   ├── workflows/          # 33 GitHub Actions workflows (see Automation)
-│   ├── copilot-instructions.md  # Canonical AI-assistant guidance
+│   ├── copilot-instructions.md  # Short AI-assistant summary for Copilot-only surfaces
 │   ├── renovate.json5      # Dependency management config
 │   └── settings.yml        # Repository settings via Probot
 ├── assets/                 # Brand assets (banner, avatar, styleguide)
@@ -181,6 +181,7 @@ This repository provides shared configurations and automation for the Fro Bot ec
 │   └── wiki-write-core/    # @fro.bot/wiki-write-core: the published wiki-write primitives
 ├── persona/                # Fro Bot voice and character definition
 ├── scripts/                # TypeScript entrypoints (run with Bun) and their tests
+├── AGENTS.md               # Canonical AI-assistant guidance
 ├── common-settings.yaml    # Shared repository settings for downstream repos
 ├── eslint.config.ts        # Linting configuration
 ├── mise.toml               # Pinned tool versions
@@ -352,7 +353,8 @@ Each package README carries a `C4Component` diagram of its own modules.
 | File | Purpose |
 | --- | --- |
 | [`common-settings.yaml`](common-settings.yaml) | Shared repository settings applied across Fro Bot projects |
-| [`.github/copilot-instructions.md`](.github/copilot-instructions.md) | Canonical AI-assistant guidance for contributions to this repo |
+| [`AGENTS.md`](AGENTS.md) | Canonical AI-assistant guidance for contributions to this repo |
+| [`.github/copilot-instructions.md`](.github/copilot-instructions.md) | Short summary of `AGENTS.md` for Copilot-only surfaces |
 | [`.github/settings.yml`](.github/settings.yml) | Probot-managed settings for this repository (branch protection, required checks) |
 | [`.github/renovate.json5`](.github/renovate.json5) | Automated dependency management configuration |
 | [`eslint.config.ts`](eslint.config.ts) | Lint + format configuration (ESLint runs Prettier via `eslint-plugin-prettier`) |
@@ -682,13 +684,15 @@ This repository enforces strict quality standards:
 
 ### AI Development Guidelines
 
-[`.github/copilot-instructions.md`](.github/copilot-instructions.md) is the canonical guidance for AI coding agents (GitHub Copilot, OpenCode, and others) contributing to this repo. It covers:
+[`AGENTS.md`](AGENTS.md) is the canonical guidance for AI coding agents (GitHub Copilot, OpenCode, and others) contributing to this repo. The `AGENTS.md` nearest a changed file adds the rules for that directory: [`.github/workflows/AGENTS.md`](.github/workflows/AGENTS.md), [`packages/AGENTS.md`](packages/AGENTS.md) and [`packages/wiki-write-core/AGENTS.md`](packages/wiki-write-core/AGENTS.md). The root file covers:
 
 - Canonical-context reading order and repository contract
 - Required verification commands and quality gates
 - High-risk do/don't patterns (package manager, workflow setup, type safety, scope control)
+- Write authority for the `data` branch, metadata and the wiki
 - Security and safety constraints
-- Platform-specific notes (GitHub Copilot coding agent, Copilot hooks)
+
+[`.github/copilot-instructions.md`](.github/copilot-instructions.md) is a short summary for Copilot surfaces that read only that file, plus the GitHub Copilot coding agent platform notes. Fro Bot's CI agent steps receive the root `AGENTS.md` from the default branch in their system prompt.
 
 Repo-scoped agent skills live in [`.agents/skills/`](.agents/skills/) for techniques specific to this repository's conventions. The `fro-bot`, Remediate and Observe agent steps in [`fro-bot.yaml`](.github/workflows/fro-bot.yaml) (the rollout tracker runs through the first) set `repo-skills: 'true'`, so the agent loads these skills from the default branch, freshly fetched and never from the checkout. Triggers: `schedule` and `workflow_dispatch` always; `issues`, `issue_comment` and `pull_request` only from an owner, member or collaborator on a same-repo head.
 

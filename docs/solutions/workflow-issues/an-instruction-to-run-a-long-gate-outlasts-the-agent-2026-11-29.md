@@ -2,7 +2,7 @@
 title: An instruction to run a long gate outlasts the agent
 date: 2026-11-29
 category: workflow-issues
-module: .github/copilot-instructions.md
+module: AGENTS.md, .github/copilot-instructions.md
 problem_type: workflow_issue
 component: assistant
 severity: medium
@@ -35,7 +35,7 @@ At 05:40:58Z the agent submitted one command chaining typecheck, lint and the ga
 
 ## Guidance
 
-Every check an instruction file asks agents to run before pushing must fit well inside the agent run's time limit. A longer check belongs to CI, and the instruction should say where its result is read. #4393 now says this (`.github/copilot-instructions.md:99`):
+Every check an instruction file asks agents to run before pushing must fit well inside the agent run's time limit. A longer check belongs to CI, and the instruction should say where its result is read. The root `AGENTS.md` (Verification) says this, and `.github/copilot-instructions.md` repeats it:
 
 > Do not run `bun run check:mutation-guards` before pushing. It takes about 30 minutes, longer than an agent run's time limit, and the required `Check Mutation Guards` check runs on every pull request to `main`.
 
@@ -47,7 +47,7 @@ An agent follows its instruction file exactly. A rule written for a person at a 
 
 ## When to Apply
 
-- When you add or change a verification step in `.github/copilot-instructions.md`, an `AGENTS.md` or an agent prompt.
+- When you add or change a verification step in an `AGENTS.md`, in `.github/copilot-instructions.md` (the short summary of it) or in an agent prompt.
 - When an agent run ends at its time limit with work done but not committed.
 
 ## Examples

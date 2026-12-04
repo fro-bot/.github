@@ -5,8 +5,6 @@ export default defineConfig({
   ignores: [
     '.agents/skills/',
     '.ai/',
-    '.github/copilot-instructions.md',
-    '**/AGENTS.md',
     '.stryker-tmp/**',
     'coverage/',
     'reports/**',

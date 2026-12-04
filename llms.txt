@@ -12,7 +12,8 @@ The codebase runs its TypeScript scripts on Bun (no build step) and manages pack
 - [Security Policy](SECURITY.md): vulnerability disclosure, supported versions, automated security scanning
 - [License](LICENSE.md): MIT license terms
 - [Code Owners](/.github/CODEOWNERS): repository maintainership and review assignments
-- [Copilot Instructions](/.github/copilot-instructions.md): canonical AI-assistant guidance -- architecture, conventions, required verification, security constraints
+- [Agent Guidance](AGENTS.md): canonical AI-assistant guidance -- conventions, runtime rules, write authority, required verification, security constraints; nested `AGENTS.md` files cover `.github/workflows/`, `packages/` and `packages/wiki-write-core/`
+- [Copilot Instructions](/.github/copilot-instructions.md): short summary of the agent guidance for Copilot-only surfaces
 
 ## Character
 

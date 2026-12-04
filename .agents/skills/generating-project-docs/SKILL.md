@@ -18,7 +18,7 @@ If you cannot point at a file, command, or commit that justifies a sentence, do 
 - Refreshing `README.md` after new workflows, scripts, or metadata files land
 - Fixing documentation drift (counts, structure, file inventories, runtime claims)
 - Updating `SECURITY.md` when reporting channels, supported versions, or badges change
-- Updating `.github/copilot-instructions.md` when AI-assistant conventions evolve
+- Updating `AGENTS.md` (and the nested `AGENTS.md` files) when AI-assistant conventions evolve, with `.github/copilot-instructions.md` in the same change when it repeats the rule
 - Adding or refreshing a subdirectory `README.md` (e.g. `metadata/`, `persona/`, `branding/`, `scripts/`, `packages/<name>/`)
 - Generating a section-scoped update (e.g. only the "Repository Structure" tree)
 
@@ -47,7 +47,7 @@ Before writing anything, gather these from the live repo:
 
 Counts (workflows, scripts, tests, metadata files, wiki pages) MUST come from `ls`, `find`, or `bun run test` output. Never guess or carry over from the previous draft.
 
-Runtime claims follow `.github/copilot-instructions.md`: Bun runs `scripts/*.ts` and package scripts. Node 24 runs Vitest, Stryker, the private-leak scan, the "Test Scripts Load" job, the `coverage` script and `check:renovate-config`. npm stays only for `npm publish` with the publish job's tool install, `npm pack` in the package test, and the Quartz site build.
+Runtime claims follow `AGENTS.md`: Bun runs `scripts/*.ts` and package scripts. Node 24 runs Vitest, Stryker, the private-leak scan, the "Test Scripts Load" job, the `coverage` script and `check:renovate-config`. npm stays only for `npm publish` with the publish job's tool install, `npm pack` in the package test, and the Quartz site build.
 
 ## Style Rules (Non-Negotiable)
 
@@ -62,7 +62,7 @@ These rules match this repo's evolved style. Match them exactly.
 4. **Tables**: prefer over bullet lists for inventories. Two-column tables for asset/config listings; three-column for workflow/credential mappings.
 5. **Code blocks**: language-tagged. `bash` for shell, `yaml` for YAML, `json` for JSON, `typescript` for TS, `markdown` for skill/doc snippets, `text` for ASCII trees.
 6. **Paths**: backticks for every file, directory, command, env var. Link to repo files via relative links: `[file](path/to/file)`.
-7. **AI-assistant guidance**: cite `.github/copilot-instructions.md` as the canonical source. Subdirectory `README.md` files (e.g. `metadata/README.md`, `persona/README.md`) are the canonical source for that subsystem.
+7. **AI-assistant guidance**: cite `AGENTS.md` as the canonical source; the nested `AGENTS.md` files own their directories. `.github/copilot-instructions.md` is a short summary for tools that read only that file: update it in the same change as any rule it repeats. Subdirectory `README.md` files (e.g. `metadata/README.md`, `persona/README.md`) are the canonical source for that subsystem.
 8. **Voice**: terse, declarative, fact-first. No marketing language. No phrase like "robust", "powerful", "leverages", "best-in-class". Mirror the existing README's tone.
 9. **No session/process leakage**: never reference subagent names, internal work-queue numbering, plan paths, skill names, or session framing. Public docs read as if any competent engineer wrote them.
 
