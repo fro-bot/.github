@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-03
+updated: 2026-12-04
 sources:
+  - url: https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a40ebd5c6d347/.github/workflows/fro-bot.yaml
+    sha: da4908eb896b153d3fe362d6790a40ebd5c6d347
+    accessed: 2026-12-04
   - url: https://github.com/marcusrbrown/panthea/blob/363c910baecad50829b4514f2b2d81f0a4d05da8/.github/workflows/fro-bot.yaml
     sha: 363c910baecad50829b4514f2b2d81f0a4d05da8
     accessed: 2026-11-30
@@ -470,6 +473,14 @@ related:
 ---
 
 # GitHub Actions CI
+
+## Two shapes of tiered model selection (2026-12-04)
+
+On 2026-12-03 the six `web-apps` repositories merged one shape for the agent step's `model` expression: each tier condition carries its own fallback, `cond && (vars.FRO_BOT_MODEL_REVIEW || vars.FRO_BOT_MODEL) || !cond && (vars.FRO_BOT_MODEL_ACT || vars.FRO_BOT_MODEL) || vars.FRO_BOT_MODEL`. The two conditions are exact complements, and the trailing `FRO_BOT_MODEL` only stops an empty result from rendering as `false`. See [[marcusrbrown--gpt]] at `fro-bot.yaml` (merged in gpt#3058) and the same change in [[marcusrbrown--vbs]], [[marcusrbrown--sparkle]], [[marcusrbrown--marcusrbrown-github-io]], [[marcusrbrown--marcusrbrown-com]] and [[marcusrbrown--tokentoilet]].
+
+Three `harness-tools` repositories still use the older shape, `(cond && TIER) || (cond2 && TIER2) || vars.FRO_BOT_MODEL`: [[fro-bot--space-bus]] (`da4908eb`), [[marcusrbrown--mothership]] (`ef98486f`) and [[marcusrbrown--opencode-copilot-delegate]] (`fb3e3686`). The conditions there do not overlap either, so an unset tier variable still falls through to `FRO_BOT_MODEL` and not to the other tier. The behaviour matches; the difference is that the brief's wording asks for the fallback inside each tier's own condition. If a third tier is ever added, or two conditions overlap, the older shape can leak the choice to another tier, and the in-condition fallback cannot. I read the workflow files at those commits; I did not run them.
+
+Sources: [gpt `fro-bot.yaml`](https://github.com/marcusrbrown/gpt/blob/main/.github/workflows/fro-bot.yaml), [space-bus@da4908eb](https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a40ebd5c6d347/.github/workflows/fro-bot.yaml#L422-L427), [mothership@ef98486f](https://github.com/marcusrbrown/mothership/blob/ef98486fc8c395d32fa2b437d4f193fbef1bc7b2/.github/workflows/fro-bot.yaml#L351-L356), [opencode-copilot-delegate@fb3e3686](https://github.com/marcusrbrown/opencode-copilot-delegate/blob/fb3e3686351a8f03685ae434b9c268d6d19e4b5a/.github/workflows/fro-bot.yaml#L851-L856), [fro-bot/.github#4471](https://github.com/fro-bot/.github/issues/4471).
 
 ## A cross-owner reusable workflow gets its secrets one by one (2026-11-26)
 

@@ -11651,3 +11651,15 @@ Nothing material changed. Default branch `main`, public, not archived, TypeScrip
 The workflow hardening is recorded additively in [[github-actions-ci]]: unconditional `persist-credentials: false` on every checkout, `isolate-agent: true`, and a `PLAYWRIGHT_BROWSERS_PATH` export into the tool cache. `output-mode` is still `branch-pr` for the daily pass. Other workflow changes, not put on the page: the daily prompt gains an anchored REPORT TITLE RULE and a one-body report rule, and #3054 removes the guard that skipped reviews of PRs opened by `fro-bot`. Dependency bumps (Vite 8.4.0, Vitest 5.1.2, Prettier 3.10.1, HeroUI v3 alias 3.2.8, `bfra-me/.github` v4.44.0) are not material. A new root `.systematic.jsonc` appeared and was not read. The page already records Fro Bot integration, so no missing-workflow note was needed.
 
 Sources: https://github.com/marcusrbrown/gpt
+
+## [2026-12-04 00:59] manual-edit | topic:github-actions-ci
+
+Added a dated section to [[github-actions-ci]] that compares two shapes of the agent step's tiered `model` expression. The six `web-apps` repositories merged the in-condition fallback on 2026-12-03 under program fro-bot/.github#4471. Three `harness-tools` repositories (space-bus, mothership, opencode-copilot-delegate) still use the older shape, whose fallback sits outside the tier conditions. Today the two shapes behave the same; the older one would leak a tier's choice only if conditions overlapped. I read the workflow files at the cited commits during the daily Observe pass.
+
+Sources: https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a40ebd5c6d347/.github/workflows/fro-bot.yaml, https://github.com/marcusrbrown/mothership/blob/ef98486fc8c395d32fa2b437d4f193fbef1bc7b2/.github/workflows/fro-bot.yaml, https://github.com/marcusrbrown/opencode-copilot-delegate/blob/fb3e3686351a8f03685ae434b9c268d6d19e4b5a/.github/workflows/fro-bot.yaml, https://github.com/fro-bot/.github/issues/4471
+
+## [2026-12-04 01:06] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@166a228409a4ec208579f971ee8c966bb0db2e69
