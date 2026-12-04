@@ -80,6 +80,8 @@ interface Scenario {
   merge?: () => unknown
   /** Milliseconds every API call takes on the fake clock, or per call: its name and its count so far (1-based). */
   callCost?: number | ((name: string, count: number) => number)
+  /** The open PRs `list` returns on its nth listing (1-based); an Error is thrown. Defaults to none. */
+  open?: (listing: number) => readonly unknown[] | Error
   /** The reviews `listReviews` returns; an Error is thrown. Defaults to none. */
   reviews?: () => readonly ReviewState[] | Error
   /** Whether a call hangs until its abort signal fires, like a request that stalls in flight. */
@@ -101,6 +103,7 @@ function world(scenario: Scenario = {}) {
   const sleeps: number[] = []
   const requests: Record<string, unknown[]> = {}
   let polls = 0
+  let listings = 0
   const signals: {name: string; ms: number}[] = []
   const signalIds: {name: string; id: number}[] = []
   const ids = new Map<AbortSignal, number>()
@@ -184,6 +187,15 @@ function world(scenario: Scenario = {}) {
               mergeable_state: pull.mergeable ?? 'clean',
             },
           }
+        },
+        list: async (params: unknown) => {
+          record('listPulls', params)
+          await maybeHang('listPulls', params)
+          const page = (params as {page: number}).page
+          if (page === 1) listings += 1
+          const open = (scenario.open ?? (() => []))(listings)
+          if (open instanceof Error) throw open
+          return {data: open.slice((page - 1) * 100, page * 100)}
         },
         listReviews: async (params: unknown) => {
           record('listReviews', params)
@@ -814,11 +826,11 @@ describe('selfMerge: a moving head, labels and state during the wait', () => {
     expect(w.log).toEqual([])
   })
 
-  it('reads the pull request once per poll, once before the approval and once before the merge', async () => {
+  it('reads the pull request once per poll, once before the approval and twice before the merge', async () => {
     const w = world()
     await selfMerge(w.input())
-    // the one poll, before the approval, before the merge
-    expect(w.requests.getPull).toHaveLength(3)
+    // the one poll, before the approval, the settle before the merge, the last look after the final scan
+    expect(w.requests.getPull).toHaveLength(4)
   })
 })
 
@@ -1012,7 +1024,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'behind'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'behind'}),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'OPEN_WAITING'})
   })
@@ -1022,7 +1034,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'blocked'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'blocked'}),
     })
     const outcome = await selfMerge(w.input())
     expect(outcome).toMatchObject({exitCode: 1, code: 'MERGE_BLOCKED'})
@@ -1035,7 +1047,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'dirty'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'dirty'}),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 1, code: 'MERGE_BLOCKED'})
   })
@@ -1045,7 +1057,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'unknown'}, {mergeable: 'unknown'}, {mergeable: 'behind'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'unknown'}, {mergeable: 'unknown'}, {mergeable: 'behind'}),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'OPEN_WAITING'})
     expect(w.sleeps).toEqual([2000, 2000])
@@ -1056,7 +1068,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'unknown'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'unknown'}),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 1, code: 'MERGE_BLOCKED'})
     expect(w.sleeps).toEqual([2000, 2000, 2000])
@@ -1114,7 +1126,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(502)
       },
-      pulls: script<PullState>({}, {}, {}, {merged: true, state: 'closed'}),
+      pulls: script<PullState>({}, {}, {}, {}, {merged: true, state: 'closed'}),
     })
     expect(await selfMerge(w.input())).toMatchObject(LIVE)
     expect(w.requests.merge).toHaveLength(1)
@@ -1130,7 +1142,7 @@ describe('selfMerge: the merge (AE6)', () => {
       merge: () => {
         throw apiError(500)
       },
-      pulls: script<PullState | Error>({}, {}, {}, apiError(404)),
+      pulls: script<PullState | Error>({}, {}, {}, {}, apiError(404)),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 1, code: 'MERGE_UNKNOWN'})
   })
@@ -1243,7 +1255,7 @@ describe('selfMerge: summaries for every outcome', () => {
             merge: () => {
               throw apiError(405)
             },
-            pulls: script<PullState>({}, {}, {}, {mergeable: 'blocked'}),
+            pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'blocked'}),
           }).input(),
         ),
       ),
@@ -1621,7 +1633,9 @@ describe('selfMerge: the full text of every summary', () => {
     [
       'merge blocked',
       async () =>
-        selfMerge(world({merge: throwing(405), pulls: script<PullState>({}, {}, {}, {mergeable: 'blocked'})}).input()),
+        selfMerge(
+          world({merge: throwing(405), pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'blocked'})}).input(),
+        ),
       approvedSummary('merge blocked', 'GitHub refused the merge. The pull request stays open.', [
         '- Merge refused (405): unavailable; mergeable_state: blocked',
       ]),
@@ -1701,7 +1715,7 @@ describe('selfMerge: odd thrown values and response shapes', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {head: MOVED}),
+      pulls: script<PullState>({}, {}, {}, {}, {head: MOVED}),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'STALE_HEAD'})
   })
@@ -1713,7 +1727,7 @@ describe('selfMerge: why GitHub refused a merge (405)', () => {
       merge: () => {
         throw refusedWith(405, data)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable}),
     })
 
   it('records GitHub message and the mergeable_state in the summary', async () => {
@@ -1746,7 +1760,7 @@ describe('selfMerge: why GitHub refused a merge (405)', () => {
       merge: () => {
         throw refusedWith(405, {message: 'Merge conflict'})
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'unknown'}, {mergeable: 'dirty'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'unknown'}, {mergeable: 'dirty'}),
     })
     const outcome = await selfMerge(w.input())
     expect(outcome).toMatchObject({exitCode: 1, code: 'MERGE_BLOCKED'})
@@ -1780,7 +1794,7 @@ describe('selfMerge: why GitHub refused a merge (405)', () => {
       merge: () => {
         throw apiError(405)
       },
-      pulls: script<PullState>({}, {}, {}, {mergeable: 'blocked'}),
+      pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'blocked'}),
     })
     expect((await selfMerge(w.input())).summary).toContain(
       '- Merge refused (405): unavailable; mergeable_state: blocked',
@@ -1876,7 +1890,7 @@ describe('selfMerge: why GitHub refused a merge (405)', () => {
         merge: () => {
           throw refusedWith(status, {message: 'Head branch was modified'})
         },
-        pulls: script<PullState>({}, {}, {}, {}, {}, {}, {}, {}),
+        pulls: script<PullState>({}, {}, {}, {}, {}, {}, {}, {}, {}),
       })
       const outcome = await selfMerge(w.input())
       expect(outcome.summary).not.toContain('Merge refused')
@@ -2228,7 +2242,7 @@ describe('selfMerge: every outcome after the approval says it was submitted', ()
         merge: () => {
           throw apiError(405)
         },
-        pulls: script<PullState>({}, {}, {}, {mergeable: 'blocked'}),
+        pulls: script<PullState>({}, {}, {}, {}, {mergeable: 'blocked'}),
       },
     ],
     [
@@ -2238,7 +2252,7 @@ describe('selfMerge: every outcome after the approval says it was submitted', ()
         merge: () => {
           throw apiError(500)
         },
-        pulls: script<PullState | Error>({}, {}, {}, {}, {}, {}, {}, {}),
+        pulls: script<PullState | Error>({}, {}, {}, {}, {}, {}, {}, {}, {}),
       },
     ],
     ['MERGE_FAILED', 'the merge did not merge', {merge: () => ({data: {merged: false}})}],
@@ -2422,10 +2436,10 @@ describe('selfMerge: boundaries of the deadline and of the summaries', () => {
   it('does not look the merge up again when the merge answers 200 and says it did not merge', async () => {
     const w = world({
       merge: () => ({data: {merged: false}}),
-      pulls: script<PullState>({}, {}, {}, {merged: true, state: 'closed'}),
+      pulls: script<PullState>({}, {}, {}, {}, {merged: true, state: 'closed'}),
     })
     expect(await selfMerge(w.input())).toMatchObject({exitCode: 1, code: 'MERGE_FAILED'})
-    expect(w.requests.getPull).toHaveLength(3)
+    expect(w.requests.getPull).toHaveLength(4)
   })
 
   it('says only that the wait ran out when no poll finished', async () => {
@@ -2522,6 +2536,7 @@ describe('selfMerge: an abort signal on every request and sleep', () => {
     expect(w.signals.filter(entry => entry.ms === HOUR).map(entry => entry.name)).toEqual([
       'getBranch',
       'getPull',
+      'listPulls',
       'getBranch',
       'listRuns',
       'listStatuses',
@@ -2530,7 +2545,7 @@ describe('selfMerge: an abort signal on every request and sleep', () => {
     expect(sizes.getVariable).toBe(70 * MINUTE)
     expect(sizes.approve).toBe(70 * MINUTE)
     expect(sizes.merge).toBe(70 * MINUTE)
-    expect(w.signals).toHaveLength(12)
+    expect(w.signals).toHaveLength(16)
   })
 
   it('shrinks the signal as the clock moves', async () => {
@@ -2621,8 +2636,8 @@ describe('selfMerge: an abort signal on every request and sleep', () => {
 describe('selfMerge: a write that stalls in flight is reconciled with one read', () => {
   const stallApprove = {hang: (name: string, count: number) => name === 'approve' && count === 1}
   const stallMerge = {hang: (name: string, count: number) => name === 'merge' && count === 1}
-  // reads: poll, before the approval, [settle], reconcile
-  const afterWrite = (...later: readonly (PullState | Error)[]) => script<PullState | Error>({}, {}, ...later)
+  // reads: poll, before the approval, [settle, last look before the merge], reconcile
+  const afterWrite = (...later: readonly (PullState | Error)[]) => script<PullState | Error>({}, {}, {}, ...later)
 
   it('says the approval is unknown, and that no approval was found, when the approval stalls', async () => {
     const w = world({...stallApprove})
@@ -2700,11 +2715,11 @@ describe('selfMerge: a write that stalls in flight is reconciled with one read',
   it('treats a stall in the reconciling read as unknown, and reads only once', async () => {
     const w = world({
       ...stallMerge,
-      hang: (name, count) => (name === 'merge' && count === 1) || (name === 'getPull' && count === 4),
+      hang: (name, count) => (name === 'merge' && count === 1) || (name === 'getPull' && count === 5),
     })
     const outcome = await selfMerge(w.input())
     expect(outcome).toMatchObject({exitCode: 1, code: 'MERGE_UNKNOWN'})
-    expect(w.requests.getPull).toHaveLength(4)
+    expect(w.requests.getPull).toHaveLength(5)
   })
 
   it('also reconciles an ambiguous merge failure with a read of its own, past the deadline', async () => {
@@ -2747,7 +2762,7 @@ describe('selfMerge: the new outcomes, exactly', () => {
   const stallMerge = {hang: (name: string, count: number) => name === 'merge' && count === 1}
 
   it('titles and words a merge that was cut off and went through, without the approval note', async () => {
-    const w = world({...stallMerge, pulls: script<PullState>({}, {}, {}, {merged: true})})
+    const w = world({...stallMerge, pulls: script<PullState>({}, {}, {}, {}, {merged: true})})
     expect((await selfMerge(w.input())).summary).toBe(
       [
         '### Promotion self-merge: merged after a cut-off request',
@@ -2760,7 +2775,7 @@ describe('selfMerge: the new outcomes, exactly', () => {
   })
 
   it('titles and words a merge that was cut off and did not go through, with the approval note', async () => {
-    const w = world({...stallMerge, pulls: script<PullState>({}, {}, {}, {})})
+    const w = world({...stallMerge, pulls: script<PullState>({}, {}, {}, {}, {})})
     expect((await selfMerge(w.input())).summary).toBe(
       [
         '### Promotion self-merge: merge cut off',
@@ -2773,7 +2788,7 @@ describe('selfMerge: the new outcomes, exactly', () => {
   })
 
   it('titles and words a merge whose state could not be read back, with the approval note', async () => {
-    const w = world({...stallMerge, pulls: script<PullState | Error>({}, {}, {}, apiError(404))})
+    const w = world({...stallMerge, pulls: script<PullState | Error>({}, {}, {}, {}, apiError(404))})
     expect((await selfMerge(w.input())).summary).toBe(
       [
         '### Promotion self-merge: merge state unknown',
@@ -3079,5 +3094,376 @@ describe('selfMerge: the reviews are read page by page inside one budget', () =>
     })
     expect(await selfMerge(w.input())).toMatchObject(LIVE)
     expect(pagesOf(w)).toEqual([1, 2])
+  })
+})
+
+describe('selfMerge: it yields to open pull requests by people', () => {
+  /** An open PR as `pulls.list` returns it: same repository, by a person, not a draft, against `main`. */
+  const person = (number: number, overrides: Record<string, unknown> = {}) => ({
+    number,
+    title: 'SECRET-TITLE a person wrote',
+    user: {id: 1234, type: 'User', login: 'octocat'},
+    head: {ref: 'feature/x', repo: {id: 1}},
+    base: {ref: 'main', repo: {id: 1}},
+    draft: false,
+    ...overrides,
+  })
+  const FRO_BOT = {id: 19_864_447, type: 'User', login: 'fro-bot'}
+  const YIELDED = {exitCode: 0, code: 'YIELDED'}
+
+  it('yields before the wait: no polling, no approval, no merge, and the promotion PR stays open', async () => {
+    const w = world({open: () => [person(3)], runs: () => GREEN_RUNS.slice(0, 1)})
+    const outcome = await selfMerge(w.input())
+
+    expect(outcome).toMatchObject({...YIELDED, yieldedTo: 3})
+    expect(w.log).toEqual([])
+    expect(w.sleeps).toEqual([])
+    expect(w.requests.listRuns).toBeUndefined()
+    expect(w.requests.listStatuses).toBeUndefined()
+    expect(w.requests.getPull).toHaveLength(1)
+    expect(outcome.summary).toContain('### Promotion self-merge: yielded to a pull request by a person')
+    expect(outcome.summary).toContain('(#3)')
+    expect(outcome.summary).toContain('Nothing was approved.')
+    expect(outcome.summary).toContain('- Pull request: #77')
+  })
+
+  it('asks only for open pull requests against main, a hundred to a page', async () => {
+    const w = world()
+    await selfMerge(w.input())
+    expect(w.requests.listPulls?.[0]).toEqual({
+      owner: 'fro-bot',
+      repo: '.github',
+      state: 'open',
+      base: 'main',
+      per_page: 100,
+      page: 1,
+    })
+  })
+
+  it('reads the open list three times on a run that merges: first poll, before the approval, before the merge', async () => {
+    const w = world({runs: poll => (poll < 3 ? GREEN_RUNS.slice(0, 1) : GREEN_RUNS)})
+    expect(await selfMerge(w.input())).toMatchObject(LIVE)
+    // three polls did not read it again
+    expect(w.polls()).toBe(3)
+    expect(w.requests.listPulls).toHaveLength(3)
+  })
+
+  it.each([
+    ['a draft', {draft: true}],
+    ['a PR against another base', {base: {ref: 'develop', repo: {id: 1}}}],
+    ['a PR from a fork', {head: {ref: 'x', repo: {id: 2}}}],
+    ['a PR from a deleted fork', {head: {ref: 'x', repo: null}}],
+    ['a PR by the App', {user: {id: 109_017_866, type: 'Bot', login: 'fro-bot[bot]'}}],
+    ['a PR by another bot', {user: {id: 29_139_614, type: 'Bot', login: 'renovate[bot]'}}],
+    ['a PR by the fro-bot user', {user: FRO_BOT}],
+    ['a fork PR whose other fields cannot be read', {head: {repo: {id: 2}}, draft: undefined, user: null}],
+  ])('does not yield to %s: the promotion merges', async (_name, overrides) => {
+    const w = world({open: () => [person(3, overrides)]})
+    expect(await selfMerge(w.input())).toMatchObject(LIVE)
+    expect(w.log).toEqual(['approve', 'merge'])
+  })
+
+  it.each([
+    ['no draft flag', {draft: undefined}],
+    ['a draft flag that is not a boolean', {draft: 'false'}],
+    ['no author type', {user: {id: 1234}}],
+    ['a null author', {user: null}],
+    ['no base ref', {base: {repo: {id: 1}}}],
+    ['another login', {user: {id: 1234, type: 'User', login: 'Fro-Bot'}}],
+  ])('yields to a same-repository PR with %s: doubt never lets a merge through', async (_name, overrides) => {
+    const w = world({open: () => [person(3, overrides)]})
+    expect(await selfMerge(w.input())).toMatchObject({...YIELDED, yieldedTo: 3})
+    expect(w.log).toEqual([])
+  })
+
+  it('never counts the promotion PR itself, even when it looks like a PR by a person', async () => {
+    const w = world({open: () => [person(77)]})
+    expect(await selfMerge(w.input())).toMatchObject(LIVE)
+    expect(w.log).toEqual(['approve', 'merge'])
+  })
+
+  it('names the lowest number and nothing a person wrote', async () => {
+    const w = world({
+      open: () => [person(40), person(12), person(5, {draft: true}), person(9, {head: {repo: {id: 2}}})],
+    })
+    const outcome = await selfMerge(w.input())
+    expect(outcome).toMatchObject({...YIELDED, yieldedTo: 12})
+    expect(outcome.summary).toContain('(#12)')
+    expect(outcome.summary).not.toContain('SECRET-TITLE')
+    expect(outcome.summary).not.toContain('#40')
+  })
+
+  it('finds a PR on the second page of the open list', async () => {
+    const bots = Array.from({length: 100}, (_, index) =>
+      person(1000 + index, {user: {id: 109_017_866, type: 'Bot', login: 'fro-bot[bot]'}}),
+    )
+    const w = world({open: () => [...bots, person(3)]})
+    expect(await selfMerge(w.input())).toMatchObject({...YIELDED, yieldedTo: 3})
+    expect(w.requests.listPulls).toHaveLength(2)
+  })
+
+  it('fails closed with API_FAILED when the open list reaches its page cap', async () => {
+    const bots = Array.from({length: 5000}, (_, index) =>
+      person(1000 + index, {user: {id: 109_017_866, type: 'Bot', login: 'fro-bot[bot]'}}),
+    )
+    const w = world({open: () => bots})
+    expect(await selfMerge(w.input())).toMatchObject({exitCode: 1, code: 'API_FAILED'})
+    expect(w.requests.listPulls).toHaveLength(50)
+    expect(w.log).toEqual([])
+  })
+
+  it('fails with API_FAILED when the open list cannot be read, and approves nothing', async () => {
+    const w = world({open: () => apiError(404)})
+    expect(await selfMerge(w.input())).toMatchObject({exitCode: 1, code: 'API_FAILED'})
+    expect(w.log).toEqual([])
+  })
+
+  it('keeps the PR’s own stops: hold-merge shows as held while a PR by a person is open', async () => {
+    const w = world({pulls: () => ({labels: ['automerge', 'hold-merge']}), open: () => [person(3)]})
+    expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'HOLD_MERGE'})
+    expect(w.requests.listPulls).toBeUndefined()
+  })
+
+  describe('a dry run reports a yield too', () => {
+    it('yields before the wait', async () => {
+      const w = world({open: () => [person(3)]})
+      const outcome = await selfMerge(w.input({switchAtStart: undefined}))
+      expect(outcome).toMatchObject({...YIELDED, yieldedTo: 3})
+      expect(w.requests.listRuns).toBeUndefined()
+    })
+
+    it('yields to a PR that appeared during the wait, not DRY_RUN', async () => {
+      const w = world({open: listing => (listing >= 2 ? [person(3)] : [])})
+      const outcome = await selfMerge(w.input({switchAtStart: 'off'}))
+      expect(outcome).toMatchObject({...YIELDED, yieldedTo: 3})
+      expect(w.requests.getVariable).toBeUndefined()
+    })
+
+    it('is still a dry run when nobody is open', async () => {
+      const w = world()
+      expect(await selfMerge(w.input({switchAtStart: undefined}))).toMatchObject({exitCode: 0, code: 'DRY_RUN'})
+    })
+  })
+
+  describe('the re-check right before the approval', () => {
+    it('yields to a PR opened during the wait, and sends no approval', async () => {
+      const w = world({open: listing => (listing >= 2 ? [person(3)] : [])})
+      const outcome = await selfMerge(w.input())
+
+      expect(outcome).toMatchObject({...YIELDED, yieldedTo: 3})
+      expect(w.log).toEqual([])
+      expect(w.requests.getVariable).toBeUndefined()
+      expect(w.requests.listPulls).toHaveLength(2)
+      expect(outcome.summary).toContain('Nothing was approved.')
+      expect(outcome.summary).not.toContain('already submitted')
+    })
+
+    it('keeps the PR’s own stops first: a head that moved ends as STALE_HEAD, not as a yield', async () => {
+      const w = world({
+        pulls: script<PullState>({}, {head: MOVED}),
+        open: listing => (listing >= 2 ? [person(3)] : []),
+      })
+      expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'STALE_HEAD'})
+      expect(w.requests.listPulls).toHaveLength(2)
+    })
+
+    it('scans first: a hold-merge label added while the scan runs is read afterwards, and nothing is approved', async () => {
+      let held = false
+      const w = world({
+        pulls: () => ({labels: held ? ['automerge', 'hold-merge'] : ['automerge']}),
+        open: listing => {
+          if (listing === 2) held = true
+          return []
+        },
+      })
+      expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'HOLD_MERGE'})
+      expect(w.log).toEqual([])
+    })
+
+    it('scans first: the switch turned off while the scan runs is read afterwards, and nothing is approved', async () => {
+      let off = false
+      const w = world({
+        variable: () => (off ? 'off' : 'on'),
+        open: listing => {
+          if (listing === 2) off = true
+          return []
+        },
+      })
+      expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'DRY_RUN'})
+      expect(w.log).toEqual([])
+    })
+
+    it('lets the PR’s own stop win over a yield that the same scan found', async () => {
+      let held = false
+      const w = world({
+        pulls: () => ({labels: held ? ['automerge', 'hold-merge'] : ['automerge']}),
+        open: listing => {
+          if (listing === 2) held = true
+          return listing === 2 ? [person(3)] : []
+        },
+      })
+      expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'HOLD_MERGE'})
+      expect(w.log).toEqual([])
+    })
+
+    it('fails with API_FAILED, approving nothing, when the scan cannot be read', async () => {
+      const w = world({open: listing => (listing >= 2 ? apiError(404) : [])})
+      expect(await selfMerge(w.input())).toMatchObject({exitCode: 1, code: 'API_FAILED'})
+      expect(w.log).toEqual([])
+    })
+  })
+
+  describe('the re-check right before the merge', () => {
+    it('yields to a PR opened between the approval and the merge, and says the approval stays', async () => {
+      const w = world({open: listing => (listing >= 3 ? [person(3)] : [])})
+      const outcome = await selfMerge(w.input())
+
+      expect(outcome).toMatchObject({...YIELDED, yieldedTo: 3})
+      expect(w.log).toEqual(['approve'])
+      expect(outcome.summary).toContain('(#3)')
+      expect(outcome.summary).toContain('The approval was already submitted as `fro-bot` on the pinned commit')
+      expect(outcome.summary).not.toContain('Nothing was approved.')
+    })
+
+    it('ends as SWITCH_TURNED_OFF, not as a yield, when the switch is off at the last read', async () => {
+      const w = world({
+        variable: script<string | undefined>('on', 'off'),
+        open: listing => (listing >= 3 ? [person(3)] : []),
+      })
+      expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'SWITCH_TURNED_OFF'})
+      expect(w.requests.listPulls).toHaveLength(3)
+      expect(w.log).toEqual(['approve'])
+    })
+
+    it('scans first: the switch turned off while the scan runs is read afterwards, and no merge is sent', async () => {
+      let off = false
+      const w = world({
+        variable: () => (off ? 'off' : 'on'),
+        open: listing => {
+          if (listing === 3) off = true
+          return []
+        },
+      })
+      const outcome = await selfMerge(w.input())
+      expect(outcome).toMatchObject({exitCode: 0, code: 'SWITCH_TURNED_OFF'})
+      expect(w.log).toEqual(['approve'])
+      expect(outcome.summary).toContain('The approval was already submitted')
+    })
+
+    it('scans first: a hold-merge label added while the scan runs is read afterwards, and no merge is sent', async () => {
+      let held = false
+      const w = world({
+        pulls: () => ({labels: held ? ['automerge', 'hold-merge'] : ['automerge']}),
+        open: listing => {
+          if (listing === 3) held = true
+          return []
+        },
+      })
+      const outcome = await selfMerge(w.input())
+      expect(outcome).toMatchObject({exitCode: 0, code: 'HOLD_MERGE'})
+      expect(w.log).toEqual(['approve'])
+      expect(outcome.summary).toContain('The approval was already submitted')
+    })
+
+    it('lets the operator’s stop win over a yield that the same scan found', async () => {
+      let held = false
+      const w = world({
+        pulls: () => ({labels: held ? ['automerge', 'hold-merge'] : ['automerge']}),
+        open: listing => {
+          if (listing === 3) held = true
+          return listing === 3 ? [person(3)] : []
+        },
+      })
+      expect(await selfMerge(w.input())).toMatchObject({exitCode: 0, code: 'HOLD_MERGE'})
+      expect(w.log).toEqual(['approve'])
+    })
+
+    it('fails with API_FAILED, sends no merge and says the approval stays, when the scan cannot be read', async () => {
+      const w = world({open: listing => (listing >= 3 ? apiError(404) : [])})
+      const outcome = await selfMerge(w.input())
+      expect(outcome).toMatchObject({exitCode: 1, code: 'API_FAILED'})
+      expect(w.log).toEqual(['approve'])
+      expect(outcome.summary).toContain('The approval was already submitted as `fro-bot` on the pinned commit')
+    })
+
+    it('times out, sends no merge and says the approval stays, when the final scan stalls in flight', async () => {
+      const w = world({hang: (name, count) => name === 'listPulls' && count === 3})
+      const outcome = await selfMerge(w.input())
+
+      expect(outcome).toMatchObject({exitCode: 0, code: 'TIMEOUT'})
+      expect(w.log).toEqual(['approve'])
+      expect(w.requests.listPulls).toHaveLength(3)
+      expect(w.requests.merge).toBeUndefined()
+      expect(outcome.summary).toContain('The approval was already submitted as `fro-bot` on the pinned commit')
+      expect(outcome.summary).not.toContain('Nothing was approved.')
+    })
+
+    it('yields to a PR that first appears after a mergeability retry sleep, and sends no merge', async () => {
+      const w: ReturnType<typeof world> = world({
+        // the mergeability is unknown on the first read before the merge, and settles after one sleep
+        pulls: script<PullState>({}, {}, {mergeable: 'unknown'}, {}),
+        open: () => (w.sleeps.length > 0 ? [person(3)] : []),
+      })
+      const outcome = await selfMerge(w.input())
+
+      expect(w.sleeps).toEqual([2000])
+      expect(outcome).toMatchObject({...YIELDED, yieldedTo: 3})
+      expect(w.log).toEqual(['approve'])
+      expect(w.requests.merge).toBeUndefined()
+      expect(outcome.summary).toContain('The approval was already submitted')
+    })
+
+    it('reads the PR and the switch after the final scan: the last reads before the merge are the stops', async () => {
+      const w = world()
+      await selfMerge(w.input())
+      const order = [...w.signals.map(entry => entry.name)]
+      expect(order.slice(-5)).toEqual(['getPull', 'listPulls', 'getPull', 'getVariable', 'merge'])
+    })
+  })
+
+  describe('runSelfMerge', () => {
+    const SETTINGS = `branches:\n  - name: main\n    protection:\n      required_status_checks:\n        contexts:\n${DECLARED.map(context => `          - '${context}'`).join('\n')}\n`
+    const run = async (scenario: Scenario) => {
+      const w = world(scenario)
+      const out: string[] = []
+      const err: string[] = []
+      const writes: string[] = []
+      const code = await runSelfMerge({
+        env: {
+          GH_TOKEN: 'pat-value',
+          PROMOTION_PR: '77',
+          PROMOTION_PIN: PIN,
+          PROMOTION_QUALIFIES: 'true',
+          PROMOTION_SELF_MERGE: 'on',
+          GITHUB_STEP_SUMMARY: '/summary',
+        },
+        readSettings: () => SETTINGS,
+        createClient: async () => w.octokit,
+        now: () => w.clock.now,
+        sleep: async ms => {
+          w.clock.now += ms
+        },
+        signal: ms => AbortSignal.timeout(ms),
+        stdout: text => out.push(text),
+        stderr: text => err.push(text),
+        append: (_path, content) => writes.push(content),
+      })
+      return {code, out, err, writes, w}
+    }
+
+    it('exits 0 and prints the PR it yielded to, with a summary and nothing on stderr', async () => {
+      const h = await run({open: () => [person(41), person(8)]})
+      expect(h.code).toBe(0)
+      expect(h.out).toEqual(['promotion-self-merge: YIELDED to #8\n'])
+      expect(h.err).toEqual([])
+      expect(h.writes).toHaveLength(1)
+      expect(h.writes[0]).toContain('### Promotion self-merge: yielded to a pull request by a person')
+      expect(h.writes[0]).not.toContain('SECRET-TITLE')
+    })
+
+    it('prints a plain code for an outcome that yields to nobody', async () => {
+      const h = await run({})
+      expect(h.out).toEqual(['promotion-self-merge: MERGED\n'])
+    })
   })
 })
