@@ -24,7 +24,8 @@ branches:
           - Renovate / Renovate
           - Review Dependencies
           - 'Security: Private Leak Scan'
-          - Test
+          - Test (1/2)
+          - Test (2/2)
           - Test Regex Scaling
           - Test Scripts Load
 

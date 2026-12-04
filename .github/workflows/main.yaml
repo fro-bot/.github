@@ -63,12 +63,18 @@ jobs:
       - name: ✅ Validate Types
         run: bun run check-types
 
+  # Two Vitest shards. Each job name is a required status check context (.github/settings.yml), and
+  # `scripts/test-split-partition.test.ts` checks that the shards together run exactly the `test:fast` files.
   test:
-    name: Test
+    name: Test (${{ matrix.shard }}/2)
     permissions:
       contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: ⤵ Checkout Branch
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -76,9 +82,9 @@ jobs:
       - name: 📦 Setup
         uses: ./.github/actions/setup
 
-      # Everything except the timing guards, which `test-regex-scaling` runs.
+      # Everything except the timing guards, which `test-regex-scaling` runs, split in two by Vitest.
       - name: 🧪 Run Tests
-        run: bun run test:fast
+        run: bun run test:fast -- --shard=${{ matrix.shard }}/2
 
   # Required check (.github/settings.yml): the `*scaling.test.ts` and `*redos-regressions.test.ts` timing guards.
   test-regex-scaling:

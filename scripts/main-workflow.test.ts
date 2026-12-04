@@ -23,6 +23,7 @@ interface MainWorkflowJob {
   readonly needs?: readonly string[]
   readonly if?: string
   readonly permissions?: Record<string, string>
+  readonly strategy?: {readonly 'fail-fast'?: boolean; readonly matrix?: Record<string, unknown>}
   readonly 'timeout-minutes'?: number
   // Optional (not `readonly steps: readonly MainWorkflowJobStep[]`): a reusable-workflow job
   // (`uses: ./.github/workflows/other.yaml`) has no `steps` key at all, and this shape must
@@ -358,16 +359,34 @@ describe('settings.yml required status checks', () => {
     expect(mainBranch?.protection?.required_status_checks?.contexts).toContain(job?.name)
   })
 
-  // The `Test` and `Test Regex Scaling` jobs split the suite (`scripts/test-split-partition.test.ts` checks the file
-  // sets); each name is read from its job, so a rename in either file fails here.
-  it.each([
-    {jobId: 'test', script: 'bun run test:fast'},
-    {jobId: 'test-regex-scaling', script: 'bun run test:scaling'},
-  ])('runs $script in the $jobId job and lists the job name as a required status check context', ({jobId, script}) => {
-    const splitJob = parsedWorkflow.jobs[jobId]
-    expect(splitJob?.name).toBeDefined()
-    expect(splitJob?.steps?.filter(step => step.run !== undefined).map(step => step.run)).toEqual([script])
-    expect(mainBranch?.protection?.required_status_checks?.contexts).toContain(splitJob?.name)
+  // The sharded `Test` job and `Test Regex Scaling` split the suite (`scripts/test-split-partition.test.ts` checks the
+  // file sets, including that the shards together cover `test:fast`); each name is read from its job, so a rename in
+  // either file fails here.
+  it('runs the test job as two parallel shards that do not cancel each other', () => {
+    const testJob = parsedWorkflow.jobs.test
+    expect(testJob?.strategy?.matrix).toEqual({shard: [1, 2]})
+    expect(testJob?.strategy?.['fail-fast']).toBe(false)
+  })
+
+  it('runs test:fast with the shard of the matrix in the test job, and lists every shard job name as a required status check context', () => {
+    const testJob = parsedWorkflow.jobs.test
+    expect(testJob?.steps?.filter(step => step.run !== undefined).map(step => step.run)).toEqual([
+      `bun run test:fast -- --shard=${EXPRESSION_START} matrix.shard }}/2`,
+    ])
+    expect(testJob?.name).toBe(`Test (${EXPRESSION_START} matrix.shard }}/2)`)
+    const contexts = mainBranch?.protection?.required_status_checks?.contexts
+    // GitHub names each matrix job by its evaluated `name`; the pull request check context is that exact string.
+    for (const shard of [1, 2]) expect(contexts).toContain(`Test (${String(shard)}/2)`)
+    expect(contexts).not.toContain('Test')
+  })
+
+  it('runs bun run test:scaling in the test-regex-scaling job and lists the job name as a required status check context', () => {
+    const scalingJob = parsedWorkflow.jobs['test-regex-scaling']
+    expect(scalingJob?.name).toBeDefined()
+    expect(scalingJob?.steps?.filter(step => step.run !== undefined).map(step => step.run)).toEqual([
+      'bun run test:scaling',
+    ])
+    expect(mainBranch?.protection?.required_status_checks?.contexts).toContain(scalingJob?.name)
   })
 
   // Each checkout job's exact `ref` (`undefined` is the event revision), never a branch name that can move.
