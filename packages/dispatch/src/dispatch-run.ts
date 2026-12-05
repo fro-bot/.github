@@ -46,7 +46,6 @@ import {
   extractItemPrompts,
   hashNonce,
   itemOutcomeForReceipt,
-  LOOSE_TASK_LIST_PREFIX,
   parseDecomposition,
   resolveReceipts,
   withReceiptDeadline,
@@ -304,38 +303,21 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     body: comment.body ?? '',
   }))
   let marker = selectStateMarker(comments)
+  const latestChecklist = findLatestBotChecklist(comments)
   if (marker === null) {
-    // Cold start: no state marker exists yet. Seed one from the latest
-    // bot-authored decomposition checklist so approving a goal actually
-    // dispatches it instead of silently bailing.
-    let decomposition: DecompositionResult | undefined
-    for (let i = comments.length - 1; i >= 0; i -= 1) {
-      const comment = comments[i]
-      if (comment === undefined || !FROBOT_COMMENT_AUTHORS.has(comment.author.login)) continue
-      const parsed = parseDecomposition(comment.body)
-      if (parsed.ok && parsed.items.length > 0) {
-        decomposition = parsed
-        break
-      }
-      // The latest bot comment that looks like a checklist but failed to
-      // parse as one (over the item cap, or a task-list-shaped line that
-      // fails the strict grammar) is a distinct outcome from "no checklist
-      // found at all" — surface it instead of silently falling through to
-      // older comments or bailing indistinguishably.
-      const looksLikeChecklist = comment.body.split('\n').some(line => LOOSE_TASK_LIST_PREFIX.test(line.trim()))
-      if (looksLikeChecklist && (parsed.reason === 'too-many-items' || parsed.reason === 'malformed')) {
-        counts.seedRejected = 1
-        await writeResult(input.resultPath, {counts})
-        return {counts}
-      }
+    // Cold start: no state marker exists yet. Seed one from the latest bot-authored checklist so approving a goal dispatches it.
+    if (latestChecklist.kind === 'rejected') {
+      counts.seedRejected = 1
+      await writeResult(input.resultPath, {counts})
+      return {counts}
     }
-    if (decomposition === undefined) {
+    if (latestChecklist.kind === 'none') {
       await writeResult(input.resultPath, {counts})
       return {counts}
     }
     const seedState: GoalState = {
       goal: `issue-${issueNumber}`,
-      items: decomposition.items,
+      items: latestChecklist.items,
       markerHash: '',
     }
     const serializedSeed = serializeMarker(seedState)
@@ -356,7 +338,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     marker = serializedSeed
   }
 
-  const prompts = extractItemPrompts(comments.map(comment => comment.body).join('\n'))
+  const promptFor = currentPromptLookup(latestChecklist)
 
   const registry = await input.loadRegistry()
   const registryByKey = new Map<string, GateEntry>()
@@ -379,6 +361,8 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
   }
   const gateItem = async (item: DispatchItem): Promise<DispatchItem> => {
     if (item.status !== 'pending') return item
+    // An item the latest checklist no longer holds is stale: leave it untouched, neither gated nor dispatched.
+    if (promptFor(item) === undefined) return item
     const registryEntry = registryByKey.get(`${item.target.owner}/${item.target.name}`)
     classifyReceiptCapability(registryEntry)
     const gate = gateTarget(registryEntry)
@@ -394,13 +378,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     // brief says the name is right, the repository behind the name is read live. A read that fails holds the item
     // pending and marks it, so the operator is told; nothing retries it by itself, and the operator reapplies the
     // label. Every other failure is a fact about the prompt, the commit or the repository, and blocks for good.
-    const reason = await briefGateReason(
-      item,
-      prompts.get(item.promptHash),
-      registry,
-      briefFile,
-      input.loadLiveRepository,
-    )
+    const reason = await briefGateReason(item, promptFor(item), registry, briefFile, input.loadLiveRepository)
     if (reason === 'retry') {
       held.add(item.id)
       return {...item, hold: 'brief-read-failed'}
@@ -470,7 +448,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     if (currentItem === undefined) continue
     if (currentItem.status !== 'pending') continue
 
-    const prompt = prompts.get(currentItem.promptHash)
+    const prompt = promptFor(currentItem)
     if (prompt === undefined || !isPromptSafe(prompt)) {
       counts.skippedUnsafePrompt += 1
       continue
@@ -571,6 +549,42 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
 
   await writeResult(input.resultPath, {counts})
   return {counts}
+}
+
+type LatestBotChecklist =
+  | {kind: 'found'; body: string; items: DispatchItem[]}
+  /** The latest checklist-shaped bot comment failed the grammar or the item cap. */
+  | {kind: 'rejected'}
+  | {kind: 'none'}
+
+/** The latest bot-authored comment holding a valid checklist: the one source of both the cold-start seed and item prompts. */
+function findLatestBotChecklist(comments: readonly TrackerComment[]): LatestBotChecklist {
+  for (let i = comments.length - 1; i >= 0; i -= 1) {
+    const comment = comments[i]
+    if (comment === undefined || !FROBOT_COMMENT_AUTHORS.has(comment.author.login)) continue
+    const parsed: DecompositionResult = parseDecomposition(comment.body)
+    if (parsed.ok && parsed.items.length > 0) return {kind: 'found', body: comment.body, items: parsed.items}
+    // These two reasons mean a rejected checklist, not a reason to fall through to older comments.
+    if (parsed.reason === 'too-many-items' || parsed.reason === 'malformed') return {kind: 'rejected'}
+  }
+  return {kind: 'none'}
+}
+
+/** The prompt of a marker item, only while the latest bot checklist holds an item with the same target and hash. */
+function currentPromptLookup(checklist: LatestBotChecklist): (item: DispatchItem) => string | undefined {
+  const current = new Map<string, string>()
+  if (checklist.kind === 'found') {
+    const byHash = extractItemPrompts(checklist.body)
+    for (const item of checklist.items) {
+      const prompt = byHash.get(item.promptHash)
+      if (prompt !== undefined) current.set(currentKey(item), prompt)
+    }
+  }
+  return item => current.get(currentKey(item))
+}
+
+function currentKey(item: DispatchItem): string {
+  return `${item.target.owner}/${item.target.name}#${item.promptHash}`
 }
 
 /** One read of a pinned brief; a rejected read is kept, so every item that names the commit is blocked by it. */
