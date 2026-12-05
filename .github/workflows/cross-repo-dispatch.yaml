@@ -5,7 +5,7 @@ on:
   issues:
     types: [labeled, reopened]
   schedule:
-    - cron: '0 */6 * * *' # Every 6 hours
+    - cron: '23 */6 * * *' # Every 6 hours, off the hour: GitHub delays and drops top-of-the-hour schedules
   workflow_dispatch:
 
 # Default permissions: read-only. Each job mints its own scoped write token
