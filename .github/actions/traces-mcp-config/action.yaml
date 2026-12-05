@@ -1,5 +1,5 @@
 name: Traces MCP Config
-description: Build the opencode-config value for the trace-audit job. It keeps the operator's non-MCP settings, replaces every MCP server of the OPENCODE_CONFIG secret with the two remote trace servers (`traces-langfuse`, `traces-grafana`), and puts the reader token in a literal `Authorization` header that the isolated agent's key proxy brokers
+description: Build the opencode-config value for an agent step that reads traces. It keeps the operator's non-MCP settings and, in `replace` mode (the default), replaces every MCP server of the OPENCODE_CONFIG secret with the two remote trace servers (`traces-langfuse`, `traces-grafana`); in `merge` mode it keeps every server and adds those two. The reader token goes in a literal `Authorization` header that the isolated agent's key proxy brokers
 
 inputs:
   opencode-config:
@@ -9,6 +9,10 @@ inputs:
   traces-token:
     description: The trace reader token. Read through `env:` only. Never printed; an empty one, or one with whitespace or a control character, fails the step with a fixed message. It goes into the `Authorization` header of both servers.
     required: true
+  mode:
+    description: '`replace` (the default) drops every MCP server of the config and bounds `mcp.timeout.execution` at 120000 ms; the trace-audit job uses it. `merge` keeps every server and setting, adds `traces-langfuse` and `traces-grafana` (a trace entry wins a name collision, in either layout) and leaves `mcp.timeout` as it is, so the caller owns the call bound. Any other value fails the step with a fixed message.'
+    required: false
+    default: replace
 
 outputs:
   opencode-config:
@@ -26,6 +30,7 @@ runs:
       env:
         TRACES_MCP_CONFIG: ${{ inputs.opencode-config }}
         TRACES_MCP_TOKEN: ${{ inputs.traces-token }}
+        TRACES_MCP_MODE: ${{ inputs.mode }}
       run: |
         set -euo pipefail
 
@@ -35,6 +40,13 @@ runs:
           printf '::error::traces-mcp-config: %s\n' "$1" >&2
           exit 1
         }
+
+        # The mode is checked before any secret is read, and its value is never printed.
+        mode="${TRACES_MCP_MODE:-}"
+        case "$mode" in
+          replace | merge) ;;
+          *) fail 'mode must be replace or merge' ;;
+        esac
 
         # An unset secret is an empty config. Anything else must be one JSON object.
         base='{}'
@@ -88,6 +100,7 @@ runs:
         call_timeout_ms=120000
         merged=$(printf '%s' "$base" | jq -c \
           --arg token "$token" \
+          --arg mode "$mode" \
           --argjson native "$native" \
           --argjson bound "$call_timeout_ms" '
           def enabledonly:
@@ -106,7 +119,12 @@ runs:
              then (if ($timeout | type) == "number" then {startup: $timeout, catalog: $timeout, execution: $timeout} else $timeout end)
              else {} end) as $operator
           | {timeout: ($operator + {execution: ([($operator.execution // $bound), $bound] | min)})} as $kept
-          | .mcp = ((if $native then {servers: $servers} else $servers end) + $kept)' 2>/dev/null) ||
+          | if $mode == "merge"
+            # Merge keeps every server and the whole timeout block, and a trace entry wins a collision in either spot.
+            then (if $native
+                  then .mcp |= (del(.["traces-langfuse"], .["traces-grafana"]) | .servers += $servers)
+                  else .mcp = ((if has("mcp") then .mcp else {} end) + $servers) end)
+            else .mcp = ((if $native then {servers: $servers} else $servers end) + $kept) end' 2>/dev/null) ||
           fail 'could not add the trace servers'
 
         case "$merged" in

@@ -43,6 +43,7 @@ const SERVER_NAMES = ['traces-langfuse', 'traces-grafana']
 interface MergeOptions {
   config?: string
   token?: string
+  mode?: string
 }
 
 function runMerge(options: MergeOptions = {}) {
@@ -50,6 +51,7 @@ function runMerge(options: MergeOptions = {}) {
     env: {
       TRACES_MCP_CONFIG: options.config ?? '',
       TRACES_MCP_TOKEN: options.token ?? TOKEN,
+      TRACES_MCP_MODE: options.mode ?? 'replace',
     },
   })
 }
@@ -293,10 +295,12 @@ describe('traces-mcp-config action: shape', () => {
     expect(mergeStep?.if).toBe(`${expressionStart} always() }}`)
   })
 
-  it('takes opencode-config and traces-token, and returns opencode-config only', () => {
-    expect(Object.keys(action.inputs ?? {}).toSorted()).toStrictEqual(['opencode-config', 'traces-token'])
+  it('takes opencode-config, traces-token and mode, and returns opencode-config only', () => {
+    expect(Object.keys(action.inputs ?? {}).toSorted()).toStrictEqual(['mode', 'opencode-config', 'traces-token'])
     expect(action.inputs?.['opencode-config']?.required).toBe(false)
     expect(action.inputs?.['traces-token']?.required).toBe(true)
+    expect(action.inputs?.mode?.required).toBe(false)
+    expect(action.inputs?.mode?.default).toBe('replace')
     expect(Object.keys(action.outputs ?? {})).toStrictEqual(['opencode-config'])
     expect(action.outputs?.['opencode-config']?.value).toBe(`${expressionStart} steps.merge.outputs.opencode-config }}`)
   })
@@ -305,6 +309,7 @@ describe('traces-mcp-config action: shape', () => {
     expect(mergeStep?.env).toStrictEqual({
       TRACES_MCP_CONFIG: `${expressionStart} inputs.opencode-config }}`,
       TRACES_MCP_TOKEN: `${expressionStart} inputs.traces-token }}`,
+      TRACES_MCP_MODE: `${expressionStart} inputs.mode }}`,
     })
     for (const step of action.runs?.steps ?? []) {
       expect(String(step.run ?? '')).not.toContain(expressionStart)
@@ -633,7 +638,146 @@ describe('traces-mcp-config action: the server entries', () => {
   })
 })
 
+describe('traces-mcp-config action: merge mode', () => {
+  const knowledge = {type: 'local', command: ['bun', 'scripts/knowledge-mcp.ts']}
+  const other = {type: 'remote', url: 'https://example.com/mcp'}
+  const mergedIn = (config: unknown) => merged({config: JSON.stringify(config), mode: 'merge'})
+
+  it('keeps every legacy server and every setting, and adds both trace servers', () => {
+    const secret = {model: 'm', agent: {build: {steps: 3}}, mcp: {knowledge, other, off: {enabled: false}}}
+
+    const {config} = mergedIn(secret)
+
+    expect(config).toStrictEqual({...secret, mcp: {...secret.mcp, ...expectedServers()}})
+  })
+
+  it('keeps every server of a native map, adds both trace servers to it, and writes no legacy entry', () => {
+    const secret = {model: 'm', mcp: {servers: {knowledge, other}}}
+
+    const {config} = mergedIn(secret)
+
+    expect(config).toStrictEqual({model: 'm', mcp: {servers: {knowledge, other, ...expectedServers()}}})
+  })
+
+  it('starts the legacy layout for an empty config, as replace does, and adds no timeout', () => {
+    expect(mergedIn({}).config).toStrictEqual({mcp: expectedServers()})
+    expect(merged({mode: 'merge'}).config).toStrictEqual({mcp: expectedServers()})
+    expect(mergedIn({mcp: {servers: {}}}).config).toStrictEqual({mcp: {servers: expectedServers()}})
+  })
+
+  it('adds to the legacy layout when servers is itself a server named servers', () => {
+    const servers = {type: 'remote', url: 'https://example.com/servers'}
+
+    const {config} = mergedIn({mcp: {servers}})
+
+    expect(config.mcp).toStrictEqual({servers, ...expectedServers()})
+  })
+
+  it('lets a trace entry win a name collision in the legacy layout', () => {
+    const old = {type: 'remote', url: 'https://old.example.test', oauth: {}}
+
+    const {config} = mergedIn({mcp: {'traces-langfuse': old, 'traces-grafana': {enabled: false}, knowledge}})
+
+    expect(config.mcp).toStrictEqual({knowledge, ...expectedServers()})
+  })
+
+  it('lets a trace entry win a name collision in the native layout, including a legacy entry beside the map', () => {
+    const old = {type: 'remote', url: 'https://old.example.test'}
+
+    const {config} = mergedIn({mcp: {servers: {'traces-langfuse': old, knowledge}, 'traces-grafana': old}})
+
+    expect(config.mcp).toStrictEqual({servers: {knowledge, ...expectedServers()}})
+  })
+
+  it.each([
+    ['no timeout, none is added', {}, undefined],
+    ['a longer execution, it is not capped', {timeout: {execution: 43_200_000}}, {execution: 43_200_000}],
+    ['a bare number, it is kept as it is', {timeout: 600_000}, 600_000],
+    [
+      'a timeout block the replace mode would drop, it is kept as it is',
+      {timeout: {connect: '{env:T}'}},
+      {connect: '{env:T}'},
+    ],
+  ])('leaves mcp.timeout alone, so the caller owns the call bound: with %s', (_label, mcp, timeout) => {
+    const legacy = (mergedIn({mcp: {...mcp, knowledge}}).config.mcp as Json).timeout
+    const native = (mergedIn({mcp: {...mcp, servers: {knowledge}}}).config.mcp as Json).timeout
+
+    expect(legacy).toStrictEqual(timeout)
+    expect(native).toStrictEqual(timeout)
+  })
+
+  it('is idempotent in both layouts', () => {
+    for (const secret of [{mcp: {knowledge}}, {mcp: {servers: {knowledge}}}]) {
+      const first = mergedIn(secret)
+      const second = merged({config: first.result.outputs['opencode-config'] ?? '', mode: 'merge'})
+
+      expect(second.result.outputs['opencode-config']).toBe(first.result.outputs['opencode-config'])
+    }
+  })
+
+  it('gives a block the agent accepts: the operator servers and the two trace servers, brokered', () => {
+    for (const mcp of [{docs: other, other}, {servers: {docs: other, other}}]) {
+      const accepted = agentAccepts(mergedIn({mcp}).config.mcp)
+
+      expect('fault' in accepted ? accepted.fault : '').toBe('')
+      if ('fault' in accepted) return
+      expect(accepted.servers.map(entry => entry.name).toSorted()).toStrictEqual(
+        ['docs', 'other', ...SERVER_NAMES].toSorted(),
+      )
+    }
+  })
+
+  it('masks the merged value on one line and writes one output line, as replace does', () => {
+    const result = runMerge({config: JSON.stringify({model: SENTINEL, mcp: {knowledge}}), mode: 'merge'})
+
+    expect(result.status).toBe(0)
+    expect(maskLines(result.stdout)).toHaveLength(1)
+    expect(decodeCommandData((maskLines(result.stdout)[0] ?? '').slice('::add-mask::'.length))).toBe(
+      result.outputs['opencode-config'],
+    )
+    const outsideMask = result.stdout
+      .split('\n')
+      .filter(line => !line.startsWith('::add-mask::'))
+      .join('\n')
+    expect(outsideMask + result.stderr).not.toContain(SENTINEL)
+    expect(outsideMask + result.stderr).not.toContain(TOKEN)
+    expect(result.githubOutput.split('\n').filter(line => line !== '')).toHaveLength(1)
+  })
+
+  it('keeps the config and token refusals of replace mode', () => {
+    const badConfig = runMerge({config: JSON.stringify({mcp: false}), mode: 'merge'})
+    const badToken = runMerge({mode: 'merge', token: ''})
+
+    expect(badConfig.status).not.toBe(0)
+    expect(badConfig.stderr).toBe('::error::traces-mcp-config: opencode-config mcp must be a JSON object\n')
+    expect(badToken.status).not.toBe(0)
+    expect(badToken.stderr).toBe('::error::traces-mcp-config: traces-token is empty\n')
+  })
+
+  it('differs from replace: the same input drops its servers under replace and keeps them under merge', () => {
+    const secret = JSON.stringify({mcp: {knowledge}})
+
+    expect((merged({config: secret}).config.mcp as Json).knowledge).toBeUndefined()
+    expect((merged({config: secret, mode: 'merge'}).config.mcp as Json).knowledge).toStrictEqual(knowledge)
+  })
+})
+
 describe('traces-mcp-config action: refusals', () => {
+  it.each([
+    ['an unknown word', 'append'],
+    ['the wrong case', 'Merge'],
+    ['empty', ''],
+    ['padded', ' merge'],
+  ])('refuses a mode that is %s, with a fixed message, no output and no part of the config', (_label, mode) => {
+    const result = runMerge({config: JSON.stringify({model: SENTINEL}), mode})
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toBe('::error::traces-mcp-config: mode must be replace or merge\n')
+    expect(result.stdout).toBe('')
+    expect(result.githubOutput).toBe('')
+    expect(result.stdout + result.stderr).not.toContain(SENTINEL)
+  })
+
   const FAILURES = {
     json: '::error::traces-mcp-config: opencode-config is not valid JSON\n',
     object: '::error::traces-mcp-config: opencode-config must be a JSON object\n',
