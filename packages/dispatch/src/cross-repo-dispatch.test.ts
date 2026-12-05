@@ -1920,17 +1920,19 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
 
   describe('a goal whose checklist was revised', () => {
     const target = {owner: 'fro-bot', name: 'agent'}
-    const checklist = (prompt: string): string =>
+    const otherTarget = {owner: 'fro-bot', name: 'wiki'}
+    const checklist = (prompt: string, to = target): string =>
       [
         '<!-- fro-bot:cross-repo-items:start -->',
-        makeDecompositionBody([{...target, prompt}]),
+        makeDecompositionBody([{...to, prompt}]),
         '<!-- fro-bot:cross-repo-items:end -->',
       ].join('\n')
 
     /** The state a run that skipped the item leaves: seeded from `prompt`, approval fingerprint persisted, item pending. */
-    function seededState(prompt: string): GoalState {
-      const item = parseDecomposition(checklist(prompt)).items[0]
-      if (item === undefined) throw new Error('fixture checklist did not parse')
+    function seededState(prompt: string, overrides: Partial<DispatchItem> = {}): GoalState {
+      const parsed = parseDecomposition(checklist(prompt)).items[0]
+      if (parsed === undefined) throw new Error('fixture checklist did not parse')
+      const item = {...parsed, ...overrides}
       return {goal: 'issue-42', items: [item], markerHash: '', approvalFingerprint: computeApprovalFingerprint([item])}
     }
 
@@ -1959,7 +1961,7 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
         event: makeLabeledEvent(),
         repo: REPO,
         approveLabel: 'dispatch-approved',
-        loadRegistry: async () => [gateEntryFor(target)],
+        loadRegistry: async () => [gateEntryFor(target), gateEntryFor(otherTarget)],
         loadOtherOpenGoalMarkers: async () => [],
         createWorkflowDispatch: async params => {
           await createWorkflowDispatch(params)
@@ -1973,6 +1975,7 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
         updateComment,
         createWorkflowDispatch,
         statuses: marker?.state.items.map(i => i.status),
+        holds: marker?.state.items.map(i => i.hold),
       }
     }
 
@@ -2025,11 +2028,27 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
     })
 
     it('ignores a checklist in a non-bot comment even when its text matches the pending item', async () => {
-      const comments: MockComment[] = [{id: 1, body: checklist('seeded prompt: do the first thing'), login: 'someone'}]
+      const comments: MockComment[] = [
+        {id: 1, body: checklist('latest bot prompt: do the other thing'), login: 'fro-bot'},
+      ]
       seedMarkerComment(comments, seededState('seeded prompt: do the first thing'))
+      comments.push({id: comments.length + 1, body: checklist('seeded prompt: do the first thing'), login: 'someone'})
+
+      const {result, createComment, updateComment, createWorkflowDispatch, statuses} = await approve(comments)
+
+      expect(result.counts).toMatchObject({dispatched: 0, skippedUnsafePrompt: 1})
+      expect(createWorkflowDispatch).not.toHaveBeenCalled()
+      expect(createComment).not.toHaveBeenCalled()
+      expect(updateComment).not.toHaveBeenCalled()
+      expect(statuses).toStrictEqual(['pending'])
+    })
+
+    it('dispatches nothing when the latest checklist moves the same prompt to another target', async () => {
+      const comments: MockComment[] = [{id: 1, body: checklist('same prompt: do the thing'), login: 'fro-bot'}]
+      seedMarkerComment(comments, seededState('same prompt: do the thing'))
       comments.push({
         id: comments.length + 1,
-        body: checklist('latest bot prompt: do the other thing'),
+        body: checklist('same prompt: do the thing', otherTarget),
         login: 'fro-bot',
       })
 
@@ -2040,6 +2059,25 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
       expect(createComment).not.toHaveBeenCalled()
       expect(updateComment).not.toHaveBeenCalled()
       expect(statuses).toStrictEqual(['pending'])
+    })
+
+    it('keeps the hold on a held item the latest checklist no longer holds', async () => {
+      const comments: MockComment[] = []
+      seedMarkerComment(comments, seededState('held prompt: do the first thing', {hold: 'brief-read-failed'}))
+      comments.push({
+        id: comments.length + 1,
+        body: checklist('replacement prompt: do the other thing'),
+        login: 'fro-bot',
+      })
+
+      const {result, createComment, updateComment, createWorkflowDispatch, statuses, holds} = await approve(comments)
+
+      expect(result.counts).toMatchObject({dispatched: 0, blocked: 0})
+      expect(createWorkflowDispatch).not.toHaveBeenCalled()
+      expect(createComment).not.toHaveBeenCalled()
+      expect(updateComment).not.toHaveBeenCalled()
+      expect(statuses).toStrictEqual(['pending'])
+      expect(holds).toStrictEqual(['brief-read-failed'])
     })
   })
 

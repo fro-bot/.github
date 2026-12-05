@@ -339,9 +339,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     marker = serializedSeed
   }
 
-  // Prompts come only from the checklist the seed reads; a pending item that checklist no longer holds gets none and is skipped.
-  const prompts =
-    latestChecklist.kind === 'found' ? extractItemPrompts(latestChecklist.body) : new Map<string, string>()
+  const promptFor = currentPromptLookup(latestChecklist)
 
   const registry = await input.loadRegistry()
   const registryByKey = new Map<string, GateEntry>()
@@ -364,6 +362,8 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
   }
   const gateItem = async (item: DispatchItem): Promise<DispatchItem> => {
     if (item.status !== 'pending') return item
+    // An item the latest checklist no longer holds is stale: leave it untouched, neither gated nor dispatched.
+    if (promptFor(item) === undefined) return item
     const registryEntry = registryByKey.get(`${item.target.owner}/${item.target.name}`)
     classifyReceiptCapability(registryEntry)
     const gate = gateTarget(registryEntry)
@@ -379,13 +379,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     // brief says the name is right, the repository behind the name is read live. A read that fails holds the item
     // pending and marks it, so the operator is told; nothing retries it by itself, and the operator reapplies the
     // label. Every other failure is a fact about the prompt, the commit or the repository, and blocks for good.
-    const reason = await briefGateReason(
-      item,
-      prompts.get(item.promptHash),
-      registry,
-      briefFile,
-      input.loadLiveRepository,
-    )
+    const reason = await briefGateReason(item, promptFor(item), registry, briefFile, input.loadLiveRepository)
     if (reason === 'retry') {
       held.add(item.id)
       return {...item, hold: 'brief-read-failed'}
@@ -455,7 +449,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     if (currentItem === undefined) continue
     if (currentItem.status !== 'pending') continue
 
-    const prompt = prompts.get(currentItem.promptHash)
+    const prompt = promptFor(currentItem)
     if (prompt === undefined || !isPromptSafe(prompt)) {
       counts.skippedUnsafePrompt += 1
       continue
@@ -578,6 +572,23 @@ function findLatestBotChecklist(comments: readonly TrackerComment[]): LatestBotC
     }
   }
   return {kind: 'none'}
+}
+
+/** The prompt of a marker item, only while the latest bot checklist holds an item with the same target and hash. */
+function currentPromptLookup(checklist: LatestBotChecklist): (item: DispatchItem) => string | undefined {
+  const current = new Map<string, string>()
+  if (checklist.kind === 'found') {
+    const byHash = extractItemPrompts(checklist.body)
+    for (const item of checklist.items) {
+      const prompt = byHash.get(item.promptHash)
+      if (prompt !== undefined) current.set(currentKey(item), prompt)
+    }
+  }
+  return item => current.get(currentKey(item))
+}
+
+function currentKey(item: DispatchItem): string {
+  return `${item.target.owner}/${item.target.name}#${item.promptHash}`
 }
 
 /** One read of a pinned brief; a rejected read is kept, so every item that names the commit is blocked by it. */
