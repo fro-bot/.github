@@ -270,6 +270,10 @@ env:
       a revised ask needs a fresh approved dispatch.
     - A receipt is MANDATORY even when the outcome is a no-op; a missing
       receipt reads as a failure to report, not as success.
+    - `success` is only for a delivered change: `pr` must be the URL of the
+      pull request in the target repository that delivers it. A `success`
+      receipt with no such `pr` does not complete the item; the worker posts
+      `failed` when the change could not be delivered.
     - Before finishing, the worker echoes the coordination issue it resolved
       (owner/repo/number) and re-reads its own posted comment to confirm the
       marker round-trips; if the marker is missing, it edits the comment to

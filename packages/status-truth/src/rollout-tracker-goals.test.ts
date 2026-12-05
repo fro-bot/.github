@@ -1871,7 +1871,13 @@ describe('a revised ask after a decline or a missing receipt', () => {
   ): GoalComment => ({
     id,
     author: 'fro-bot',
-    body: buildResultMarker({correlationId: CORRELATION, nonce: NONCE, status: blockedReason, summary: 'no'}),
+    body: buildResultMarker({
+      correlationId: CORRELATION,
+      nonce: NONCE,
+      status: blockedReason,
+      summary: 'no',
+      pr: `https://github.com/${dashboard.nameWithOwner}/pull/1`,
+    }),
     ...(at === null ? {} : {at}),
   })
   const receiptOf = (changes: Record<string, unknown>, at: number | null): GoalComment[] =>

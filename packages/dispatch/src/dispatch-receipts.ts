@@ -13,6 +13,7 @@ import {
   type CrossRepoResult,
   type DecompositionResult,
   type DispatchItem,
+  type DispatchTarget,
   type ItemStatus,
   type ParseResultOutcome,
   type ResultStatus,
@@ -464,9 +465,23 @@ export function parseResult(body: string): ParseResultOutcome {
 }
 
 /**
+ * Whether `url` links a pull request on `target`: exactly `https://github.com/<owner>/<repo>/pull/<n>`, with the owner and
+ * repository equal to the target's (GitHub names are case-insensitive) and nothing after the number. A receipt's `pr` is
+ * otherwise any string, so this is the only check that it names a delivered change on the repository that was asked.
+ * Only the pull request form counts: no commit URL is parsed anywhere in the package. Pure.
+ */
+export function linksDeliveredPullRequest(url: string | undefined, target: DispatchTarget): boolean {
+  if (url === undefined) return false
+  const match = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/[1-9]\d*$/.exec(url)
+  if (match === null) return false
+  return match[1]?.toLowerCase() === target.owner.toLowerCase() && match[2]?.toLowerCase() === target.name.toLowerCase()
+}
+
+/**
  * Per-item outcome of applying the three-gate receipt resolver to a single
  * goal's comment stream. `terminal` carries the resolved `ResultStatus` when
- * an authentic receipt won the earliest-wins race; `attentionReason` is set
+ * an authentic receipt won the earliest-wins race (a `success` receipt only when it links a pull request on the item's
+ * target, see `linksDeliveredPullRequest`); `attentionReason` is set
  * only when the item has no terminal receipt yet but is flagged
  * `needs-attention` (R9/R9a); `retainedUnconfirmed` marks an authentic
  * receipt seen for an item that is not yet confirmed-dispatched, so the
@@ -486,7 +501,9 @@ export interface ReceiptResolution {
  * hash-bound nonce), R6c (earliest-authentic-receipt-wins, never
  * `findLast`/latest), R6b (malformed bot-authored marker → distinct
  * `unparseable-receipt`), and early-receipt tolerance (an authentic receipt
- * for a not-yet-confirmed item is retained, never dropped). The SLA check
+ * for a not-yet-confirmed item is retained, never dropped). A `success`
+ * receipt that links no pull request on the item's target is not terminal: it
+ * is flagged `unparseable-receipt` too. The SLA check
  * (R9) is a separate, purely time-based concern applied by the caller
  * (`runTrack`) using the injected clock — this resolver has no notion of
  * wall time. Pure.
@@ -559,6 +576,14 @@ export function resolveReceipts(items: DispatchItem[], comments: TrackerComment[
       continue
     }
 
+    // A `success` that links no pull request on the item's target delivered nothing the tracker can point at (a worker
+    // whose tree was discarded still reports `success`), so it never completes the item. It is flagged like a receipt
+    // that fails validation, non-terminal, and a later authentic receipt can still resolve the item.
+    if (receipt.status === 'success' && !linksDeliveredPullRequest(receipt.pr, item.target)) {
+      resolutions.set(item.id, {...existing, attentionReason: 'unparseable-receipt'})
+      continue
+    }
+
     resolutions.set(item.id, {terminal: receipt.status})
   }
 
@@ -623,7 +648,7 @@ export function withReceiptDeadline(item: DispatchItem, now: number, slaMs: numb
 /**
  * The item as its goal's own comments and the clock say it stands, for a marker that lags them: the earliest authentic
  * receipt (`resolveReceipts`' gates: author, correlation id, nonce hash) gives the status and reason track would write
- * (`itemOutcomeForReceipt`); with none, `withReceiptDeadline`. A terminal item and an `intent` item are never changed. Pure, and nothing is
+ * (`itemOutcomeForReceipt`; a `success` that links no pull request on the item's target resolves nothing, as a malformed receipt does); with none, `withReceiptDeadline`. A terminal item and an `intent` item are never changed. Pure, and nothing is
  * written: dispatch's approval job and its track job write the marker, and a reader of this function only reads it. It is the one reading the rollout tracker uses for
  * a part and `runDispatch`'s same-target guard uses for another goal's item, so the two cannot disagree about whether
  * an earlier attempt is still in flight.

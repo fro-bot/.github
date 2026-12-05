@@ -679,7 +679,7 @@ type RevisionVerdict =
  * not or the time cannot be told. The goal's own comments are read first, because the marker can lag a receipt that is
  * already there (dispatch resolves a late receipt on its next track run): the earliest comment that dispatch's own
  * gates (author, correlation, nonce) take for the item's terminal receipt, found by resolving each comment alone. A
- * `success`, `noop` or `failed` receipt means the work was answered, so the attempt has not ended without an answer,
+ * `success` (one that links a pull request on the item's target), `noop` or `failed` receipt means the work was answered, so the attempt has not ended without an answer,
  * whatever the marker says; a `declined` or `countered` one ended it when it was written, and an unknown time cannot be
  * told. Only with no authentic receipt does the marker decide: an item `needs-attention` has no recorded transition
  * time, so it is the earliest moment it could have been so, its dispatch epoch and the 24h receipt SLA; a `blocked`
