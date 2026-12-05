@@ -304,38 +304,21 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     body: comment.body ?? '',
   }))
   let marker = selectStateMarker(comments)
+  const latestChecklist = findLatestBotChecklist(comments)
   if (marker === null) {
-    // Cold start: no state marker exists yet. Seed one from the latest
-    // bot-authored decomposition checklist so approving a goal actually
-    // dispatches it instead of silently bailing.
-    let decomposition: DecompositionResult | undefined
-    for (let i = comments.length - 1; i >= 0; i -= 1) {
-      const comment = comments[i]
-      if (comment === undefined || !FROBOT_COMMENT_AUTHORS.has(comment.author.login)) continue
-      const parsed = parseDecomposition(comment.body)
-      if (parsed.ok && parsed.items.length > 0) {
-        decomposition = parsed
-        break
-      }
-      // The latest bot comment that looks like a checklist but failed to
-      // parse as one (over the item cap, or a task-list-shaped line that
-      // fails the strict grammar) is a distinct outcome from "no checklist
-      // found at all" — surface it instead of silently falling through to
-      // older comments or bailing indistinguishably.
-      const looksLikeChecklist = comment.body.split('\n').some(line => LOOSE_TASK_LIST_PREFIX.test(line.trim()))
-      if (looksLikeChecklist && (parsed.reason === 'too-many-items' || parsed.reason === 'malformed')) {
-        counts.seedRejected = 1
-        await writeResult(input.resultPath, {counts})
-        return {counts}
-      }
+    // Cold start: no state marker exists yet. Seed one from the latest bot-authored checklist so approving a goal dispatches it.
+    if (latestChecklist.kind === 'rejected') {
+      counts.seedRejected = 1
+      await writeResult(input.resultPath, {counts})
+      return {counts}
     }
-    if (decomposition === undefined) {
+    if (latestChecklist.kind === 'none') {
       await writeResult(input.resultPath, {counts})
       return {counts}
     }
     const seedState: GoalState = {
       goal: `issue-${issueNumber}`,
-      items: decomposition.items,
+      items: latestChecklist.items,
       markerHash: '',
     }
     const serializedSeed = serializeMarker(seedState)
@@ -356,11 +339,9 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     marker = serializedSeed
   }
 
-  // Per comment: a joined thread exposes only the oldest checklist's `cross-repo-items` region.
-  const prompts = new Map<string, string>()
-  for (const comment of comments) {
-    for (const [hash, prompt] of extractItemPrompts(comment.body)) prompts.set(hash, prompt)
-  }
+  // Prompts come only from the checklist the seed reads; a pending item that checklist no longer holds gets none and is skipped.
+  const prompts =
+    latestChecklist.kind === 'found' ? extractItemPrompts(latestChecklist.body) : new Map<string, string>()
 
   const registry = await input.loadRegistry()
   const registryByKey = new Map<string, GateEntry>()
@@ -575,6 +556,28 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
 
   await writeResult(input.resultPath, {counts})
   return {counts}
+}
+
+type LatestBotChecklist =
+  | {kind: 'found'; body: string; items: DispatchItem[]}
+  /** The latest checklist-shaped bot comment failed the grammar or the item cap. */
+  | {kind: 'rejected'}
+  | {kind: 'none'}
+
+/** The latest bot-authored comment holding a valid checklist: the one source of both the cold-start seed and item prompts. */
+function findLatestBotChecklist(comments: readonly TrackerComment[]): LatestBotChecklist {
+  for (let i = comments.length - 1; i >= 0; i -= 1) {
+    const comment = comments[i]
+    if (comment === undefined || !FROBOT_COMMENT_AUTHORS.has(comment.author.login)) continue
+    const parsed: DecompositionResult = parseDecomposition(comment.body)
+    if (parsed.ok && parsed.items.length > 0) return {kind: 'found', body: comment.body, items: parsed.items}
+    // A checklist-shaped comment that fails to parse is its own outcome, not a reason to fall through to older comments.
+    const looksLikeChecklist = comment.body.split('\n').some(line => LOOSE_TASK_LIST_PREFIX.test(line.trim()))
+    if (looksLikeChecklist && (parsed.reason === 'too-many-items' || parsed.reason === 'malformed')) {
+      return {kind: 'rejected'}
+    }
+  }
+  return {kind: 'none'}
 }
 
 /** One read of a pinned brief; a rejected read is kept, so every item that names the commit is blocked by it. */

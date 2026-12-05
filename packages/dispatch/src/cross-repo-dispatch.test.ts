@@ -1224,7 +1224,7 @@ describe('runDispatch — happy sequential dispatch', () => {
     const state: GoalState = {goal: 'goal-1', items, markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     const createWorkflowDispatch = vi.fn(
@@ -1281,7 +1281,7 @@ describe('runDispatch — an archived target', () => {
 
     async function dispatchWith(entry: GateEntry) {
       const {octokit, comments} = mockOctokit()
-      comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+      comments.push({id: 1, body: decomposition, login: 'fro-bot'})
       seedMarkerComment(comments, {goal: 'goal-1', items: [item], markerHash: ''})
       const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
       const result = await runDispatch({
@@ -1318,7 +1318,7 @@ describe('runDispatch — an archived target', () => {
       status: 'pending',
     }
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, {goal: 'goal-1', items: [item], markerHash: ''})
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
@@ -1352,7 +1352,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     const state: GoalState = {goal: 'goal-1', items: [item], markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
@@ -1408,7 +1408,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     const state: GoalState = {goal: 'goal-1', items: [item], markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     await runDispatch({
@@ -1447,7 +1447,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     const state: GoalState = {goal: 'goal-1', items, markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
@@ -1493,7 +1493,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     const state: GoalState = {goal: 'goal-1', items: [item], markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
@@ -1539,7 +1539,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     const state: GoalState = {goal: 'goal-1', items: [item], markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     // The approval-fingerprint write (1st updateComment call) and the intent
@@ -1599,7 +1599,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     const state: GoalState = {goal: 'goal-1', items, markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     const createWorkflowDispatch = vi.fn(async (params: {owner: string; repo: string}): Promise<void> => {
@@ -1658,7 +1658,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     const state: GoalState = {goal: 'goal-1', items: [item], markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     const result = await runDispatch({
@@ -1692,7 +1692,7 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
     const state: GoalState = {goal: 'goal-1', items: [item], markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     await runDispatch({
@@ -1723,7 +1723,7 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
     const state: GoalState = {goal: 'goal-1', items: [item], markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     await runDispatch({
@@ -1788,7 +1788,7 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
     const state: GoalState = {goal: 'goal-1', items: [item], markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     // Dispatch-time metadata has NO receipt capability -> item snapshots legacy-best-effort.
@@ -1918,104 +1918,129 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
     }
   })
 
-  it('dispatches the revised prompt when a later checklist comment revises an earlier one (both in delimited regions)', async () => {
+  describe('a goal whose checklist was revised', () => {
     const target = {owner: 'fro-bot', name: 'agent'}
-    const regionComment = (prompt: string): string =>
+    const checklist = (prompt: string): string =>
       [
-        'Decomposition for this goal.',
         '<!-- fro-bot:cross-repo-items:start -->',
         makeDecompositionBody([{...target, prompt}]),
         '<!-- fro-bot:cross-repo-items:end -->',
       ].join('\n')
 
-    // The original checklist, then the revised one the bot posted after an operator revision request.
-    const {octokit, comments} = mockOctokit({
-      comments: [
-        {id: 1, body: regionComment('original prompt: do the first thing'), login: 'fro-bot'},
+    /** The state a run that skipped the item leaves: seeded from `prompt`, approval fingerprint persisted, item pending. */
+    function seededState(prompt: string): GoalState {
+      const item = parseDecomposition(checklist(prompt)).items[0]
+      if (item === undefined) throw new Error('fixture checklist did not parse')
+      return {goal: 'issue-42', items: [item], markerHash: '', approvalFingerprint: computeApprovalFingerprint([item])}
+    }
+
+    async function approve(comments: MockComment[]) {
+      const createComment = vi.fn(async (params: {body: string}) => {
+        comments.push({id: comments.length + 1, body: params.body, login: 'fro-bot'})
+        return {data: {id: comments.length}}
+      })
+      const updateComment = vi.fn(async (params: {comment_id: number; body: string}) => {
+        const existing = comments.find(c => c.id === params.comment_id)
+        if (existing !== undefined) existing.body = params.body
+        return {}
+      })
+      const createWorkflowDispatch = vi.fn(
+        async (_params: {
+          owner: string
+          repo: string
+          workflow_id: string
+          ref: string
+          inputs: {prompt: string}
+        }) => ({}),
+      )
+      const {octokit} = mockOctokit({comments, createComment, updateComment})
+      const result = await runDispatch({
+        octokit,
+        event: makeLabeledEvent(),
+        repo: REPO,
+        approveLabel: 'dispatch-approved',
+        loadRegistry: async () => [gateEntryFor(target)],
+        loadOtherOpenGoalMarkers: async () => [],
+        createWorkflowDispatch: async params => {
+          await createWorkflowDispatch(params)
+        },
+        nonceSource: () => 'nonce-1',
+      })
+      const marker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+      return {
+        result,
+        createComment,
+        updateComment,
+        createWorkflowDispatch,
+        statuses: marker?.state.items.map(i => i.status),
+      }
+    }
+
+    it('seeds from the latest checklist and dispatches the revised prompt when no marker exists yet', async () => {
+      const {result, createWorkflowDispatch, statuses} = await approve([
+        {id: 1, body: checklist('original prompt: do the first thing'), login: 'fro-bot'},
         {id: 2, body: 'revising as asked', login: 'fro-bot'},
-        {id: 3, body: regionComment('revised prompt: do the second thing'), login: 'fro-bot'},
-      ],
+        {id: 3, body: checklist('revised prompt: do the second thing'), login: 'fro-bot'},
+      ])
+
+      expect(result.counts).toMatchObject({dispatched: 1, skippedUnsafePrompt: 0})
+      const prompt = createWorkflowDispatch.mock.calls[0]?.[0]?.inputs.prompt
+      expect(prompt).toContain('revised prompt: do the second thing')
+      expect(prompt).not.toContain('original prompt')
+      expect(statuses).toStrictEqual(['dispatched'])
     })
 
-    const createWorkflowDispatch = vi.fn(
-      async (_params: {
-        owner: string
-        repo: string
-        workflow_id: string
-        ref: string
-        inputs: {prompt: string}
-      }) => ({}),
-    )
+    it('re-dispatches a pending item seeded from the latest checklist when the label is reapplied', async () => {
+      const comments: MockComment[] = [
+        {id: 1, body: checklist('original prompt: do the first thing'), login: 'fro-bot'},
+        {id: 2, body: checklist('revised prompt: do the second thing'), login: 'fro-bot'},
+      ]
+      seedMarkerComment(comments, seededState('revised prompt: do the second thing'))
 
-    const result = await runDispatch({
-      octokit,
-      event: makeLabeledEvent(),
-      repo: REPO,
-      approveLabel: 'dispatch-approved',
-      loadRegistry: async () => [gateEntryFor(target)],
-      loadOtherOpenGoalMarkers: async () => [],
-      createWorkflowDispatch: async params => {
-        await createWorkflowDispatch(params)
-      },
-      nonceSource: () => 'nonce-1',
+      const {result, createWorkflowDispatch, statuses} = await approve(comments)
+
+      expect(result.counts).toMatchObject({dispatched: 1, skippedUnsafePrompt: 0})
+      expect(createWorkflowDispatch.mock.calls[0]?.[0]?.inputs.prompt).toContain('revised prompt: do the second thing')
+      expect(statuses).toStrictEqual(['dispatched'])
     })
 
-    expect(result.counts).toMatchObject({dispatched: 1, skippedUnsafePrompt: 0})
-    expect(createWorkflowDispatch).toHaveBeenCalledOnce()
-    const dispatched = createWorkflowDispatch.mock.calls[0]?.[0]
-    expect(dispatched?.inputs.prompt).toContain('revised prompt: do the second thing')
-    expect(dispatched?.inputs.prompt).not.toContain('original prompt')
+    it('dispatches nothing when a newer bot checklist has replaced the one the pending item was seeded from', async () => {
+      const comments: MockComment[] = [
+        {id: 1, body: checklist('revision 2 prompt: do the second thing'), login: 'fro-bot'},
+      ]
+      seedMarkerComment(comments, seededState('revision 2 prompt: do the second thing'))
+      comments.push({
+        id: comments.length + 1,
+        body: checklist('revision 3 prompt: do the third thing'),
+        login: 'fro-bot',
+      })
 
-    const marker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
-    expect(marker?.state.items.map(item => item.status)).toStrictEqual(['dispatched'])
-  })
+      const {result, createComment, updateComment, createWorkflowDispatch, statuses} = await approve(comments)
 
-  it('re-dispatches a pending item whose marker was seeded from the revised checklist, when the label is reapplied', async () => {
-    const target = {owner: 'fro-bot', name: 'agent'}
-    const regionComment = (prompt: string): string =>
-      [
-        '<!-- fro-bot:cross-repo-items:start -->',
-        makeDecompositionBody([{...target, prompt}]),
-        '<!-- fro-bot:cross-repo-items:end -->',
-      ].join('\n')
-    const revised = regionComment('revised prompt: do the second thing')
-    const item = parseDecomposition(revised).items[0]
-    if (item === undefined) throw new Error('fixture checklist did not parse')
-
-    const {octokit, comments} = mockOctokit({
-      comments: [{id: 1, body: regionComment('original prompt: do the first thing'), login: 'fro-bot'}],
-    })
-    comments.push({id: 2, body: revised, login: 'fro-bot'})
-    // What the earlier run that skipped the item left behind: a marker with the item still pending.
-    seedMarkerComment(comments, {goal: 'issue-42', items: [item], markerHash: ''})
-
-    const createWorkflowDispatch = vi.fn(
-      async (_params: {
-        owner: string
-        repo: string
-        workflow_id: string
-        ref: string
-        inputs: {prompt: string}
-      }) => ({}),
-    )
-
-    const result = await runDispatch({
-      octokit,
-      event: makeLabeledEvent(),
-      repo: REPO,
-      approveLabel: 'dispatch-approved',
-      loadRegistry: async () => [gateEntryFor(target)],
-      loadOtherOpenGoalMarkers: async () => [],
-      createWorkflowDispatch: async params => {
-        await createWorkflowDispatch(params)
-      },
-      nonceSource: () => 'nonce-1',
+      expect(result.counts).toMatchObject({dispatched: 0, skippedUnsafePrompt: 1})
+      expect(createWorkflowDispatch).not.toHaveBeenCalled()
+      expect(createComment).not.toHaveBeenCalled()
+      expect(updateComment).not.toHaveBeenCalled()
+      expect(statuses).toStrictEqual(['pending'])
     })
 
-    expect(result.counts).toMatchObject({dispatched: 1, skippedUnsafePrompt: 0})
-    expect(createWorkflowDispatch.mock.calls[0]?.[0]?.inputs.prompt).toContain('revised prompt: do the second thing')
-    const marker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
-    expect(marker?.state.items.map(i => i.status)).toStrictEqual(['dispatched'])
+    it('ignores a checklist in a non-bot comment even when its text matches the pending item', async () => {
+      const comments: MockComment[] = [{id: 1, body: checklist('seeded prompt: do the first thing'), login: 'someone'}]
+      seedMarkerComment(comments, seededState('seeded prompt: do the first thing'))
+      comments.push({
+        id: comments.length + 1,
+        body: checklist('latest bot prompt: do the other thing'),
+        login: 'fro-bot',
+      })
+
+      const {result, createComment, updateComment, createWorkflowDispatch, statuses} = await approve(comments)
+
+      expect(result.counts).toMatchObject({dispatched: 0, skippedUnsafePrompt: 1})
+      expect(createWorkflowDispatch).not.toHaveBeenCalled()
+      expect(createComment).not.toHaveBeenCalled()
+      expect(updateComment).not.toHaveBeenCalled()
+      expect(statuses).toStrictEqual(['pending'])
+    })
   })
 
   it('bails without dispatching when no marker exists and no decomposition checklist is found', async () => {
@@ -2164,7 +2189,7 @@ describe('runDispatch — marker comment upsert (no comment spam)', () => {
     // Marker comment already exists (decomposition committed it) — the seeded
     // comment id is the single marker comment every subsequent write targets.
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
     const markerCommentId = comments.at(-1)?.id
 
@@ -2224,7 +2249,7 @@ describe('runDispatch — marker comment upsert (no comment spam)', () => {
     const state: GoalState = {goal: 'goal-1', items: [item], markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
     const seededCommentId = comments.at(-1)?.id
 
@@ -2284,7 +2309,7 @@ describe('runDispatch — fingerprint halt on mid-loop edit', () => {
     const state: GoalState = {goal: 'goal-1', items, markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     // Simulate a human edit landing mid-loop: after item-1's own three marker
@@ -2354,7 +2379,7 @@ describe('runDispatch — blocked target dispatches the rest', () => {
     const state: GoalState = {goal: 'goal-1', items, markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
@@ -2395,7 +2420,7 @@ describe('runDispatch — malformed cross_repo_receipts fails closed before disp
     const state: GoalState = {goal: 'goal-1', items: [item], markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
@@ -2432,7 +2457,7 @@ describe('runDispatch — CAS mismatch defers', () => {
     const state: GoalState = {goal: 'goal-1', items: [item], approvalFingerprint: fingerprint, markerHash: ''}
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     // Every read returns a marker with a freshly rotated (unpredictable) hash,
@@ -2449,7 +2474,7 @@ describe('runDispatch — CAS mismatch defers', () => {
       }
       return {
         data: [
-          {id: 1, body: decomposition, user: {login: 'marcusrbrown'}},
+          {id: 1, body: decomposition, user: {login: 'fro-bot'}},
           {id: 2, body: buildMarkerComment(spinning), user: {login: 'fro-bot'}},
         ],
       }
@@ -3392,7 +3417,7 @@ describe('counts-only leak check', () => {
     const decomposition = '- [ ] fro-bot/agent: super secret prompt text'
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     const result = await runDispatch({
@@ -3496,7 +3521,7 @@ describe('the same-target guard reads another goal as the tracker does, not as i
     }
     const listForRepo = vi.fn(async () => ({data: [{number: 42}, {number: 99}]}))
     const {octokit, comments} = mockOctokit({listForRepo})
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, {goal: 'new', items: [fresh], markerHash: ''})
     const routed = {
       ...octokit,
@@ -3788,7 +3813,7 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
       markerHash: '',
     }
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
@@ -3838,7 +3863,7 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
     }
 
     const {octokit, comments} = mockOctokit()
-    comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push({id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, state)
 
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
@@ -3997,7 +4022,7 @@ describe('CLI wiring — real collaborators, not stubs', () => {
       }
       const decomposition = '- [ ] fro-bot/agent: do the thing'
       const {octokit, comments} = mockOctokit()
-      comments.push({id: 1, body: decomposition, login: 'marcusrbrown'})
+      comments.push({id: 1, body: decomposition, login: 'fro-bot'})
       seedMarkerComment(comments, state)
 
       const getWorkflowRun = vi.fn(async () => ({data: {status: null, conclusion: null}}))
@@ -4718,7 +4743,7 @@ describe('goal comments past the first page', () => {
       status: 'pending',
     }
     const {octokit, comments} = mockOctokit()
-    comments.push(...chatter(), {id: 1, body: decomposition, login: 'marcusrbrown'})
+    comments.push(...chatter(), {id: 1, body: decomposition, login: 'fro-bot'})
     seedMarkerComment(comments, {goal: 'goal-1', items: [item], markerHash: ''})
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 

@@ -80,7 +80,7 @@ function approvedGoal(): {comments: Comment[]; items: DispatchItem[]} {
   }
   return {
     comments: [
-      {id: 1, body: DECOMPOSITION, login: 'marcusrbrown'},
+      {id: 1, body: DECOMPOSITION, login: 'fro-bot'},
       {id: 2, body: buildMarkerComment(state), login: 'fro-bot'},
     ],
     items,
@@ -350,7 +350,7 @@ describe('an intent item stays intent and keeps holding its target', () => {
       markerHash: '',
     }
     const comments: Comment[] = [
-      {id: 1, body: DECOMPOSITION, login: 'marcusrbrown'},
+      {id: 1, body: DECOMPOSITION, login: 'fro-bot'},
       {id: 2, body: buildMarkerComment(state), login: 'fro-bot'},
     ]
     const {octokit, written} = fakeOctokit(comments)
