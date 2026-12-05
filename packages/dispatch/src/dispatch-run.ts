@@ -356,7 +356,11 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     marker = serializedSeed
   }
 
-  const prompts = extractItemPrompts(comments.map(comment => comment.body).join('\n'))
+  // Per comment: a joined thread exposes only the oldest checklist's `cross-repo-items` region.
+  const prompts = new Map<string, string>()
+  for (const comment of comments) {
+    for (const [hash, prompt] of extractItemPrompts(comment.body)) prompts.set(hash, prompt)
+  }
 
   const registry = await input.loadRegistry()
   const registryByKey = new Map<string, GateEntry>()

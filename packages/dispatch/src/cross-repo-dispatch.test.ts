@@ -1918,6 +1918,106 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
     }
   })
 
+  it('dispatches the revised prompt when a later checklist comment revises an earlier one (both in delimited regions)', async () => {
+    const target = {owner: 'fro-bot', name: 'agent'}
+    const regionComment = (prompt: string): string =>
+      [
+        'Decomposition for this goal.',
+        '<!-- fro-bot:cross-repo-items:start -->',
+        makeDecompositionBody([{...target, prompt}]),
+        '<!-- fro-bot:cross-repo-items:end -->',
+      ].join('\n')
+
+    // The original checklist, then the revised one the bot posted after an operator revision request.
+    const {octokit, comments} = mockOctokit({
+      comments: [
+        {id: 1, body: regionComment('original prompt: do the first thing'), login: 'fro-bot'},
+        {id: 2, body: 'revising as asked', login: 'fro-bot'},
+        {id: 3, body: regionComment('revised prompt: do the second thing'), login: 'fro-bot'},
+      ],
+    })
+
+    const createWorkflowDispatch = vi.fn(
+      async (_params: {
+        owner: string
+        repo: string
+        workflow_id: string
+        ref: string
+        inputs: {prompt: string}
+      }) => ({}),
+    )
+
+    const result = await runDispatch({
+      octokit,
+      event: makeLabeledEvent(),
+      repo: REPO,
+      approveLabel: 'dispatch-approved',
+      loadRegistry: async () => [gateEntryFor(target)],
+      loadOtherOpenGoalMarkers: async () => [],
+      createWorkflowDispatch: async params => {
+        await createWorkflowDispatch(params)
+      },
+      nonceSource: () => 'nonce-1',
+    })
+
+    expect(result.counts).toMatchObject({dispatched: 1, skippedUnsafePrompt: 0})
+    expect(createWorkflowDispatch).toHaveBeenCalledOnce()
+    const dispatched = createWorkflowDispatch.mock.calls[0]?.[0]
+    expect(dispatched?.inputs.prompt).toContain('revised prompt: do the second thing')
+    expect(dispatched?.inputs.prompt).not.toContain('original prompt')
+
+    const marker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    expect(marker?.state.items.map(item => item.status)).toStrictEqual(['dispatched'])
+  })
+
+  it('re-dispatches a pending item whose marker was seeded from the revised checklist, when the label is reapplied', async () => {
+    const target = {owner: 'fro-bot', name: 'agent'}
+    const regionComment = (prompt: string): string =>
+      [
+        '<!-- fro-bot:cross-repo-items:start -->',
+        makeDecompositionBody([{...target, prompt}]),
+        '<!-- fro-bot:cross-repo-items:end -->',
+      ].join('\n')
+    const revised = regionComment('revised prompt: do the second thing')
+    const item = parseDecomposition(revised).items[0]
+    if (item === undefined) throw new Error('fixture checklist did not parse')
+
+    const {octokit, comments} = mockOctokit({
+      comments: [{id: 1, body: regionComment('original prompt: do the first thing'), login: 'fro-bot'}],
+    })
+    comments.push({id: 2, body: revised, login: 'fro-bot'})
+    // What the earlier run that skipped the item left behind: a marker with the item still pending.
+    seedMarkerComment(comments, {goal: 'issue-42', items: [item], markerHash: ''})
+
+    const createWorkflowDispatch = vi.fn(
+      async (_params: {
+        owner: string
+        repo: string
+        workflow_id: string
+        ref: string
+        inputs: {prompt: string}
+      }) => ({}),
+    )
+
+    const result = await runDispatch({
+      octokit,
+      event: makeLabeledEvent(),
+      repo: REPO,
+      approveLabel: 'dispatch-approved',
+      loadRegistry: async () => [gateEntryFor(target)],
+      loadOtherOpenGoalMarkers: async () => [],
+      createWorkflowDispatch: async params => {
+        await createWorkflowDispatch(params)
+      },
+      nonceSource: () => 'nonce-1',
+    })
+
+    expect(result.counts).toMatchObject({dispatched: 1, skippedUnsafePrompt: 0})
+    expect(createWorkflowDispatch.mock.calls[0]?.[0]?.inputs.prompt).toContain('revised prompt: do the second thing')
+    const marker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    expect(marker?.state.items.map(i => i.status)).toStrictEqual(['dispatched'])
+  })
+
   it('bails without dispatching when no marker exists and no decomposition checklist is found', async () => {
     const {octokit, comments} = mockOctokit()
     // A bot comment exists but it is not a valid decomposition checklist.
