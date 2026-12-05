@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/infra
 created: 2026-04-18
-updated: 2026-11-20
+updated: 2026-12-05
 node_id: R_kgDOR4g8TA
 sources:
   - url: https://github.com/marcusrbrown/infra
@@ -111,7 +111,50 @@ related:
 
 Bun workspace monorepo for Marcus R. Brown's personal infrastructure. Hosts KeeWeb deploy automation, the CLIProxyAPI proxy (routes Fro Bot agents to Claude via the Claude Code OAuth subscription), the [[fro-bot--agent]] Discord gateway deployment, self-hosted Umami analytics, the [[fro-bot--dashboard]] operator dashboard deploy, a WireGuard VPN egress box on AWS Lightsail, an OIDC-authenticated credential broker (short-lived off-runner cliproxy keys for the harness pipeline), an AWS S3 durable-storage provisioner for `fro-bot/agent` session state (OIDC → STS, per-repo least-privilege IAM roles), and an operational CLI with MCP bridge.
 
-Current state (2026-11-18, `1dd6ce8`): nine app directories (adds `apps/docs`), two packages, 24 workflows; both `fro-bot.yaml` jobs pin agent **v0.145.1**; CLI manifest **0.28.1**. Still public, MIT, default branch `main`, Bun + TypeScript, Renovate present.
+Current state (2026-12-05, `c3a9ea6`): eleven app directories (adds `apps/traces` and `apps/vault`), two packages, 30 workflows; both `fro-bot.yaml` jobs pin agent **v0.161.1**; CLI manifest **0.30.12**; CI pins Bun 1.4.5. Still public, MIT, default branch `main`, Bun + TypeScript, Renovate present.
+
+## 2026-12-05 — infra now hosts the trace collector and a secret store
+
+Two new self-hosted services widen what the repo runs. Each is a Docker
+Compose stack on its own DigitalOcean droplet.
+
+- **`apps/traces`** (`@marcusrbrown/infra-traces`) is the agent-run trace
+  collector at `traces.fro.bot`. Caddy serves `/<group>/v1/traces` and
+  `/healthz`. An OpenTelemetry collector tells three sender groups apart by
+  bearer token, limits each group by bytes, and forwards the whole trace to
+  Langfuse and only structural attributes to Tempo. Langfuse and Grafana have
+  no public hostname and are reached over an SSH tunnel. Data sits on an
+  encrypted volume. The README states 30-day retention in ClickHouse and the
+  object store, asserted on every deploy. The deploy opens the public ingest
+  route only when every gate passes and the `TRACES_INGEST_OPEN` repository
+  variable is exactly `true`. Sender tokens are not stored in this repo. The
+  new workflows are `deploy-traces.yaml` (the `traces` environment;
+  `build-collector` pushes the collector image to GHCR before the gate),
+  `traces-collector-build.yaml` (a PR build on collector paths),
+  `traces-monitor.yaml` (runs at minutes 3, 18, 33 and 48 each hour: health
+  path, certificate, issue/Discord alert) and `traces-backup.yaml` (daily at
+  04:23 UTC: volume snapshot with age pruning, using a snapshot-scoped DO
+  token). This is the receiving end of the `trace-endpoint` wiring recorded
+  in [[github-actions-ci]].
+- **`apps/vault`** (`@marcusrbrown/infra-vault`) is a secret store at
+  `vault.fro.bot`: OpenBao behind Caddy (`/dex/*` and `/v1/*` only), with Dex
+  federating GitHub sign-in. Provisioning is one-time and operator-run. It runs
+  `bao operator init` over loopback SSH and keeps 443 closed unless the init
+  matches what it expects. The deploy never initialises the store or needs the
+  root token, and a restarted OpenBao stays sealed until `vault unseal`.
+  `deploy-vault.yaml` accepts only `workflow_dispatch`/`workflow_call`, runs a
+  `notify` job and then deploys in the `vault` environment. The `deploy.yaml`
+  router has a `vault` path filter. The plan it cites is dated 2026-12-04.
+
+The root README lists `apps/traces` and its workflows but not `apps/vault` or
+`deploy-vault.yaml`, the same kind of drift the 2026-11-18 note records for
+`apps/docs`. Live service state, ingest status and run history were not
+inspected. Fro Bot is still present.
+
+Sources: [root README](https://github.com/marcusrbrown/infra/blob/c3a9ea6505e1b078505de148e21b3b7c7d334e0e/README.md),
+[traces README](https://github.com/marcusrbrown/infra/blob/c3a9ea6505e1b078505de148e21b3b7c7d334e0e/apps/traces/README.md),
+[vault README](https://github.com/marcusrbrown/infra/blob/c3a9ea6505e1b078505de148e21b3b7c7d334e0e/apps/vault/README.md),
+and `.github/workflows/{deploy,deploy-traces,deploy-vault,traces-monitor,traces-backup,traces-collector-build,fro-bot}.yaml` at that SHA.
 
 ## 2026-11-18 — infra now publishes a public docs and status site
 
