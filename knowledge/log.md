@@ -11699,3 +11699,13 @@ listings, and the two changed workflow files. The corrections context was
 empty.
 
 Sources: https://github.com/marcusrbrown/Presentations
+
+## [2026-12-05 14:27] ingest | repo:marcusrbrown/ha-config
+
+Surveyed marcusrbrown/ha-config and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/ha-config at `243b9109611be7bab785919369618a8b7b073139` (2026-12-04, #959). Reads were limited to repository metadata, the root, `docs/` and workflow directory listings, the recursive tree listing, `docs/readme.md`, `requirements.txt`, `mise.toml` and the three workflow files. The corrections context was empty.
+
+Nothing material changed: default branch `main`, public, not archived, the same three workflows (`ci.yaml`, `renovate.yaml`, `update-repo-settings.yaml`), Renovate through the `bfra-me/.github` reusable workflow, the MIT declaration in `docs/readme.md` with no root README or LICENSE, and the Home Assistant config purpose. The tree is still 2,200 blobs, 74 trees and one gitlink. `requirements.txt`, `mise.toml` (pre-commit 4.7.0), Prettier 3.10.1 and the malformed `.HA_VERSION` output write are unchanged. Following the repeat-survey rules, in [[marcusrbrown--ha-config]] I changed the "Last push" line in place and added one short current-state line near the top for facts stated only in dated sections: `bfra-me/.github` v4.43.0 → v4.46.0 (`7eb1754a`), `esphome` gitlink → `a5bb075b`, Remark digest → `57d5b02f…`. Bumped `updated`. No dated section, no `sources` entry, no topic pages changed. Fro Bot is still absent; the page already says so.
+
+Sources: https://github.com/marcusrbrown/ha-config

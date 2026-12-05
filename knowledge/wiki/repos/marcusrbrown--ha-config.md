@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/ha-config
 created: 2025-06-18
-updated: 2026-11-18
+updated: 2026-12-05
 node_id: R_kgDOJ_bMaQ
 sources:
   - url: https://github.com/marcusrbrown/ha-config
@@ -75,6 +75,8 @@ related:
 # marcusrbrown/ha-config
 
 Marcus R. Brown's [[home-assistant]] configuration repository. Public, version-controlled Home Assistant setup with CI validation, custom components, and ESPHome device management via git submodule.
+
+Current state (2026-12-05, `main` at `243b9109`): both reusable workflows pin `bfra-me/.github` **v4.46.0** (`7eb1754a`), the `esphome` gitlink records `a5bb075b`, and the Remark image digest is `57d5b02f…`; the dated snapshots below keep their earlier values.
 
 ## Overview
 
@@ -204,7 +206,7 @@ The older claims below should not be read as October runtime measurements.
 
 - **Purpose:** Version-controlled Home Assistant configuration
 - **Default branch:** `main`
-- **Last push:** 2026-11-16T12:47:09Z (`9480611`, `chore(deps): update marcusrbrown/renovate-config preset to v5.2.17` (#950))
+- **Last push:** 2026-12-04T08:38:09Z (`243b910`, `chore(deps): update bfra-me/.github to v4.46.0` (#959))
 - **Created:** 2023-07-25
 - **`node_id`:** `R_kgDOJ_bMaQ` (repo id `670485609`)
 - **Tree (2026-09-21):** 2,200 blobs / 74 trees / 1 submodule. 11 packages, 10 custom components, 3 workflows — the same shape as the 2025-06 survey. `custom_components/` alone is 2,125 of the 2,200 blobs (**96.6%**): by file count this is a vendored-integrations repo with a Home Assistant config attached. No root `README.md`, no `LICENSE` (first time recorded).
