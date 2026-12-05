@@ -595,7 +595,13 @@ describe('cross-repo-dispatch track (bun, cross-repo-dispatch.yaml: argv `track`
   }
 
   const receipt = (nonce: string) =>
-    buildResultMarker({correlationId: CORRELATION, nonce, status: 'success', summary: 'Done.'})
+    buildResultMarker({
+      correlationId: CORRELATION,
+      nonce,
+      status: 'success',
+      summary: 'Done.',
+      pr: 'https://github.com/fro-bot/agent/pull/1',
+    })
 
   it('with no open goals it writes all ten counts as zero and nothing else', async () => {
     const cwd = checkout({'metadata/repos.yaml': REPOS_YAML})

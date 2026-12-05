@@ -53,6 +53,8 @@ function receipt(overrides: {
       nonce: overrides.nonce,
       status: overrides.status ?? 'success',
       summary: overrides.summary ?? 'SECRET-SUMMARY',
+      // A `success` completes an item only with a pull request on its target (`fro-bot/dashboard` here).
+      pr: 'https://github.com/fro-bot/dashboard/pull/1',
     }),
   }
 }

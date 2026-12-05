@@ -46,10 +46,13 @@ import {
   buildResultMarker,
   extractItemPrompts,
   hashNonce,
+  itemOutcomeForReceipt,
+  linksDeliveredPullRequest,
   parseDecomposition,
   parseResult,
   repairJsonStringEscapes,
   resolveReceipts,
+  settleItem,
   withReceiptDeadline,
 } from './dispatch-receipts.ts'
 import {readLatestMarker, runDispatch, runTrack} from './dispatch-run.ts'
@@ -366,12 +369,19 @@ describe('parseDecomposition', () => {
   })
 })
 
+/** A pull request URL on `target`: the link a `success` receipt carries to count as delivered. */
+function prUrlFor(target: DispatchTarget): string {
+  return `https://github.com/${target.owner}/${target.name}/pull/1`
+}
+
 function makeReceipt(overrides: Partial<CrossRepoResult> = {}): CrossRepoResult {
   return {
     correlationId: 'abc123correlation',
     nonce: 'raw-nonce-value-1234567890',
     status: 'success',
     summary: 'did the thing',
+    // A `success` completes an item only with a pull request on its target; most fixtures target `fro-bot/agent` (`TARGET_A`).
+    pr: 'https://github.com/fro-bot/agent/pull/1',
     ...overrides,
   }
 }
@@ -406,7 +416,7 @@ describe('buildResultMarker / parseResult round-trip', () => {
   })
 
   it('omits pr from the parsed result when the receipt has none', () => {
-    const outcome = parseResult(buildResultMarker(makeReceipt()))
+    const outcome = parseResult(buildResultMarker(makeReceipt({pr: undefined})))
     expect(outcome.ok).toBe(true)
     expect(outcome.result?.pr).toBeUndefined()
   })
@@ -460,6 +470,7 @@ describe('buildResultMarker / parseResult round-trip', () => {
       nonce: receipt.nonce,
       status: receipt.status,
       summary: receipt.summary,
+      pr: receipt.pr,
     })} -->`
     const body = `Some prose.\n${marker}\nMore prose.`
     const outcome = parseResult(body)
@@ -3561,7 +3572,7 @@ describe('the same-target guard reads another goal as the tracker does, not as i
   const receiptFrom = (status: CrossRepoResult['status'], id = 5): MockComment => ({
     id,
     login: 'fro-bot',
-    body: buildResultMarker({correlationId: 'corr-old', nonce: NONCE, status, summary: 'x'}),
+    body: buildResultMarker({correlationId: 'corr-old', nonce: NONCE, status, summary: 'x', pr: prUrlFor(TARGET_A)}),
   })
   const goalComments = (item: DispatchItem, ...extra: MockComment[]): MockComment[] => [
     {id: 1, login: 'fro-bot', body: buildMarkerComment({goal: 'old', items: [item], markerHash: ''})},
@@ -4241,6 +4252,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
             nonce: nonce as string,
             status: 'success',
             summary: `Confirmed README H1 for ${target.name}.`,
+            pr: prUrlFor(target),
           }),
         })
       }
@@ -4393,6 +4405,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
             nonce: nonce as string,
             status: 'success',
             summary: `Confirmed README H1 for ${target.name}.`,
+            pr: prUrlFor(target),
           }),
         })
       }
@@ -4442,7 +4455,9 @@ describe('golden path — real production composition (runDispatchCli then runTr
       const goalUnconfirmed = makeOpenGoal({goal: 'g-early', items: [unconfirmedItem], markerHash: ''})
       const {octokit: octokit1, comments: comments1} = mockOctokitForGoal(goalUnconfirmed, {
         comments: [
-          makeReceiptComment(makeReceipt({correlationId: 'corr-early-golden', nonce: RAW, status: 'success'})),
+          makeReceiptComment(
+            makeReceipt({correlationId: 'corr-early-golden', nonce: RAW, status: 'success', pr: prUrlFor(target)}),
+          ),
         ],
         listForRepo: vi.fn(async () => ({data: [{number: goalUnconfirmed.issueNumber}]})),
       })
@@ -4457,7 +4472,9 @@ describe('golden path — real production composition (runDispatchCli then runTr
       const goalConfirmed = makeOpenGoal({goal: 'g-early', items: [confirmedItem], markerHash: ''})
       const {octokit: octokit2, comments: comments2} = mockOctokitForGoal(goalConfirmed, {
         comments: [
-          makeReceiptComment(makeReceipt({correlationId: 'corr-early-golden', nonce: RAW, status: 'success'})),
+          makeReceiptComment(
+            makeReceipt({correlationId: 'corr-early-golden', nonce: RAW, status: 'success', pr: prUrlFor(target)}),
+          ),
         ],
         listForRepo: vi.fn(async () => ({data: [{number: goalConfirmed.issueNumber}]})),
       })
@@ -4539,7 +4556,11 @@ describe('golden path — real production composition (runDispatchCli then runTr
     }
     const goalIssue = makeOpenGoal({goal: 'g-late-clear', items: [item], markerHash: ''})
     const {octokit, comments} = mockOctokitForGoal(goalIssue, {
-      comments: [makeReceiptComment(makeReceipt({correlationId: 'c-late-clear', nonce: rawNonce, status: 'success'}))],
+      comments: [
+        makeReceiptComment(
+          makeReceipt({correlationId: 'c-late-clear', nonce: rawNonce, status: 'success', pr: prUrlFor(target)}),
+        ),
+      ],
     })
 
     const result = await runTrack({
@@ -4614,7 +4635,12 @@ describe('runTrack — production fixture regression (#3652: five targets, two w
       comments: [
         ...acceptedTargets.map(target =>
           makeReceiptComment(
-            makeReceipt({correlationId: `corr-${target.name}`, nonce: `${RAW}-${target.name}`, status: 'success'}),
+            makeReceipt({
+              correlationId: `corr-${target.name}`,
+              nonce: `${RAW}-${target.name}`,
+              status: 'success',
+              pr: prUrlFor(target),
+            }),
           ),
         ),
         {
@@ -4908,10 +4934,156 @@ describe('runTrack — receipt status mapping and the receipt SLA (characterizat
   })
 })
 
+// ─── A success receipt completes an item only when it links the delivered change ───
+
+describe('a success receipt completes the item only when it links a pull request on the item target', () => {
+  const PR = prUrlFor(TARGET_A)
+  const receiptsOf = (...receipts: CrossRepoResult[]): TrackerComment[] =>
+    receipts.map(receipt => ({author: {login: 'fro-bot'}, body: buildResultMarker(receipt)}))
+  const linkless = (overrides: Partial<CrossRepoResult> = {}) =>
+    makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr: undefined, ...overrides})
+
+  it('completes the item when the receipt links a pull request on its target', async () => {
+    const {written, result} = await track(
+      [pinnedItem()],
+      [makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr: PR})],
+      EPOCH + HOUR_MS,
+    )
+    expect(written[0]?.status).toBe('completed')
+    expect(result.counts.goalsClosed).toBe(1)
+  })
+
+  it('ends a success that links nothing as failed, in runTrack and in settleItem, before and after the marker write', async () => {
+    const item = pinnedItem()
+    const comments = receiptsOf(linkless())
+
+    // Before the marker write: settleItem reads the receipt over the dispatched marker.
+    expect(settleItem(item, comments, EPOCH + HOUR_MS).status).toBe('failed')
+
+    const {written, result} = await track([item], [linkless()], EPOCH + HOUR_MS)
+    expect(written[0]?.status).toBe('failed')
+    expect(written[0]?.needsAttentionReason).toBeUndefined()
+    expect(result.counts.itemsFailed).toBe(1)
+    expect(result.counts.itemsCompleted).toBe(0)
+    expect(result.counts.itemsNeedsAttention).toBe(0)
+
+    // After the marker write: the terminal item is read as it was written.
+    const after = written[0] as DispatchItem
+    expect(settleItem(after, comments, EPOCH + HOUR_MS)).toBe(after)
+  })
+
+  it.each([
+    ['a pull request on another repository', 'https://github.com/fro-bot/other/pull/1'],
+    ['a pull request under another owner', 'https://github.com/marcusrbrown/agent/pull/1'],
+    ['a commit URL, which is not parsed anywhere', 'https://github.com/fro-bot/agent/commit/0123456789abcdef'],
+    ['an issue URL', 'https://github.com/fro-bot/agent/issues/1'],
+    ['a pull request URL with a path after the number', 'https://github.com/fro-bot/agent/pull/1/files'],
+    ['a pull request URL over http', 'http://github.com/fro-bot/agent/pull/1'],
+    ['a pull request number that is not a number', 'https://github.com/fro-bot/agent/pull/abc'],
+    ['a lookalike host', 'https://github.com.evil.example/fro-bot/agent/pull/1'],
+    ['the empty string', ''],
+    ['prose', 'opened a PR, trust me'],
+  ])('ends a success that links %s as failed in both readers', async (_name, pr) => {
+    const receipt = makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr})
+    const {written, result} = await track([pinnedItem()], [receipt], EPOCH + HOUR_MS)
+    expect(written[0]?.status).toBe('failed')
+    expect(result.counts.itemsCompleted).toBe(0)
+    expect(settleItem(pinnedItem(), receiptsOf(receipt), EPOCH + HOUR_MS).status).toBe('failed')
+  })
+
+  it('consumes the receipt like any terminal one: a second receipt under the same nonce is not accepted', async () => {
+    const later = [
+      makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr: PR}),
+      makeReceipt({correlationId: 'c1', nonce: RAW, status: 'noop'}),
+    ]
+    for (const second of later) {
+      const receipts = [linkless(), second]
+      const {written} = await track([pinnedItem()], receipts, EPOCH + HOUR_MS)
+      expect(written[0]?.status).toBe('failed')
+      expect(settleItem(pinnedItem(), receiptsOf(...receipts), EPOCH + HOUR_MS).status).toBe('failed')
+      expect(resolveReceipts([pinnedItem()], receiptsOf(...receipts)).get('item-1')?.terminal).toBe('success')
+    }
+  })
+
+  it('compares the owner and repository without regard to case, as GitHub does', async () => {
+    const {written} = await track(
+      [pinnedItem()],
+      [
+        makeReceipt({
+          correlationId: 'c1',
+          nonce: RAW,
+          status: 'success',
+          pr: 'https://github.com/Fro-Bot/AGENT/pull/12',
+        }),
+      ],
+      EPOCH + HOUR_MS,
+    )
+    expect(written[0]?.status).toBe('completed')
+  })
+
+  it('leaves noop as it was: it completes the item with no link, in both readers', async () => {
+    const receipt = makeReceipt({correlationId: 'c1', nonce: RAW, status: 'noop', pr: undefined})
+    const {written} = await track([pinnedItem()], [receipt], EPOCH + HOUR_MS)
+    expect(written[0]?.status).toBe('completed')
+    expect(settleItem(pinnedItem(), receiptsOf(receipt), EPOCH + HOUR_MS).status).toBe('completed')
+  })
+
+  it('itemOutcomeForReceipt is the one mapping: success needs a link on the target, nothing else changes', () => {
+    expect(itemOutcomeForReceipt({status: 'success', pr: PR}, TARGET_A)).toStrictEqual({status: 'completed'})
+    expect(itemOutcomeForReceipt({status: 'success'}, TARGET_A)).toStrictEqual({status: 'failed'})
+    expect(itemOutcomeForReceipt({status: 'success', pr: PR}, {owner: 'fro-bot', name: 'wiki'})).toStrictEqual({
+      status: 'failed',
+    })
+    expect(itemOutcomeForReceipt({status: 'noop'}, TARGET_A)).toStrictEqual({status: 'completed'})
+    expect(itemOutcomeForReceipt({status: 'failed'}, TARGET_A)).toStrictEqual({status: 'failed'})
+    expect(itemOutcomeForReceipt({status: 'declined'}, TARGET_A)).toStrictEqual({
+      status: 'blocked',
+      blockedReason: 'declined',
+    })
+  })
+
+  it('linksDeliveredPullRequest accepts only an https pull request URL on the target', () => {
+    expect(linksDeliveredPullRequest(PR, TARGET_A)).toBe(true)
+    expect(linksDeliveredPullRequest('https://github.com/fro-bot/agent/pull/0', TARGET_A)).toBe(false)
+    expect(linksDeliveredPullRequest(undefined, TARGET_A)).toBe(false)
+    expect(linksDeliveredPullRequest(PR, {owner: 'fro-bot', name: 'wiki'})).toBe(false)
+  })
+
+  it('the dispatch prompt tells the worker that success needs the pull request URL, and to report failed otherwise', () => {
+    const prompt = buildDispatchPrompt({
+      itemPrompt: 'do it',
+      correlationId: 'c'.repeat(20),
+      rawNonce: 'n'.repeat(43),
+      coordinationIssue: {owner: 'fro-bot', repo: '.github', number: 50},
+    })
+    const flat = prompt.replaceAll(/\s+/gu, ' ')
+    expect(flat).toContain('Use status `success` only for a delivered change')
+    expect(flat).toContain('read the pull request back from the remote (e.g. `gh pr view <url> --json url,state`)')
+    expect(flat).toContain('put its URL, in the target repository, in `pr`')
+    expect(flat).toContain('A `success` without it does not complete the item')
+    expect(flat).toMatch(/could not be delivered .*post status `failed` and say why/u)
+  })
+
+  it('the dispatch prompt names a repository only when this run saw it PUBLIC, and never a private one', () => {
+    const prompt = buildDispatchPrompt({
+      itemPrompt: 'do it',
+      correlationId: 'c'.repeat(20),
+      rawNonce: 'n'.repeat(43),
+      coordinationIssue: {owner: 'fro-bot', repo: '.github', number: 50},
+    })
+    const flat = prompt.replaceAll(/\s+/gu, ' ')
+    expect(flat).toContain(
+      'never name, describe or quote a private repository, or content read from one (trace content included)',
+    )
+    expect(flat).toContain('in a PR, commit, receipt or run output')
+    expect(flat).toContain('only if `gh repo view <owner/repo> --json visibility` returned PUBLIC in this run')
+  })
+})
+
 // ─── A worker may decline or counter the ask (R15) ───
 
 /** Length of `buildDispatchPrompt` with an empty item prompt, a 20-char correlation id, a 43-char nonce and fro-bot/.github#50. */
-const PROMPT_OVERHEAD = 1952
+const PROMPT_OVERHEAD = 2595
 
 describe('a declined or countered receipt ends the dispatch attempt', () => {
   const declined = (overrides: Partial<CrossRepoResult> = {}) =>

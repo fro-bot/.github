@@ -254,7 +254,8 @@ export interface CoordinationIssueRef {
 /**
  * Build the receipt-carrying dispatch prompt: the item's prompt text plus a
  * machine-contract block with the correlation id, the raw nonce, the
- * coordination issue as structured fields + canonical URL, literal `success`
+ * coordination issue as structured fields + canonical URL, the rule that `success` needs the delivering pull request URL
+ * read back from the remote (else `failed`), the public-only naming rule, literal `success`
  * and `noop` receipt examples, the `declined` and `countered` answers, the mandatory-receipt rule, and a self-validate
  * step. The raw nonce is delivered ONLY here, never in the public marker;
  * callers must never log the return value verbatim.
@@ -305,6 +306,15 @@ export function buildDispatchPrompt(input: {
     'RULE: You MUST post a completion receipt comment to the coordination issue above',
     'when you finish this work — even if the outcome is a no-op (nothing needed changing).',
     'A missing receipt is treated as a failure to report, not success.',
+    '',
+    'Use status `success` only for a delivered change. Before posting it, read the pull request back from the remote',
+    '(e.g. `gh pr view <url> --json url,state`) and put its URL, in the target repository, in `pr`. A `success`',
+    'without it does not complete the item. If the change could not be delivered (no pull request, or your working',
+    'tree was discarded), post status `failed` and say why.',
+    '',
+    'Public only: never name, describe or quote a private repository, or content read from one (trace content',
+    'included), in a PR, commit, receipt or run output. Name a repository only if `gh repo view <owner/repo> --json',
+    'visibility` returned PUBLIC in this run.',
     '',
     'Example receipt for a successful change:',
     successExample,

@@ -1871,7 +1871,13 @@ describe('a revised ask after a decline or a missing receipt', () => {
   ): GoalComment => ({
     id,
     author: 'fro-bot',
-    body: buildResultMarker({correlationId: CORRELATION, nonce: NONCE, status: blockedReason, summary: 'no'}),
+    body: buildResultMarker({
+      correlationId: CORRELATION,
+      nonce: NONCE,
+      status: blockedReason,
+      summary: 'no',
+      pr: `https://github.com/${dashboard.nameWithOwner}/pull/1`,
+    }),
     ...(at === null ? {} : {at}),
   })
   const receiptOf = (changes: Record<string, unknown>, at: number | null): GoalComment[] =>
@@ -2500,15 +2506,28 @@ describe('a revised ask after a decline or a missing receipt', () => {
       expect(partOf(failed)).toMatchObject({state: 'failed'})
     })
 
-    it.each(['declined', 'countered', 'success', 'noop', 'failed'] as const)(
+    /** An authentic `success` whose receipt carries no `pr`: dispatch reads it as `failed`, since nothing was delivered. */
+    const linklessSuccess = (at: number): GoalComment => ({
+      ...receiptFor('success', at),
+      body: buildResultMarker({correlationId: CORRELATION, nonce: NONCE, status: 'success', summary: 'no'}),
+    })
+
+    it.each([
+      ['declined', 'declined', receiptFor('declined', RECEIPT_AT)],
+      ['countered', 'countered', receiptFor('countered', RECEIPT_AT)],
+      ['success', 'completed', receiptFor('success', RECEIPT_AT)],
+      ['noop', 'completed', receiptFor('noop', RECEIPT_AT)],
+      ['failed', 'failed', receiptFor('failed', RECEIPT_AT)],
+      ['link-less success', 'failed', linklessSuccess(RECEIPT_AT)],
+    ] as const)(
       'derives the same status as dispatch track from the same comments, with a %s receipt on the second page of 100',
-      async status => {
+      async (_name, expected, receipt) => {
         const chatter = Array.from({length: 120}, (_, index) => ({
           id: 1000 + index,
           author: 'someone',
           body: `ordinary comment ${index}`,
         }))
-        const state = withMarker({}, ...chatter, receiptFor(status, RECEIPT_AT))
+        const state = withMarker({}, ...chatter, receipt)
         const listed = [...(state.comments?.[50] as GoalComment[])]
 
         // Track: a fake client that pages like GitHub (30 a page unless asked for more) over the same comments.
@@ -2556,8 +2575,10 @@ describe('a revised ask after a decline or a missing receipt', () => {
         const item = written.items[0]
         const trackState = item?.status === 'blocked' ? item.blockedReason : item?.status
 
+        // The marker still holds the item dispatched; the rollout reader and track both read the receipt.
+        expect(lagging).not.toHaveProperty('status')
         expect(partOf(stateOf(state))).toMatchObject({state: trackState})
-        expect(trackState).not.toBe('dispatched')
+        expect(trackState).toBe(expected)
       },
     )
 

@@ -797,7 +797,7 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
 
       const resolution = receiptResolutions.get(item.id)
       if (resolution?.terminal !== undefined) {
-        const outcome = itemOutcomeForReceipt(resolution.terminal)
+        const outcome = itemOutcomeForReceipt({status: resolution.terminal, pr: resolution.pr}, item.target)
         return {
           ...item,
           status: outcome.status,

@@ -684,6 +684,10 @@ type RevisionVerdict =
  * told. Only with no authentic receipt does the marker decide: an item `needs-attention` has no recorded transition
  * time, so it is the earliest moment it could have been so, its dispatch epoch and the 24h receipt SLA; a `blocked`
  * item with a reason but no receipt to time it cannot be told. Anything else has not ended.
+ *
+ * A `success` that links no pull request on the repo is read as `failed` (`itemOutcomeForReceipt`), so it is answered like
+ * any `failed` receipt: a failed part is not eligible for `revise`, which takes only a decline, a counter or a missing
+ * receipt, and nothing here recovers it. A fresh goal is the recovery only for a standalone dispatch goal.
  */
 function attemptEndedAt(item: DispatchItem, comments: readonly GoalComment[]): number | undefined {
   const answerable =

@@ -13,6 +13,7 @@ import {
   type CrossRepoResult,
   type DecompositionResult,
   type DispatchItem,
+  type DispatchTarget,
   type ItemStatus,
   type ParseResultOutcome,
   type ResultStatus,
@@ -464,9 +465,23 @@ export function parseResult(body: string): ParseResultOutcome {
 }
 
 /**
+ * Whether `url` links a pull request on `target`: exactly `https://github.com/<owner>/<repo>/pull/<n>`, with the owner and
+ * repository equal to the target's (GitHub names are case-insensitive) and nothing after the number. A receipt's `pr` is
+ * otherwise any string, so this is the only check that it names a delivered change on the repository that was asked.
+ * Only the pull request form counts: no commit URL is parsed anywhere in the package. Pure.
+ */
+export function linksDeliveredPullRequest(url: string | undefined, target: DispatchTarget): boolean {
+  if (url === undefined) return false
+  const match = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/[1-9]\d*$/.exec(url)
+  if (match === null) return false
+  return match[1]?.toLowerCase() === target.owner.toLowerCase() && match[2]?.toLowerCase() === target.name.toLowerCase()
+}
+
+/**
  * Per-item outcome of applying the three-gate receipt resolver to a single
  * goal's comment stream. `terminal` carries the resolved `ResultStatus` when
- * an authentic receipt won the earliest-wins race; `attentionReason` is set
+ * an authentic receipt won the earliest-wins race, and `pr` is that receipt's `pr` (both are read by
+ * `itemOutcomeForReceipt`, which decides whether a `success` delivered); `attentionReason` is set
  * only when the item has no terminal receipt yet but is flagged
  * `needs-attention` (R9/R9a); `retainedUnconfirmed` marks an authentic
  * receipt seen for an item that is not yet confirmed-dispatched, so the
@@ -475,6 +490,8 @@ export function parseResult(body: string): ParseResultOutcome {
  */
 export interface ReceiptResolution {
   terminal?: ResultStatus
+  /** The `pr` of the receipt `terminal` came from, as the worker posted it. */
+  pr?: string
   attentionReason?: 'no-receipt' | 'unparseable-receipt'
   retainedUnconfirmed?: boolean
 }
@@ -559,7 +576,7 @@ export function resolveReceipts(items: DispatchItem[], comments: TrackerComment[
       continue
     }
 
-    resolutions.set(item.id, {terminal: receipt.status})
+    resolutions.set(item.id, {terminal: receipt.status, ...(receipt.pr === undefined ? {} : {pr: receipt.pr})})
   }
 
   return resolutions
@@ -586,20 +603,28 @@ export function hashNonce(rawNonce: string): string {
 }
 
 /**
- * The item state an authentic receipt status resolves to. Explicit per status, with no default branch, so a new
- * status fails to compile here instead of silently completing the item. `declined` and `countered` end the attempt
+ * The item state an authentic receipt resolves to, the one mapping `runTrack` writes the marker with and `settleItem`
+ * reads it with. Explicit per status, with no default branch, so a new status fails to compile here instead of silently
+ * completing the item. A `success` completes the item only when its `pr` links a pull request on the item's own
+ * `target` (`linksDeliveredPullRequest`); one that does not delivered nothing, so it ends the attempt as terminal
+ * `failed`, consumed like any other terminal receipt (a later receipt under the same nonce changes nothing). A
+ * terminal `failed` item records no reason, so the marker does not say why. `declined` and `countered` end the attempt
  * as terminal `blocked`: the item is neither completed nor left to age into `needs-attention`.
  */
-export function itemOutcomeForReceipt(status: ResultStatus): {status: ItemStatus; blockedReason?: BlockedReason} {
-  switch (status) {
+export function itemOutcomeForReceipt(
+  receipt: {status: ResultStatus; pr?: string},
+  target: DispatchTarget,
+): {status: ItemStatus; blockedReason?: BlockedReason} {
+  switch (receipt.status) {
     case 'success':
+      return {status: linksDeliveredPullRequest(receipt.pr, target) ? 'completed' : 'failed'}
     case 'noop':
       return {status: 'completed'}
     case 'failed':
       return {status: 'failed'}
     case 'declined':
     case 'countered':
-      return {status: 'blocked', blockedReason: status}
+      return {status: 'blocked', blockedReason: receipt.status}
   }
 }
 
@@ -623,7 +648,7 @@ export function withReceiptDeadline(item: DispatchItem, now: number, slaMs: numb
 /**
  * The item as its goal's own comments and the clock say it stands, for a marker that lags them: the earliest authentic
  * receipt (`resolveReceipts`' gates: author, correlation id, nonce hash) gives the status and reason track would write
- * (`itemOutcomeForReceipt`); with none, `withReceiptDeadline`. A terminal item and an `intent` item are never changed. Pure, and nothing is
+ * (`itemOutcomeForReceipt`, which reads a `success` that links no pull request on the item's target as `failed`); with none, `withReceiptDeadline`. A terminal item and an `intent` item are never changed. Pure, and nothing is
  * written: dispatch's approval job and its track job write the marker, and a reader of this function only reads it. It is the one reading the rollout tracker uses for
  * a part and `runDispatch`'s same-target guard uses for another goal's item, so the two cannot disagree about whether
  * an earlier attempt is still in flight.
@@ -632,9 +657,9 @@ export function settleItem(item: DispatchItem, comments: TrackerComment[], now: 
   if (TERMINAL_STATUSES.has(item.status)) return item
   // An `intent` item is never moved by a receipt or by time (as `runTrack` leaves it): it keeps holding its target.
   if (item.status === 'intent') return item
-  const terminal = resolveReceipts([item], comments).get(item.id)?.terminal
-  if (terminal === undefined) return withReceiptDeadline(item, now)
-  const outcome = itemOutcomeForReceipt(terminal)
+  const resolution = resolveReceipts([item], comments).get(item.id)
+  if (resolution?.terminal === undefined) return withReceiptDeadline(item, now)
+  const outcome = itemOutcomeForReceipt({status: resolution.terminal, pr: resolution.pr}, item.target)
   return {
     ...item,
     status: outcome.status,

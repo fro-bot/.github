@@ -14,6 +14,9 @@ import {runDispatch, runTrack, type OpenGoalIssue, type RunDispatchInput, type R
 
 const REPO = {owner: 'fro-bot', repo: '.github'}
 const TARGET = {owner: 'fro-bot', name: 'agent'}
+
+/** The pull request a `success` receipt links: without one on the target it never completes an item. */
+const DELIVERED_PR = 'https://github.com/fro-bot/agent/pull/1'
 const DECOMPOSITION = '- [ ] fro-bot/agent: do the thing'
 
 interface Comment {
@@ -393,7 +396,13 @@ describe('an intent item stays intent and keeps holding its target', () => {
     const CORRELATION = 'c0'.repeat(10)
     const withNonce: DispatchItem = {...intent, nonceHash: hashNonce(NONCE)}
     const malformed = `<!-- fro-bot:cross-repo-result {"correlation_id":"${CORRELATION}","nonce":"x"} -->`
-    const authentic = buildResultMarker({correlationId: CORRELATION, nonce: NONCE, status: 'success', summary: 'Done.'})
+    const authentic = buildResultMarker({
+      correlationId: CORRELATION,
+      nonce: NONCE,
+      status: 'success',
+      summary: 'Done.',
+      pr: DELIVERED_PR,
+    })
 
     it.each([
       ['a malformed receipt', withNonce, malformed],
@@ -603,7 +612,7 @@ describe('track keeps intentAt and runId on every state it writes', () => {
     const {goalIssue, comments} = openGoal([confirmed])
     comments.push({
       id: 2,
-      body: buildResultMarker({correlationId: CORRELATION, nonce: NONCE, status, summary: 'Done.'}),
+      body: buildResultMarker({correlationId: CORRELATION, nonce: NONCE, status, summary: 'Done.', pr: DELIVERED_PR}),
       login: 'fro-bot',
     })
     const {octokit} = fakeOctokit(comments)
@@ -623,7 +632,13 @@ describe('track keeps intentAt and runId on every state it writes', () => {
   })
 
   it('settleItem leaves both on a settled item', () => {
-    const receipt = buildResultMarker({correlationId: CORRELATION, nonce: NONCE, status: 'success', summary: 'Done.'})
+    const receipt = buildResultMarker({
+      correlationId: CORRELATION,
+      nonce: NONCE,
+      status: 'success',
+      summary: 'Done.',
+      pr: DELIVERED_PR,
+    })
 
     expect(settleItem(confirmed, [{author: {login: 'fro-bot'}, body: receipt}], 20)).toMatchObject({
       status: 'completed',
