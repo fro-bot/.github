@@ -23,7 +23,8 @@ on:
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened, review_requested]
   schedule:
-    - cron: '0 0 * * *'
+    # Off the hour: GitHub delays and drops top-of-the-hour schedules under load.
+    - cron: '17 0 * * *'
   workflow_dispatch:
     inputs:
       prompt:
