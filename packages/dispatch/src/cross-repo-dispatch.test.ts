@@ -46,6 +46,7 @@ import {
   buildResultMarker,
   extractItemPrompts,
   hashNonce,
+  itemOutcomeForReceipt,
   linksDeliveredPullRequest,
   parseDecomposition,
   parseResult,
@@ -4939,6 +4940,8 @@ describe('a success receipt completes the item only when it links a pull request
   const PR = prUrlFor(TARGET_A)
   const receiptsOf = (...receipts: CrossRepoResult[]): TrackerComment[] =>
     receipts.map(receipt => ({author: {login: 'fro-bot'}, body: buildResultMarker(receipt)}))
+  const linkless = (overrides: Partial<CrossRepoResult> = {}) =>
+    makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr: undefined, ...overrides})
 
   it('completes the item when the receipt links a pull request on its target', async () => {
     const {written, result} = await track(
@@ -4950,18 +4953,23 @@ describe('a success receipt completes the item only when it links a pull request
     expect(result.counts.goalsClosed).toBe(1)
   })
 
-  it('does not complete the item when the receipt links nothing: it needs attention, with the reason visible, and the goal stays open', async () => {
-    const {written, result, update} = await track(
-      [pinnedItem()],
-      [makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr: undefined})],
-      EPOCH + HOUR_MS,
-    )
-    expect(written[0]?.status).toBe('needs-attention')
-    expect(written[0]?.needsAttentionReason).toBe('unparseable-receipt')
+  it('ends a success that links nothing as failed, in runTrack and in settleItem, before and after the marker write', async () => {
+    const item = pinnedItem()
+    const comments = receiptsOf(linkless())
+
+    // Before the marker write: settleItem reads the receipt over the dispatched marker.
+    expect(settleItem(item, comments, EPOCH + HOUR_MS).status).toBe('failed')
+
+    const {written, result} = await track([item], [linkless()], EPOCH + HOUR_MS)
+    expect(written[0]?.status).toBe('failed')
+    expect(written[0]?.needsAttentionReason).toBeUndefined()
+    expect(result.counts.itemsFailed).toBe(1)
     expect(result.counts.itemsCompleted).toBe(0)
-    expect(result.counts.itemsNeedsAttention).toBe(1)
-    expect(result.counts.goalsClosed).toBe(0)
-    expect(update).not.toHaveBeenCalledWith(expect.objectContaining({state: 'closed'}))
+    expect(result.counts.itemsNeedsAttention).toBe(0)
+
+    // After the marker write: the terminal item is read as it was written.
+    const after = written[0] as DispatchItem
+    expect(settleItem(after, comments, EPOCH + HOUR_MS)).toBe(after)
   })
 
   it.each([
@@ -4975,15 +4983,26 @@ describe('a success receipt completes the item only when it links a pull request
     ['a lookalike host', 'https://github.com.evil.example/fro-bot/agent/pull/1'],
     ['the empty string', ''],
     ['prose', 'opened a PR, trust me'],
-  ])('does not complete the item for a success that links %s', async (_name, pr) => {
-    const {written, result} = await track(
-      [pinnedItem()],
-      [makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr})],
-      EPOCH + HOUR_MS,
-    )
-    expect(written[0]?.status).toBe('needs-attention')
-    expect(written[0]?.needsAttentionReason).toBe('unparseable-receipt')
+  ])('ends a success that links %s as failed in both readers', async (_name, pr) => {
+    const receipt = makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr})
+    const {written, result} = await track([pinnedItem()], [receipt], EPOCH + HOUR_MS)
+    expect(written[0]?.status).toBe('failed')
     expect(result.counts.itemsCompleted).toBe(0)
+    expect(settleItem(pinnedItem(), receiptsOf(receipt), EPOCH + HOUR_MS).status).toBe('failed')
+  })
+
+  it('consumes the receipt like any terminal one: a second receipt under the same nonce is not accepted', async () => {
+    const later = [
+      makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr: PR}),
+      makeReceipt({correlationId: 'c1', nonce: RAW, status: 'noop'}),
+    ]
+    for (const second of later) {
+      const receipts = [linkless(), second]
+      const {written} = await track([pinnedItem()], receipts, EPOCH + HOUR_MS)
+      expect(written[0]?.status).toBe('failed')
+      expect(settleItem(pinnedItem(), receiptsOf(...receipts), EPOCH + HOUR_MS).status).toBe('failed')
+      expect(resolveReceipts([pinnedItem()], receiptsOf(...receipts)).get('item-1')?.terminal).toBe('success')
+    }
   })
 
   it('compares the owner and repository without regard to case, as GitHub does', async () => {
@@ -5002,62 +5021,25 @@ describe('a success receipt completes the item only when it links a pull request
     expect(written[0]?.status).toBe('completed')
   })
 
-  it('leaves noop as it was: it completes the item with no link', async () => {
-    const {written} = await track(
-      [pinnedItem()],
-      [makeReceipt({correlationId: 'c1', nonce: RAW, status: 'noop', pr: undefined})],
-      EPOCH + HOUR_MS,
-    )
+  it('leaves noop as it was: it completes the item with no link, in both readers', async () => {
+    const receipt = makeReceipt({correlationId: 'c1', nonce: RAW, status: 'noop', pr: undefined})
+    const {written} = await track([pinnedItem()], [receipt], EPOCH + HOUR_MS)
     expect(written[0]?.status).toBe('completed')
-    expect(written[0]?.needsAttentionReason).toBeUndefined()
+    expect(settleItem(pinnedItem(), receiptsOf(receipt), EPOCH + HOUR_MS).status).toBe('completed')
   })
 
-  it('leaves failed, and a link on a failed receipt, as they were', async () => {
-    const {written} = await track(
-      [pinnedItem()],
-      [makeReceipt({correlationId: 'c1', nonce: RAW, status: 'failed', pr: undefined})],
-      EPOCH + HOUR_MS,
-    )
-    expect(written[0]?.status).toBe('failed')
-  })
-
-  it('a later authentic receipt still resolves an item a link-less success flagged', async () => {
-    const {written} = await track(
-      [pinnedItem()],
-      [
-        makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr: undefined}),
-        makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr: PR}),
-      ],
-      EPOCH + HOUR_MS,
-    )
-    expect(written[0]?.status).toBe('completed')
-    expect(written[0]?.needsAttentionReason).toBeUndefined()
-  })
-
-  it('resolveReceipts flags a link-less success without a terminal status, and noop without a link stays terminal', () => {
-    const item = pinnedItem()
-    const linkless = resolveReceipts(
-      [item],
-      receiptsOf(makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr: undefined})),
-    ).get('item-1')
-    expect(linkless?.terminal).toBeUndefined()
-    expect(linkless?.attentionReason).toBe('unparseable-receipt')
-
-    const noop = resolveReceipts(
-      [item],
-      receiptsOf(makeReceipt({correlationId: 'c1', nonce: RAW, status: 'noop', pr: undefined})),
-    ).get('item-1')
-    expect(noop?.terminal).toBe('noop')
-  })
-
-  it('settleItem, which the tracker and the same-target guard read, does not settle the item on a link-less success', () => {
-    const item = pinnedItem()
-    const comments = receiptsOf(makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr: undefined}))
-    expect(settleItem(item, comments, EPOCH + HOUR_MS)).toBe(item)
-    expect(settleItem(item, comments, EPOCH + HOUR_MS).status).toBe('dispatched')
-
-    const linked = receiptsOf(makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success', pr: PR}))
-    expect(settleItem(item, linked, EPOCH + HOUR_MS).status).toBe('completed')
+  it('itemOutcomeForReceipt is the one mapping: success needs a link on the target, nothing else changes', () => {
+    expect(itemOutcomeForReceipt({status: 'success', pr: PR}, TARGET_A)).toStrictEqual({status: 'completed'})
+    expect(itemOutcomeForReceipt({status: 'success'}, TARGET_A)).toStrictEqual({status: 'failed'})
+    expect(itemOutcomeForReceipt({status: 'success', pr: PR}, {owner: 'fro-bot', name: 'wiki'})).toStrictEqual({
+      status: 'failed',
+    })
+    expect(itemOutcomeForReceipt({status: 'noop'}, TARGET_A)).toStrictEqual({status: 'completed'})
+    expect(itemOutcomeForReceipt({status: 'failed'}, TARGET_A)).toStrictEqual({status: 'failed'})
+    expect(itemOutcomeForReceipt({status: 'declined'}, TARGET_A)).toStrictEqual({
+      status: 'blocked',
+      blockedReason: 'declined',
+    })
   })
 
   it('linksDeliveredPullRequest accepts only an https pull request URL on the target', () => {
