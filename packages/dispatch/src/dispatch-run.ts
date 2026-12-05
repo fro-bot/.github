@@ -46,7 +46,6 @@ import {
   extractItemPrompts,
   hashNonce,
   itemOutcomeForReceipt,
-  LOOSE_TASK_LIST_PREFIX,
   parseDecomposition,
   resolveReceipts,
   withReceiptDeadline,
@@ -565,11 +564,8 @@ function findLatestBotChecklist(comments: readonly TrackerComment[]): LatestBotC
     if (comment === undefined || !FROBOT_COMMENT_AUTHORS.has(comment.author.login)) continue
     const parsed: DecompositionResult = parseDecomposition(comment.body)
     if (parsed.ok && parsed.items.length > 0) return {kind: 'found', body: comment.body, items: parsed.items}
-    // A checklist-shaped comment that fails to parse is its own outcome, not a reason to fall through to older comments.
-    const looksLikeChecklist = comment.body.split('\n').some(line => LOOSE_TASK_LIST_PREFIX.test(line.trim()))
-    if (looksLikeChecklist && (parsed.reason === 'too-many-items' || parsed.reason === 'malformed')) {
-      return {kind: 'rejected'}
-    }
+    // These two reasons mean a rejected checklist, not a reason to fall through to older comments.
+    if (parsed.reason === 'too-many-items' || parsed.reason === 'malformed') return {kind: 'rejected'}
   }
   return {kind: 'none'}
 }

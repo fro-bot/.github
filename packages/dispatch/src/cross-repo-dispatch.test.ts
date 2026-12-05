@@ -2061,6 +2061,26 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
       expect(statuses).toStrictEqual(['pending'])
     })
 
+    it('dispatches nothing when a newer bot checklist is malformed on the line that opens its region', async () => {
+      const comments: MockComment[] = [
+        {id: 1, body: makeDecompositionBody([{...target, prompt: 'older prompt: do the thing'}]), login: 'fro-bot'},
+      ]
+      seedMarkerComment(comments, seededState('older prompt: do the thing'))
+      comments.push({
+        id: comments.length + 1,
+        body: '<!-- fro-bot:cross-repo-items:start --> - [ ] not-a-valid-target\n<!-- fro-bot:cross-repo-items:end -->',
+        login: 'fro-bot',
+      })
+
+      const {result, createComment, updateComment, createWorkflowDispatch, statuses} = await approve(comments)
+
+      expect(result.counts).toMatchObject({dispatched: 0, skippedUnsafePrompt: 1})
+      expect(createWorkflowDispatch).not.toHaveBeenCalled()
+      expect(createComment).not.toHaveBeenCalled()
+      expect(updateComment).not.toHaveBeenCalled()
+      expect(statuses).toStrictEqual(['pending'])
+    })
+
     it('keeps the hold on a held item the latest checklist no longer holds', async () => {
       const comments: MockComment[] = []
       seedMarkerComment(comments, seededState('held prompt: do the first thing', {hold: 'brief-read-failed'}))
