@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/marcusrbrown
 created: 2026-04-18
-updated: 2026-11-19
+updated: 2026-12-06
 node_id: MDEwOlJlcG9zaXRvcnkzMTk5Mjg2NjE=
 sources:
   - url: https://github.com/marcusrbrown/marcusrbrown
@@ -86,7 +86,7 @@ related:
 
 Marcus R. Brown's GitHub profile README repository. A TypeScript-powered automation system that generates and maintains his public GitHub profile, including sponsor tracking, badge automation, A/B content testing, and scheduled profile updates via [[github-actions-ci]].
 
-Current pins (verified 2026-11-19 at `8fc890e`): `fro-bot/agent` **v0.146.0**, pnpm **11.28.12**, Prettier **3.10.1**, `vite` override **7.3.8**; both reusable callers remain on `bfra-me/.github` v4.43.0.
+Current pins (verified 2026-12-06 at `683a79a`): `fro-bot/agent` **v0.162.0**, pnpm **11.29.0**, Prettier **3.10.2**, `vite` override **7.3.8**; both reusable callers are on `bfra-me/.github` v4.46.0.
 
 ## Bounded source snapshot — 2026-11-05
 
@@ -288,7 +288,7 @@ agent-requested verification, and workflow-executed PR checks.
 - **Default branch:** `main`
 - **Language:** TypeScript
 - **Created:** 2020-12-09
-- **Last push:** 2026-11-19 (`8fc890e`)
+- **Last push:** 2026-12-06 (`683a79a`)
 - **Repo id / `node_id`:** `319928661` / `MDEwOlJlcG9zaXRvcnkzMTk5Mjg2NjE=`
 - **License:** MIT
 - **Topics:** `github`, `readme-profile`, `profile-readme`, `awesome-readme`, `typescript`, `markdown`

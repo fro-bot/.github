@@ -11731,3 +11731,13 @@ Sources: https://github.com/fro-bot/dashboard/pull/984, https://github.com/fro-b
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@cdb2e3ca215ae09f2b6fcd95b8ab61fc29e8ac9a
+
+## [2026-12-06 14:30] ingest | repo:marcusrbrown/marcusrbrown
+
+Surveyed marcusrbrown/marcusrbrown and updated the control-plane wiki.
+
+Surveyed marcusrbrown/marcusrbrown and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/marcusrbrown. `main` moved `8fc890e` → `683a79a` (2026-12-06, #1409). Read repository metadata, the recursive directory listing, `README.md`, `package.json`, `pnpm-workspace.yaml`, and all six workflow files. The corrections context was empty. No material change: default branch `main`, public, not archived, TypeScript/pnpm, MIT, Fro Bot and Renovate both present, same six workflows, lint-only `Main` gate, six-hour profile cron, README positioning unchanged. Fro Bot is present, so no follow-up draft is needed. In [[marcusrbrown--marcusrbrown]] I updated only the current-pins line in place (agent v0.146.0 → v0.162.0, pnpm 11.28.12 → 11.29.0, Prettier 3.10.1 → 3.10.2, both `bfra-me/.github` callers v4.43.0 → v4.46.0) and the last-push line, and bumped `updated`. No dated note and no `sources` entry were added. No topic, entity or comparison page changed.
+
+Sources: https://github.com/marcusrbrown/marcusrbrown
