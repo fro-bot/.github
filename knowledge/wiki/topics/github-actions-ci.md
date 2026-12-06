@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-04
+updated: 2026-12-05
 sources:
+  - url: https://github.com/marcusrbrown/infra/blob/c3a9ea6505e1b078505de148e21b3b7c7d334e0e/apps/traces/README.md
+    sha: c3a9ea6505e1b078505de148e21b3b7c7d334e0e
+    accessed: 2026-12-05
   - url: https://github.com/marcusrbrown/marcusrbrown.com/blob/52aea5b0e17b73582c4b6d34b796835668989f6c/.github/workflows/fro-bot.yaml
     sha: 52aea5b0e17b73582c4b6d34b796835668989f6c
     accessed: 2026-12-04
@@ -496,6 +499,10 @@ Sources: [fro-bot/agent@4747184b `connect.yaml`](https://github.com/fro-bot/agen
 Between 2026-11-25 and 2026-11-26 the same change, "ci: send Fro Bot run traces to the collector", landed in this control plane ([[fro-bot--agent]] callers in `fro-bot/.github` at `21a24047`) and across most surveyed repositories, for example [[marcusrbrown--gpt]] at `eee873f0`. Each `fro-bot/agent` step gains two inputs: `trace-endpoint`, an owner-scoped collector URL on `traces.fro.bot` (`/fro-bot/v1/traces` here, `/marcusrbrown/v1/traces` in the personal repos), and `trace-headers`, a bearer header built from the `FRO_BOT_TRACE_TOKEN` secret. In `fro-bot/.github` the reusable `fro-bot.yaml` declares that secret as an optional `workflow_call` input whose description says tracing is off when it is not passed. Per that description, a caller that does not forward the secret runs untraced rather than failing, so a missing trace for a run is a wiring question, not evidence the run did not happen. I did not observe collector behavior directly.
 
 Sources: [fro-bot/.github@21a24047](https://github.com/fro-bot/.github/commit/21a24047c705cad2c7546fabfd9625f6ec7544dd), [marcusrbrown/gpt@eee873f0](https://github.com/marcusrbrown/gpt/commit/eee873f0293bc91e23de94b7c7816aa56656a4b3).
+
+**Collector side (2026-12-05).** The `traces.fro.bot` endpoint is `apps/traces` in [[marcusrbrown--infra]] at `c3a9ea65`. Per its README, Caddy serves `/<group>/v1/traces`. The collector tells sender groups apart by bearer token, limits each group by bytes, and forwards to Langfuse and Tempo. The public ingest route opens only when every deploy gate passes and the repository variable `TRACES_INGEST_OPEN` is exactly `true`. Otherwise it stays off or is held with a 503. So a caller that forwards its token can still get no trace while ingest is closed. Look at the collector's ingest state before you blame the caller's wiring. These are README and workflow claims. I did not observe live ingest.
+
+Sources: [infra traces README @c3a9ea65](https://github.com/marcusrbrown/infra/blob/c3a9ea6505e1b078505de148e21b3b7c7d334e0e/apps/traces/README.md).
 
 ## A prompt rule needs a deterministic backstop job (2026-11-24)
 

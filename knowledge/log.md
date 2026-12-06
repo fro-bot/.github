@@ -11699,3 +11699,23 @@ listings, and the two changed workflow files. The corrections context was
 empty.
 
 Sources: https://github.com/marcusrbrown/Presentations
+
+## [2026-12-05 14:27] ingest | repo:marcusrbrown/ha-config
+
+Surveyed marcusrbrown/ha-config and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/ha-config at `243b9109611be7bab785919369618a8b7b073139` (2026-12-04, #959). Reads were limited to repository metadata, the root, `docs/` and workflow directory listings, the recursive tree listing, `docs/readme.md`, `requirements.txt`, `mise.toml` and the three workflow files. The corrections context was empty.
+
+Nothing material changed: default branch `main`, public, not archived, the same three workflows (`ci.yaml`, `renovate.yaml`, `update-repo-settings.yaml`), Renovate through the `bfra-me/.github` reusable workflow, the MIT declaration in `docs/readme.md` with no root README or LICENSE, and the Home Assistant config purpose. The tree is still 2,200 blobs, 74 trees and one gitlink. `requirements.txt`, `mise.toml` (pre-commit 4.7.0), Prettier 3.10.1 and the malformed `.HA_VERSION` output write are unchanged. Following the repeat-survey rules, in [[marcusrbrown--ha-config]] I changed the "Last push" line in place and added one short current-state line near the top for facts stated only in dated sections: `bfra-me/.github` v4.43.0 → v4.46.0 (`7eb1754a`), `esphome` gitlink → `a5bb075b`, Remark digest → `57d5b02f…`. Bumped `updated`. No dated section, no `sources` entry, no topic pages changed. Fro Bot is still absent; the page already says so.
+
+Sources: https://github.com/marcusrbrown/ha-config
+
+## [2026-12-05 14:30] ingest | repo:marcusrbrown/infra
+
+Surveyed marcusrbrown/infra and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/infra at `c3a9ea65` (2026-12-05, #2229). Reads were limited to repository metadata, the root, `apps/`, `packages/`, `apps/traces/`, `apps/vault/` and workflow directory listings, the root, traces and vault READMEs, the root, CLI, traces and vault manifests, and the deploy router, CI, Fro Bot and five new traces/vault workflow files. The corrections context was empty.
+
+One material change: the repo now runs two more self-hosted services. `apps/traces` is the agent-run trace collector at `traces.fro.bot` (OTel collector with per-group bearer tokens in front of Langfuse and Tempo, ingest gated by `TRACES_INGEST_OPEN`). `apps/vault` is an OpenBao + Dex secret store at `vault.fro.bot`. In [[marcusrbrown--infra]] I updated the current-state line in place (11 apps, 30 workflows, agent v0.145.1 → v0.161.1, CLI 0.28.1 → 0.30.12, Bun 1.4.5) and added one dated 2026-12-05 section for the two services and their workflows (`deploy-traces`, `traces-collector-build`, `traces-monitor`, `traces-backup`, `deploy-vault`). The section notes that the README lists traces but not vault. I added no `sources` entry. Default branch `main`, public, not archived, TypeScript/Bun, MIT, Renovate and Fro Bot are unchanged. Fro Bot is present, so no follow-up draft is needed. In [[github-actions-ci]] I added a dated collector-side follow-up to the 2026-11-26 run-tracing section: a caller that forwards its token still gets no trace while ingest is closed.
+
+Sources: https://github.com/marcusrbrown/infra
