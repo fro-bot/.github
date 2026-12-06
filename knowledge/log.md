@@ -11719,3 +11719,15 @@ Repeat survey of marcusrbrown/infra at `c3a9ea65` (2026-12-05, #2229). Reads wer
 One material change: the repo now runs two more self-hosted services. `apps/traces` is the agent-run trace collector at `traces.fro.bot` (OTel collector with per-group bearer tokens in front of Langfuse and Tempo, ingest gated by `TRACES_INGEST_OPEN`). `apps/vault` is an OpenBao + Dex secret store at `vault.fro.bot`. In [[marcusrbrown--infra]] I updated the current-state line in place (11 apps, 30 workflows, agent v0.145.1 → v0.161.1, CLI 0.28.1 → 0.30.12, Bun 1.4.5) and added one dated 2026-12-05 section for the two services and their workflows (`deploy-traces`, `traces-collector-build`, `traces-monitor`, `traces-backup`, `deploy-vault`). The section notes that the README lists traces but not vault. I added no `sources` entry. Default branch `main`, public, not archived, TypeScript/Bun, MIT, Renovate and Fro Bot are unchanged. Fro Bot is present, so no follow-up draft is needed. In [[github-actions-ci]] I added a dated collector-side follow-up to the 2026-11-26 run-tracing section: a caller that forwards its token still gets no trace while ingest is closed.
 
 Sources: https://github.com/marcusrbrown/infra
+
+## [2026-12-06 07:37] manual-edit | repo:fro-bot/dashboard
+
+Daily oversight pass (Observe). Added a dated 2026-12-06 section to [[fro-bot--dashboard]] on how the release block of 2026-12-01 to 2026-12-06 was cleared: #984 lets Release Pending replace a batch whose Release failed before publishing, #986 makes the runtime image stage apply every Debian update in the base, and #987 removes the hold, schedule and approval step so merging `release/pending` is the release decision. Release run 47618072351 then passed the Trivy gate and published 2026.12.0. The 2026-11-22 review-gated description is kept as history, with a dated pointer under the current-state paragraph. Read from the merged commits' diffs, the Release run's job steps and the GitHub Release list. Bumped `updated` and added one source.
+
+Sources: https://github.com/fro-bot/dashboard/pull/984, https://github.com/fro-bot/dashboard/pull/986, https://github.com/fro-bot/dashboard/pull/987, https://github.com/fro-bot/dashboard/actions/runs/47618072351
+
+## [2026-12-06 07:47] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@cdb2e3ca215ae09f2b6fcd95b8ab61fc29e8ac9a
