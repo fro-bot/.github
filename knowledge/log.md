@@ -11741,3 +11741,15 @@ Surveyed marcusrbrown/marcusrbrown and updated the control-plane wiki.
 Repeat survey of marcusrbrown/marcusrbrown. `main` moved `8fc890e` → `683a79a` (2026-12-06, #1409). Read repository metadata, the recursive directory listing, `README.md`, `package.json`, `pnpm-workspace.yaml`, and all six workflow files. The corrections context was empty. No material change: default branch `main`, public, not archived, TypeScript/pnpm, MIT, Fro Bot and Renovate both present, same six workflows, lint-only `Main` gate, six-hour profile cron, README positioning unchanged. Fro Bot is present, so no follow-up draft is needed. In [[marcusrbrown--marcusrbrown]] I updated only the current-pins line in place (agent v0.146.0 → v0.162.0, pnpm 11.28.12 → 11.29.0, Prettier 3.10.1 → 3.10.2, both `bfra-me/.github` callers v4.43.0 → v4.46.0) and the last-push line, and bumped `updated`. No dated note and no `sources` entry were added. No topic, entity or comparison page changed.
 
 Sources: https://github.com/marcusrbrown/marcusrbrown
+
+## [2026-12-06 14:32] ingest | repo:marcusrbrown/systematic
+
+Surveyed marcusrbrown/systematic and updated the control-plane wiki.
+
+Surveyed marcusrbrown/systematic and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/systematic at `0f93e346` (2026-12-06, #1653). Reads were limited to repository metadata, the root, `skills/`, `agents/` and workflow directory listings, the recursive tree listing, `README.md`, `package.json`, the local `fro-bot-agent` composite action, and the `release-gate.yaml`, `connect.yaml` and `connect-scheduled.yaml` workflows. The corrections context was empty.
+
+Nothing material changed: default branch `main`, public, not archived, TypeScript/Bun, MIT, semantic-release behind Release Gate, Renovate and Fro Bot all unchanged. Following the repeat-survey rules, in [[marcusrbrown--systematic]] I changed the current-state line in place (38 → 44 agents with the README now naming an orchestrator and five OpenCode role agents, 13 → 14 workflow files, `fro-bot/agent` v0.146.0 → v0.162.0) and added one short current-state line: `connect.yaml` is now a `workflow_call` reusable workflow, scheduled daily by the new `connect-scheduled.yaml` wrapper, which passes a `traces.fro.bot` trace endpoint. The 2026-11-13 dated section is kept as written. Bumped `updated`. No dated section, no `sources` entry, no topic pages changed. Fro Bot is present, so no follow-up draft is needed.
+
+Sources: https://github.com/marcusrbrown/systematic
