@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-05
+updated: 2026-12-07
 sources:
+  - url: https://github.com/marcusrbrown/mothership/blob/2e15d696d2c67f85f19ba1e5c74d4771890e819e/.github/workflows/fro-bot.yaml
+    sha: 2e15d696d2c67f85f19ba1e5c74d4771890e819e
+    accessed: 2026-12-07
   - url: https://github.com/marcusrbrown/infra/blob/c3a9ea6505e1b078505de148e21b3b7c7d334e0e/apps/traces/README.md
     sha: c3a9ea6505e1b078505de148e21b3b7c7d334e0e
     accessed: 2026-12-05
@@ -1304,6 +1307,15 @@ check outcomes, signed releases, or dropped fixes. Workflow presence needs no
 onboarding draft; delivery wiring is a separate follow-up.
 
 Source: [workflow directory at the new snapshot](https://github.com/marcusrbrown/mothership/tree/e98c474da8b6c8edc85866a78305b02c616068d8/.github/workflows).
+
+**2026-12-07 revalidation:** at `2e15d696d2c67f85f19ba1e5c74d4771890e819e`,
+[[marcusrbrown--mothership]]'s `fro-bot.yaml` (agent v0.164.0) now passes
+`output-mode: branch-pr` for `schedule` and `workflow_dispatch` and `auto` for
+other events, with an inline comment that the default `working-dir` resolution
+discarded fixes. Per [Retire a delivery diagnosis when the declared channel changes](#retire-a-delivery-diagnosis-when-the-declared-channel-changes-2026-11-07),
+the "no explicit `output-mode`" readings above are now historical for this
+repository. The declared channel is source evidence only; no run or resulting
+PR was inspected. Source: [`fro-bot.yaml`](https://github.com/marcusrbrown/mothership/blob/2e15d696d2c67f85f19ba1e5c74d4771890e819e/.github/workflows/fro-bot.yaml).
 
 ## 2026-10-05 — a new metrics report does not repair a missing learning handoff
 

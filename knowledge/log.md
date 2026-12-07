@@ -11765,3 +11765,13 @@ Sources: https://github.com/marcusrbrown/systematic/commit/d0df601e3ea5f165f1c03
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@78e16f2837884a95a0dba829660fadcef53d8953
+
+## [2026-12-07 17:08] ingest | repo:marcusrbrown/mothership
+
+Surveyed marcusrbrown/mothership and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/mothership. `main` moved `59fc571` → `2e15d69` (21 commits, mostly `fro-bot/agent` bumps). I read repository metadata, the root and workflow directory listings, `README.md`, `package.json`, `src-tauri/Cargo.toml`, `.github/renovate.json5` and all eight workflow files. The corrections context was empty.
+
+One material change: `fro-bot.yaml` now declares `output-mode` (`branch-pr` for schedule and dispatch, `auto` otherwise). This is the caller-side delivery wiring that earlier surveys recorded as missing. It also gained a `bun install --frozen-lockfile` step, `repo-skills` and a trace endpoint. Nothing else changed: default branch `main`, public, not archived, Bun/TypeScript + Rust/Tauri, MIT, Renovate present, same 17 `ide_*` tools and no-release README status, seven release jobs with the `success`/`skipped`/`neutral` preflight, CodeQL still limited to `javascript-typescript` and `actions`. In [[marcusrbrown--mothership]] I updated the current-pins line in place (agent v0.144.4 → v0.164.0, `@tauri-apps/cli` 2.12.4 → 2.12.6 there and in the tech-stack table), added a short dated 2026-12-07 note on the delivery change, and bumped `updated`. Dated sections were left as written. No `sources` entry was added because the page already lists the repository. In [[github-actions-ci]] I added a 2026-12-07 revalidation under the Mothership release-preflight section that retires the "no explicit `output-mode`" reading for this repository, plus a `sources` entry. Fro Bot is present, so no follow-up draft is needed. No run or delivered PR was inspected.
+
+Sources: https://github.com/marcusrbrown/mothership
