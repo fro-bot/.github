@@ -174,7 +174,7 @@ jobs:
       - name: 🤖 Draft pattern proposal bodies
         id: agent
         if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run == 'false' }}
-        uses: fro-bot/agent@01671a7b80b8c492f79ca4482d04370ba23c5f9d # v0.163.0
+        uses: fro-bot/agent@c5a5fb1b6671a2e604334cfc5c3de2ed28fc0831 # v0.164.0
         env:
           TASK_PROMPT: |
             You are authoring recurring-pattern proposal bodies. Each candidate in the
