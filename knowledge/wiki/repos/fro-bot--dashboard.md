@@ -2,9 +2,12 @@
 type: repo
 title: fro-bot/dashboard
 created: 2026-06-15
-updated: 2026-11-22
+updated: 2026-12-06
 node_id: R_kgDOS6ys-g
 sources:
+  - url: https://github.com/fro-bot/dashboard/blob/f1ca8fa6e437816a2b937bfc2747b08e51c0ca8f/docs/runbooks/dashboard-releases.md
+    sha: f1ca8fa6e437816a2b937bfc2747b08e51c0ca8f
+    accessed: 2026-12-06
   - url: https://github.com/fro-bot/dashboard
     sha: 299839ff02c07abc24fb0604032e2906038d1716
     accessed: 2026-11-09
@@ -233,6 +236,45 @@ has a `workflow_dispatch` trigger or a source-path filter. Nine workflow files
 are present. `fro-bot.yaml` is at agent **v0.146.0** with `isolate-agent`; its
 checkout sets `persist-credentials: false` for every trigger, which replaces the
 trigger-scoped expression described in the 2026-08-31 section below.
+
+Update (2026-12-06, `main` at `f1ca8fa6`): the review gate described above is
+gone. See the 2026-12-06 section below; the 2026-11-22 description is kept as
+history.
+
+## 2026-12-06 — release holds removed; a failed batch no longer blocks the next one
+
+Between 2026-12-01 and 2026-12-06 no release shipped. The 2026.12.0 batch
+merged, but its Release run did not publish: the image's HIGH/CRITICAL Trivy
+gate fails on a fixable Debian package whose fix has not yet reached the pinned
+`node` base image (the `Dockerfile` comment names `libzstd1`, CVE-2026-124851).
+That run has since been deleted, as the recovery runbook allows. The
+`libzstd1` fix that landed on `main` afterwards could not ship: `release.yaml`
+has no manual trigger, a re-run rebuilds the old squash commit, and
+`release-pending.ts` refused to open a new batch while the previous one had not
+published. Three merged pull requests cleared it:
+
+- [#984](https://github.com/fro-bot/dashboard/pull/984) (`debc7cf1`) taught
+  Release Pending to replace a batch whose Release failed before publishing
+  anything (no tag, no GitHub Release, `latest` image unchanged).
+- [#986](https://github.com/fro-bot/dashboard/pull/986) (`13387785`) changed the
+  runtime stage of the `Dockerfile` from upgrading only `libzstd1` to
+  `apt-get upgrade` of every package already in the base image, so each
+  published Debian fix is in the image at build time. A test
+  (`test/dockerfile-boundary.test.ts`) keeps the upgrade in the runtime stage.
+- [#987](https://github.com/fro-bot/dashboard/pull/987) (`f1ca8fa6`) removed the
+  `release-hold` label, the Sunday/Wednesday schedule and the approval step.
+  Merging the App's `release/pending` pull request is now the decision to
+  release; the Release guard checks only that the squash is a notes-only commit
+  from that pull request. After a failed Release, a fix on `main` refreshes
+  `release/pending` at once, and Release cleans up its own tag and GitHub
+  Release on failure so a re-run starts clean. Production deployment still
+  needs approval in [[marcusrbrown--infra]].
+
+The next Release run,
+[47618072351](https://github.com/fro-bot/dashboard/actions/runs/47618072351),
+passed the Trivy gate and published
+[2026.12.0](https://github.com/fro-bot/dashboard/releases/tag/2026.12.0) on
+2026-12-06; infra deployed it the same morning.
 
 ## 2026-11-22 — releases move to a review-gated batch PR
 
