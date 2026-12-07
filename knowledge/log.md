@@ -11753,3 +11753,15 @@ Repeat survey of marcusrbrown/systematic at `0f93e346` (2026-12-06, #1653). Read
 Nothing material changed: default branch `main`, public, not archived, TypeScript/Bun, MIT, semantic-release behind Release Gate, Renovate and Fro Bot all unchanged. Following the repeat-survey rules, in [[marcusrbrown--systematic]] I changed the current-state line in place (38 → 44 agents with the README now naming an orchestrator and five OpenCode role agents, 13 → 14 workflow files, `fro-bot/agent` v0.146.0 → v0.162.0) and added one short current-state line: `connect.yaml` is now a `workflow_call` reusable workflow, scheduled daily by the new `connect-scheduled.yaml` wrapper, which passes a `traces.fro.bot` trace endpoint. The 2026-11-13 dated section is kept as written. Bumped `updated`. No dated section, no `sources` entry, no topic pages changed. Fro Bot is present, so no follow-up draft is needed.
 
 Sources: https://github.com/marcusrbrown/systematic
+
+## [2026-12-07 08:13] manual-edit | repo:marcusrbrown/systematic
+
+The daily oversight pass added a dated note to [[marcusrbrown--systematic]]. Commit `d0df601e` (#1662) routes events that the Fro Bot job always skips to a concurrency group unique to the run, so they cannot replace a pending mention run in the per-issue group. A unit test pins the routing. The note also records that the `fro-bot.yaml` group in `fro-bot/.github` at `78e16f2` does not do this. Nobody has observed harm from that. Bumped `updated` and added the commit to `sources`.
+
+Sources: https://github.com/marcusrbrown/systematic/commit/d0df601e3ea5f165f1c039a16c24adc7a7de0729, https://github.com/fro-bot/.github/blob/78e16f2/.github/workflows/fro-bot.yaml
+
+## [2026-12-07 08:22] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@78e16f2837884a95a0dba829660fadcef53d8953
