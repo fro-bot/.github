@@ -11783,3 +11783,15 @@ Surveyed marcusrbrown/tokentoilet and updated the control-plane wiki.
 Repeat survey of marcusrbrown/tokentoilet. `main` moved `a8575cf` → `b4179ae` (2026-12-07, #1826), 73 commits, mostly dependency bumps. Read repository metadata, the root tree, `readme.md`, `package.json`, `pnpm-workspace.yaml`, `.github/renovate.json5`, and the diffs of all five workflow files. The corrections context was empty. No material change: default branch `main`, public, not archived, TypeScript/pnpm, no license, Vercel deploy, same CI jobs, Fro Bot and Renovate both present. Fro Bot is present, so no follow-up draft is needed. In [[marcusrbrown--tokentoilet]] I updated only the current-state line in place and the two current values in the shared-ecosystem table. Pins: agent v0.146.0 → v0.164.0, `bfra-me/.github` v4.43.0 → v4.47.0, pnpm 11.28.12 → 11.29.0, Next.js 16.4.6 → 16.5.0. The delivery statement changed because a dispatched custom prompt outside `review` mode now also selects `branch-pr` (#1791). The line also records that `fro-bot` user PRs are now reviewed from the base checkout (#1796), that the model is chosen per tier (#1800), that the agent gets a trace endpoint and the Systematic config (#1793, #1815), and that CI checkouts set `persist-credentials: false` (#1792). Bumped `updated`. No dated note, no `sources` entry, and no topic, entity or comparison page changed.
 
 Sources: https://github.com/marcusrbrown/tokentoilet
+
+## [2026-12-08 11:14] manual-edit | repo:marcusrbrown/infra
+
+Daily Observe pass: added a dated 2026-12-08 note to [[marcusrbrown--infra]]. The Trivy image scans (`trivy-gateway`, `trivy-workspace`) uploaded findings for the first time on `a1e172c`, 32 and 74 results after earlier analyses with zero. That raised open code-scanning alerts from 1 to 82: bundled `tar`, `cross-spawn` 7.0.6 (critical, Windows-only) and `ws`. Bumped `updated` and added a `sources` entry.
+
+Sources: https://github.com/marcusrbrown/infra/security/code-scanning, https://github.com/marcusrbrown/infra/commit/a1e172c20ceef518b2932ec6f1864b3403acb7a1
+
+## [2026-12-08 11:17] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@71f0b7d7a94814fbbccda8850df5462e4bca33b5

@@ -2,9 +2,12 @@
 type: repo
 title: marcusrbrown/infra
 created: 2026-04-18
-updated: 2026-12-05
+updated: 2026-12-08
 node_id: R_kgDOR4g8TA
 sources:
+  - url: https://github.com/marcusrbrown/infra
+    sha: a1e172c20ceef518b2932ec6f1864b3403acb7a1
+    accessed: 2026-12-08
   - url: https://github.com/marcusrbrown/infra
     sha: e442fbc40bc7eb239342e3778f65625978f66f77
     accessed: 2026-10-21
@@ -112,6 +115,27 @@ related:
 Bun workspace monorepo for Marcus R. Brown's personal infrastructure. Hosts KeeWeb deploy automation, the CLIProxyAPI proxy (routes Fro Bot agents to Claude via the Claude Code OAuth subscription), the [[fro-bot--agent]] Discord gateway deployment, self-hosted Umami analytics, the [[fro-bot--dashboard]] operator dashboard deploy, a WireGuard VPN egress box on AWS Lightsail, an OIDC-authenticated credential broker (short-lived off-runner cliproxy keys for the harness pipeline), an AWS S3 durable-storage provisioner for `fro-bot/agent` session state (OIDC → STS, per-repo least-privilege IAM roles), and an operational CLI with MCP bridge.
 
 Current state (2026-12-05, `c3a9ea6`): eleven app directories (adds `apps/traces` and `apps/vault`), two packages, 30 workflows; both `fro-bot.yaml` jobs pin agent **v0.161.1**; CLI manifest **0.30.12**; CI pins Bun 1.4.5. Still public, MIT, default branch `main`, Bun + TypeScript, Renovate present.
+
+## 2026-12-08 — Trivy image scans now report findings
+
+The `trivy-gateway` and `trivy-workspace` code-scanning categories cover the
+Gateway and workspace container images. Every Trivy analysis on `main` from
+2026-11-24 to 2026-11-28 uploaded zero results. The two analyses on `a1e172c`
+(2026-12-08, about 05:01–05:03 UTC) uploaded 32 and 74 results, and the
+repository's open code-scanning alerts went from 1 (a Scorecard alert) to 82.
+
+The findings are in npm packages bundled inside the images, not in the repo's
+own source:
+
+- `tar`, under `app/node_modules`, the image's global npm, and the cached
+  `@fro.bot/opencode-plugin@0.3.0` install
+- `cross-spawn` 7.0.6, rated critical for CVE-2026-137199, a command injection
+  that affects Windows batch files only
+- `ws`
+
+The fix belongs in the image build, through the base image, the bundled npm or
+the plugin's dependency tree. A code-scanning dismissal does not fix them.
+Observed from the code-scanning analyses and alerts APIs.
 
 ## 2026-12-05 — infra now hosts the trace collector and a secret store
 
