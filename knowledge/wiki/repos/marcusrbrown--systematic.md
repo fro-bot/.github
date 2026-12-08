@@ -2,8 +2,11 @@
 type: repo
 title: marcusrbrown/systematic
 created: 2026-04-24
-updated: 2026-12-06
+updated: 2026-12-07
 sources:
+  - url: https://github.com/marcusrbrown/systematic
+    sha: d0df601e3ea5f165f1c039a16c24adc7a7de0729
+    accessed: 2026-12-07
   - url: https://github.com/marcusrbrown/systematic
     sha: b4010b3b9edc0af0831c9a19b2a26e56e4891d88
     accessed: 2026-11-14
@@ -97,6 +100,14 @@ Compound-engineering workflow system for AI coding harnesses. Published to npm a
 Current state (verified 2026-12-06 at `0f93e346`): the README and listing agree on **34 skills / 44 agents** (the README now mentions "an orchestrator and five role agents on OpenCode"); the v2 peer and README floor are `@opencode/plugin >=2.2.5`, and setup/OCX still writes the v1 `plugin` key only. There are **14 workflow files**, and Release Gate names **13 required checks**, now including `Fro Bot approval backstop`. Fro Bot runs through the local composite action pinned to `fro-bot/agent` **v0.162.0**.
 
 `connect.yaml` is now a `workflow_call` reusable workflow; the daily `41 5 * * *` schedule and dispatch live in the wrapper `connect-scheduled.yaml`, which passes a trace endpoint at `traces.fro.bot` (the 2026-11-13 note below describes the earlier single-file shape).
+
+## 2026-12-07 — skipped events get their own concurrency group (oversight note)
+
+Commit [`d0df601e`](https://github.com/marcusrbrown/systematic/commit/d0df601e3ea5f165f1c039a16c24adc7a7de0729) (#1662) changed the `concurrency.group` expression in `.github/workflows/fro-bot.yaml`. The reason in the workflow comment: a concurrency group keeps only one pending run, so a run that the job's `if:` will skip anyway can still push out a pending mention run that shares the issue-number group. The new clause routes the events the job always skips to `github.run_id`, which no other run shares. Those events are comments without `@fro-bot`, comments by a `[bot]` account or by `fro-bot`, issues opened by a bot or by `fro-bot`, and pull requests opened by a bot. Each clause mirrors a skip condition in `if:`. Scheduled and dispatched runs keep the shared `scheduled-agent` group.
+
+`tests/unit/fro-bot-workflow.test.ts` gained a "concurrency group routing" block that evaluates the group expression against minimal event payloads, so a change to `if:` that is not mirrored in the group fails a unit test.
+
+Why it matters for [[github-actions-ci]]: with `cancel-in-progress: false`, a group still replaces its pending run. When the bot's own comments and real mentions share a per-issue group, the bot's comment can silently drop a queued mention. As of `fro-bot/.github` at `78e16f2`, its `fro-bot.yaml` group (`inputs.concurrency-key || issue/PR/discussion number || 'daily' || run_id`) does not route skipped events this way. Nobody has confirmed that this has dropped a run there.
 
 ## 2026-11-14 — a hung agent step still leaves a posted report (oversight note)
 

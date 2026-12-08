@@ -11753,3 +11753,33 @@ Repeat survey of marcusrbrown/systematic at `0f93e346` (2026-12-06, #1653). Read
 Nothing material changed: default branch `main`, public, not archived, TypeScript/Bun, MIT, semantic-release behind Release Gate, Renovate and Fro Bot all unchanged. Following the repeat-survey rules, in [[marcusrbrown--systematic]] I changed the current-state line in place (38 → 44 agents with the README now naming an orchestrator and five OpenCode role agents, 13 → 14 workflow files, `fro-bot/agent` v0.146.0 → v0.162.0) and added one short current-state line: `connect.yaml` is now a `workflow_call` reusable workflow, scheduled daily by the new `connect-scheduled.yaml` wrapper, which passes a `traces.fro.bot` trace endpoint. The 2026-11-13 dated section is kept as written. Bumped `updated`. No dated section, no `sources` entry, no topic pages changed. Fro Bot is present, so no follow-up draft is needed.
 
 Sources: https://github.com/marcusrbrown/systematic
+
+## [2026-12-07 08:13] manual-edit | repo:marcusrbrown/systematic
+
+The daily oversight pass added a dated note to [[marcusrbrown--systematic]]. Commit `d0df601e` (#1662) routes events that the Fro Bot job always skips to a concurrency group unique to the run, so they cannot replace a pending mention run in the per-issue group. A unit test pins the routing. The note also records that the `fro-bot.yaml` group in `fro-bot/.github` at `78e16f2` does not do this. Nobody has observed harm from that. Bumped `updated` and added the commit to `sources`.
+
+Sources: https://github.com/marcusrbrown/systematic/commit/d0df601e3ea5f165f1c039a16c24adc7a7de0729, https://github.com/fro-bot/.github/blob/78e16f2/.github/workflows/fro-bot.yaml
+
+## [2026-12-07 08:22] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@78e16f2837884a95a0dba829660fadcef53d8953
+
+## [2026-12-07 17:08] ingest | repo:marcusrbrown/mothership
+
+Surveyed marcusrbrown/mothership and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/mothership. `main` moved `59fc571` → `2e15d69` (21 commits, mostly `fro-bot/agent` bumps). I read repository metadata, the root and workflow directory listings, `README.md`, `package.json`, `src-tauri/Cargo.toml`, `.github/renovate.json5` and all eight workflow files. The corrections context was empty.
+
+One material change: `fro-bot.yaml` now declares `output-mode` (`branch-pr` for schedule and dispatch, `auto` otherwise). This is the caller-side delivery wiring that earlier surveys recorded as missing. It also gained a `bun install --frozen-lockfile` step, `repo-skills` and a trace endpoint. Nothing else changed: default branch `main`, public, not archived, Bun/TypeScript + Rust/Tauri, MIT, Renovate present, same 17 `ide_*` tools and no-release README status, seven release jobs with the `success`/`skipped`/`neutral` preflight, CodeQL still limited to `javascript-typescript` and `actions`. In [[marcusrbrown--mothership]] I updated the current-pins line in place (agent v0.144.4 → v0.164.0, `@tauri-apps/cli` 2.12.4 → 2.12.6 there and in the tech-stack table), added a short dated 2026-12-07 note on the delivery change, and bumped `updated`. Dated sections were left as written. No `sources` entry was added because the page already lists the repository. In [[github-actions-ci]] I added a 2026-12-07 revalidation under the Mothership release-preflight section that retires the "no explicit `output-mode`" reading for this repository, plus a `sources` entry. Fro Bot is present, so no follow-up draft is needed. No run or delivered PR was inspected.
+
+Sources: https://github.com/marcusrbrown/mothership
+
+## [2026-12-07 17:09] ingest | repo:marcusrbrown/tokentoilet
+
+Surveyed marcusrbrown/tokentoilet and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/tokentoilet. `main` moved `a8575cf` → `b4179ae` (2026-12-07, #1826), 73 commits, mostly dependency bumps. Read repository metadata, the root tree, `readme.md`, `package.json`, `pnpm-workspace.yaml`, `.github/renovate.json5`, and the diffs of all five workflow files. The corrections context was empty. No material change: default branch `main`, public, not archived, TypeScript/pnpm, no license, Vercel deploy, same CI jobs, Fro Bot and Renovate both present. Fro Bot is present, so no follow-up draft is needed. In [[marcusrbrown--tokentoilet]] I updated only the current-state line in place and the two current values in the shared-ecosystem table. Pins: agent v0.146.0 → v0.164.0, `bfra-me/.github` v4.43.0 → v4.47.0, pnpm 11.28.12 → 11.29.0, Next.js 16.4.6 → 16.5.0. The delivery statement changed because a dispatched custom prompt outside `review` mode now also selects `branch-pr` (#1791). The line also records that `fro-bot` user PRs are now reviewed from the base checkout (#1796), that the model is chosen per tier (#1800), that the agent gets a trace endpoint and the Systematic config (#1793, #1815), and that CI checkouts set `persist-credentials: false` (#1792). Bumped `updated`. No dated note, no `sources` entry, and no topic, entity or comparison page changed.
+
+Sources: https://github.com/marcusrbrown/tokentoilet
