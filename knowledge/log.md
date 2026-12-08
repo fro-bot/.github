@@ -11795,3 +11795,13 @@ Sources: https://github.com/marcusrbrown/infra/security/code-scanning, https://g
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@71f0b7d7a94814fbbccda8850df5462e4bca33b5
+
+## [2026-12-08 16:50] ingest | repo:marcusrbrown/marcusrbrown.github.io
+
+Surveyed marcusrbrown/marcusrbrown.github.io and updated the control-plane wiki.
+
+Surveyed marcusrbrown/marcusrbrown.github.io and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/marcusrbrown.github.io. `main` moved `f323ebf` → `7dca07d` (52 commits ahead, 0 behind). I read repository metadata, the complete non-truncated tree (589 entries), and the compare diffs of `package.json`, `pnpm-workspace.yaml` and the eight workflow files. The root and visual-suite READMEs did not change in the range. The corrections context was empty. No material change: default branch `main`, public, not archived, React/TypeScript/Vite on Node >=24 with pnpm, GitHub Pages deploy, same eight workflows, MIT declared in the manifest with no root license file, Fro Bot and Renovate both present. Fro Bot is present, so no follow-up draft is needed. In [[marcusrbrown--marcusrbrown-github-io]] I updated current-state statements in place: the inspected revision, pnpm 11.28.13 → 11.29.0, Playwright 1.65.1 → 1.65.2, axe-core/Playwright 4.14.0 → 4.14.1, and the Fro Bot paragraph. That paragraph now has agent v0.146.0 → v0.164.0, the new `auto` dispatch mode (the new default, `branch-pr`), per-tier model selection, the trace endpoint and Systematic config inputs, `persist-credentials: false` on CI/E2E/performance/Copilot checkouts, and review no longer excluding `fro-bot` user PRs. Renovate's reusable `bfra-me/.github` caller moved v4.43.0 → v4.46.0; the page does not state that pin. I bumped `updated`. No dated note, no `sources` entry, and no topic, entity or comparison page changed. The fleet-wide tier-model shape is already recorded in [[github-actions-ci]]. No workflow was dispatched and no target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/marcusrbrown.github.io

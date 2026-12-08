@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/marcusrbrown.github.io
 created: 2026-04-25
-updated: 2026-11-21
+updated: 2026-12-08
 node_id: R_kgDORgYjdA
 sources:
   - url: https://github.com/marcusrbrown/marcusrbrown.github.io
@@ -28,7 +28,7 @@ related:
 
 Developer portfolio for Marcus R. Brown, branded **mrbro.dev** and deployed to
 [[github-pages]]. The public repository's default branch is `main`; its inspected
-revision is `f323ebffab716ea11a44e03cf21f60e9a6cda660`. The manifest names the
+revision is `7dca07dd0e09ada9cf8fa0e569f4819066539574`. The manifest names the
 package `mrbro.dev`, declares `https://mrbro.dev` as its homepage, and points its
 repository URL at `marcusrbrown/marcusrbrown.github.io`. MIT is declared in the
 manifest and README; the complete tree contains no root license file.
@@ -59,9 +59,9 @@ or plugins. The current build explicitly type-checks the OpenCode TS project.
 | --- | --- |
 | UI and routing | React/React DOM `^19.0.0`, React Router DOM `^7.18.2` |
 | Language and bundler | TypeScript `5.9.3`, Vite `7.3.8`, React SWC plugin `4.3.3` |
-| Runtime and package manager | Node `>=24.0.0`; `pnpm@11.28.13`, engine `>=11.11.0` |
+| Runtime and package manager | Node `>=24.0.0`; `pnpm@11.29.0`, engine `>=11.11.0` |
 | Unit testing | Vitest and coverage-v8 `4.1.12`, happy-dom `21.0.4` |
-| Browser and accessibility testing | Playwright `1.65.1`, axe-core/Playwright `4.14.0` |
+| Browser and accessibility testing | Playwright `1.65.2`, axe-core/Playwright `4.14.1` |
 | Performance tooling | Lighthouse CI `0.15.1` |
 | Shared standards | `@bfra.me/eslint-config` `0.54.1`, Prettier config `0.16.14`, TS config `0.13.2` |
 | Blog tooling | feed `6.0.0`, Shiki `4.4.3`, unified/remark/rehype, rehype-sanitize |
@@ -151,16 +151,22 @@ These are declared delivery steps, not evidence a particular refresh landed.
 The README's broad “dynamic” GitHub integration description should be read
 alongside this committed-snapshot and build-time-prerender workflow.
 
-**Fro Bot workflow is present**, pinned to `fro-bot/agent` **v0.146.0** at
-`65239fc570b0e7adc3c0d0c263282ee91ff6108d`. No missing-workflow onboarding draft
-is warranted. Schedule/autoheal runs explicitly select `branch-pr` output mode;
-review dispatch remains `working-dir`. All three agent invocations set
+**Fro Bot workflow is present**, pinned to `fro-bot/agent` **v0.164.0** at
+`c5a5fb1b6671a2e604334cfc5c3de2ed28fc0831`. No missing-workflow onboarding draft
+is warranted. Schedule runs and the `auto` (now the dispatch default) and
+`autoheal` dispatch modes explicitly select `branch-pr` output mode; `auto`
+runs a supplied prompt, otherwise the autoheal prompt. Review dispatch remains
+`working-dir`. The model is chosen per tier (review, triage, implementation,
+each falling back to `FRO_BOT_MODEL`), and the agent steps also pass a trace
+endpoint and a Systematic config variable. CI, E2E, performance and Copilot
+setup checkouts set `persist-credentials: false`. All three agent invocations set
 `isolate-agent: 'true'`, the pre-agent on-disk push-credential step is gone,
 and Playwright browsers are exported to the runner tool cache so the isolated
 agent can read them.
 Generic review and scheduled work are separate jobs. Trusted issue/comment
 associations are checked, fork PR heads are refused on the issue-comment
-checkout path, and bot PRs are normally skipped. A bounded exception admits
+checkout path, and bot PRs are normally skipped; PRs from the `fro-bot` user
+account are no longer excluded from review. A bounded exception admits
 `mrbro-bot[bot]` PRs only after complete changed-file enumeration proves all
 current and previous paths belong to the generated-content allowlist.
 
