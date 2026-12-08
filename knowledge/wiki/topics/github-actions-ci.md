@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-07
+updated: 2026-12-08
 sources:
+  - url: https://github.com/fro-bot/dashboard/blob/e060713a3b749b02ab9592e9ec6bf619e6432af7/.github/workflows/release.yaml
+    sha: e060713a3b749b02ab9592e9ec6bf619e6432af7
+    accessed: 2026-12-08
   - url: https://github.com/marcusrbrown/mothership/blob/2e15d696d2c67f85f19ba1e5c74d4771890e819e/.github/workflows/fro-bot.yaml
     sha: 2e15d696d2c67f85f19ba1e5c74d4771890e819e
     accessed: 2026-12-07
@@ -1471,6 +1474,7 @@ Repos use `dorny/paths-filter` to scope CI runs to relevant file changes, reduci
 
 - **Guard job** runs a script over the changed-file range + a base-vs-head `package.json` diff to decide whether to release at all.
   - _2026-11-22 update:_ at `8d0aa38c` the dashboard dropped this guard. A release now starts only from a notes-only (`docs/releases/batch.md`) merge of a `release/pending` PR that the `fro-bot[bot]` App both opened and merged. A separate `release-pending.yaml` prepares that PR and rechecks the approving review; a permissionless `pull_request_review` workflow only wakes it. The approval is a review on a PR, so `release.yaml` no longer needs a dispatch trigger or a source-path filter. The guard checks author and merger by numeric ID, not login. Neither check proves the batch contents were reviewed; that is up to the preparing script, which this survey did not read.
+  - _2026-12-08 update:_ at `e060713a` the approval half is gone. `release-pending-review.yaml` was deleted, `release-pending.yaml` runs on push to `main`, manual dispatch and a successful push-triggered Release, and its header says nothing there holds, schedules or merges a release. The `release.yaml` guard now checks only that the `release/pending` PR was opened by the `fro-bot[bot]` App (login, type and numeric ID) and merged with the event SHA as its merge commit; a comment says anyone who can merge to `main` may merge it, and merging is the decision to release. The `docs/releases/batch.md` path filter stays. Read from the workflow files only.
 - **Candidate-then-promote:** build + push a throwaway `ci-<run>-<attempt>` tag, smoke-test it **by digest**, then `docker buildx imagetools create` to promote the _same digest_ to `<calver>`/`latest`/`sha-<short>`, verifying each promoted tag resolves back to the smoke-tested digest (no rebuild between test and release).
 - **Layered smoke test:** host-port `/api/healthz` poll (catches `127.0.0.1`-bind regressions), sibling-container reachability by service name (catches a 127.0.0.1-only bind that 502s behind a reverse proxy), SPA `/manifest.webmanifest` served, and a CSP `script-src 'self'` header assertion.
 - **Identity split:** GHCR push uses `GITHUB_TOKEN` (App installation tokens cannot push GHCR); a `fro-bot[bot]` App token is reserved for the identity-sensitive tag push + GitHub Release; failure cleanup deletes the tag + partial release.
