@@ -134,12 +134,12 @@ repos:
     name: marcusrbrown.github.io
     added: 2026-04-18
     onboarding_status: onboarded
-    last_survey_at: 2026-11-21
+    last_survey_at: 2026-12-08
     last_survey_status: success
     has_fro_bot_workflow: true
     has_renovate: true
     discovery_channel: collab
-    next_survey_eligible_at: 2026-12-24
+    next_survey_eligible_at: 2027-01-09
     private: false
     node_id: R_kgDORgYjdA
     database_id: 1174807412
@@ -355,12 +355,12 @@ repos:
     name: dashboard
     added: 2026-06-15
     onboarding_status: onboarded
-    last_survey_at: 2026-11-22
+    last_survey_at: 2026-12-08
     last_survey_status: success
     has_fro_bot_workflow: true
     has_renovate: true
     discovery_channel: owned
-    next_survey_eligible_at: 2026-12-08
+    next_survey_eligible_at: 2026-12-22
     private: false
     node_id: R_kgDOS6ys-g
     database_id: 1269607674

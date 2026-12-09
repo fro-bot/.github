@@ -2,7 +2,7 @@
 type: repo
 title: fro-bot/dashboard
 created: 2026-06-15
-updated: 2026-12-06
+updated: 2026-12-08
 node_id: R_kgDOS6ys-g
 sources:
   - url: https://github.com/fro-bot/dashboard/blob/f1ca8fa6e437816a2b937bfc2747b08e51c0ca8f/docs/runbooks/dashboard-releases.md
@@ -231,9 +231,11 @@ related:
 Current state (2026-11-22, `main` at `8d0aa38c69e7f74b66f2363ba34625b668aaaa06`):
 releases are review-gated batches. `release.yaml` runs only on a push to
 `main` that changes `docs/releases/batch.md` alone, from a merged
-`release/pending` pull request opened and merged by `fro-bot[bot]`. It no longer
-has a `workflow_dispatch` trigger or a source-path filter. Nine workflow files
-are present. `fro-bot.yaml` is at agent **v0.146.0** with `isolate-agent`; its
+`release/pending` pull request opened by `fro-bot[bot]`; since 2026-12-08's
+check the guard no longer requires the App as merger. It no longer
+has a `workflow_dispatch` trigger or a source-path filter. Eight workflow files
+are present (`release-pending-review.yaml` is gone, checked 2026-12-08 at
+`e060713a`). `fro-bot.yaml` is at agent **v0.164.0** with `isolate-agent`; its
 checkout sets `persist-credentials: false` for every trigger, which replaces the
 trigger-scoped expression described in the 2026-08-31 section below.
 
