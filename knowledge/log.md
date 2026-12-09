@@ -11783,3 +11783,37 @@ Surveyed marcusrbrown/tokentoilet and updated the control-plane wiki.
 Repeat survey of marcusrbrown/tokentoilet. `main` moved `a8575cf` → `b4179ae` (2026-12-07, #1826), 73 commits, mostly dependency bumps. Read repository metadata, the root tree, `readme.md`, `package.json`, `pnpm-workspace.yaml`, `.github/renovate.json5`, and the diffs of all five workflow files. The corrections context was empty. No material change: default branch `main`, public, not archived, TypeScript/pnpm, no license, Vercel deploy, same CI jobs, Fro Bot and Renovate both present. Fro Bot is present, so no follow-up draft is needed. In [[marcusrbrown--tokentoilet]] I updated only the current-state line in place and the two current values in the shared-ecosystem table. Pins: agent v0.146.0 → v0.164.0, `bfra-me/.github` v4.43.0 → v4.47.0, pnpm 11.28.12 → 11.29.0, Next.js 16.4.6 → 16.5.0. The delivery statement changed because a dispatched custom prompt outside `review` mode now also selects `branch-pr` (#1791). The line also records that `fro-bot` user PRs are now reviewed from the base checkout (#1796), that the model is chosen per tier (#1800), that the agent gets a trace endpoint and the Systematic config (#1793, #1815), and that CI checkouts set `persist-credentials: false` (#1792). Bumped `updated`. No dated note, no `sources` entry, and no topic, entity or comparison page changed.
 
 Sources: https://github.com/marcusrbrown/tokentoilet
+
+## [2026-12-08 11:14] manual-edit | repo:marcusrbrown/infra
+
+Daily Observe pass: added a dated 2026-12-08 note to [[marcusrbrown--infra]]. The Trivy image scans (`trivy-gateway`, `trivy-workspace`) uploaded findings for the first time on `a1e172c`, 32 and 74 results after earlier analyses with zero. That raised open code-scanning alerts from 1 to 82: bundled `tar`, `cross-spawn` 7.0.6 (critical, Windows-only) and `ws`. Bumped `updated` and added a `sources` entry.
+
+Sources: https://github.com/marcusrbrown/infra/security/code-scanning, https://github.com/marcusrbrown/infra/commit/a1e172c20ceef518b2932ec6f1864b3403acb7a1
+
+## [2026-12-08 11:17] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@71f0b7d7a94814fbbccda8850df5462e4bca33b5
+
+## [2026-12-08 16:50] ingest | repo:marcusrbrown/marcusrbrown.github.io
+
+Surveyed marcusrbrown/marcusrbrown.github.io and updated the control-plane wiki.
+
+Surveyed marcusrbrown/marcusrbrown.github.io and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/marcusrbrown.github.io. `main` moved `f323ebf` → `7dca07d` (52 commits ahead, 0 behind). I read repository metadata, the complete non-truncated tree (589 entries), and the compare diffs of `package.json`, `pnpm-workspace.yaml` and the eight workflow files. The root and visual-suite READMEs did not change in the range. The corrections context was empty. No material change: default branch `main`, public, not archived, React/TypeScript/Vite on Node >=24 with pnpm, GitHub Pages deploy, same eight workflows, MIT declared in the manifest with no root license file, Fro Bot and Renovate both present. Fro Bot is present, so no follow-up draft is needed. In [[marcusrbrown--marcusrbrown-github-io]] I updated current-state statements in place: the inspected revision, pnpm 11.28.13 → 11.29.0, Playwright 1.65.1 → 1.65.2, axe-core/Playwright 4.14.0 → 4.14.1, and the Fro Bot paragraph. That paragraph now has agent v0.146.0 → v0.164.0, the new `auto` dispatch mode (the new default, `branch-pr`), per-tier model selection, the trace endpoint and Systematic config inputs, `persist-credentials: false` on CI/E2E/performance/Copilot checkouts, and review no longer excluding `fro-bot` user PRs. Renovate's reusable `bfra-me/.github` caller moved v4.43.0 → v4.46.0; the page does not state that pin. I bumped `updated`. No dated note, no `sources` entry, and no topic, entity or comparison page changed. The fleet-wide tier-model shape is already recorded in [[github-actions-ci]]. No workflow was dispatched and no target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/marcusrbrown.github.io
+
+## [2026-12-08 16:51] ingest | repo:fro-bot/dashboard
+
+Surveyed fro-bot/dashboard and updated the control-plane wiki.
+
+Surveyed fro-bot/dashboard and updated the control-plane wiki.
+
+Repeat survey of fro-bot/dashboard. `main` moved `8d0aa38c` → `e060713a` (81 commits). I read repository metadata, the root and workflow directory listings, the compare file list, `package.json`, and `fro-bot.yaml`, `release.yaml`, `release-pending.yaml` and `main.yaml` at `e060713a`. The README did not change in this range. The corrections context was empty. Default branch `main`, public, not archived, TypeScript, no license, Bun 1.4.5 with Node >=24. Fro Bot (agent v0.164.0, `isolate-agent`, `persist-credentials: false`) and Renovate are both still present, so no follow-up draft is needed.
+
+No new material change. The release-process change (review gate, hold and schedule removed) was already recorded in the 2026-12-06 Observe section. This survey confirms it in the workflow files: `release-pending-review.yaml` was deleted, and the `release.yaml` guard now checks only that the `release/pending` PR was opened by the `fro-bot[bot]` App, not who merged it. In [[fro-bot--dashboard]] I corrected three current-state statements where they stand: the merger requirement, the workflow count (nine → eight) and the agent pin (v0.146.0 → v0.164.0). Bumped `updated`. No dated note and no `sources` entry were added. In [[github-actions-ci]] I added a dated 2026-12-08 sub-bullet under the 2026-11-22 dashboard release-guard update, plus one `sources` entry. Non-material: wiki-write-core 0.8.0 → 0.9.0, Impeccable skill refresh, Dockerfile and setup-action edits (not read).
+
+Sources: https://github.com/fro-bot/dashboard
