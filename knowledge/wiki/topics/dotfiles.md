@@ -2,8 +2,11 @@
 type: topic
 title: Dotfiles Management
 created: 2026-04-18
-updated: 2026-11-08
+updated: 2026-12-09
 sources:
+  - url: https://github.com/marcusrbrown/.dotfiles
+    sha: 39fcd25412924d40aa6fbb91de6028461567a828
+    accessed: 2026-12-09
   - url: https://github.com/marcusrbrown/.dotfiles
     sha: 509a35b56335470384f80b69ed74a3754f1570af
     accessed: 2026-11-08
@@ -272,6 +275,21 @@ The October 9 boundaries above remain applicable.
 Sources: [directory snapshot](https://github.com/marcusrbrown/.dotfiles/tree/25cc9dc2772579f57a571a217cf972170aa7f218),
 [Main workflow](https://github.com/marcusrbrown/.dotfiles/blob/25cc9dc2772579f57a571a217cf972170aa7f218/.github/workflows/main.yaml),
 [toolchain manifest](https://github.com/marcusrbrown/.dotfiles/blob/25cc9dc2772579f57a571a217cf972170aa7f218/.dotfiles/package.json).
+
+### 2026-12-09 a stable gate name over a smaller test set
+
+At `39fcd25`, [[marcusrbrown--dotfiles]] deleted its `opencode-doctor`,
+`ollama-distill` and `cache-plateau` scripts during its OpenCode v2 cutover, and
+the Linux/macOS matrix dropped their three test steps. Two named suites remain
+(settings-sync and ignore-audit), plus the live allowlist audit, type-checking
+and Prettier. The `Script Tests` aggregator keeps its name, so the required
+check reads the same while it covers less. Removing tests with the code they
+tested is correct here. The durable point extends the 2026-10-24 rule: **a
+required check's name says nothing about how much it covers; re-read the
+selected steps after a deletion, not only after an addition.**
+
+Sources: [Main workflow](https://github.com/marcusrbrown/.dotfiles/blob/39fcd25412924d40aa6fbb91de6028461567a828/.github/workflows/main.yaml),
+[compare](https://github.com/marcusrbrown/.dotfiles/compare/7db92f41d8ddbd83fe4557805ababc5993c8c397...39fcd25412924d40aa6fbb91de6028461567a828).
 
 ## Related Technologies
 

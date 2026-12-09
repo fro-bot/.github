@@ -11827,3 +11827,13 @@ Repeat survey of marcusrbrown/vbs. `main` moved `61049d9` → `4a38d07` (38 comm
 In [[marcusrbrown--vbs]] I updated the current-state paragraph in place: agent v0.146.0 → v0.164.0, per-tier model selection, the trace endpoint and `systematic-config` inputs, PR review no longer excluding `fro-bot` user PRs, `persist-credentials: false` on the CI and Copilot setup checkouts, `bfra-me/.github` callers v4.43.0 → v4.47.0, pnpm 11.28.13 → 11.29.0 and Prettier 3.10.1 → 3.10.2. I also corrected the Overview pnpm line and bumped `updated`. No dated note and no `sources` entry were added. No topic, entity or comparison page changed; [[github-actions-ci]] already records the tier-model shape. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/vbs
+
+## [2026-12-09 19:07] ingest | repo:marcusrbrown/.dotfiles
+
+Surveyed marcusrbrown/.dotfiles and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/.dotfiles. `main` moved `7db92f4` → `39fcd25` (137 commits, 56 files). I read repository metadata, the compare file list and commit subjects, the patches of the four workflows, `.dotfiles/package.json`, `.config/mise/config.toml` and `.github/renovate.json5`, and a directory listing of `.config/opencode/`. Neither README changed. The corrections context was empty. Default branch `main`, public, not archived, TypeScript, the API still reports no license. Fro Bot and Renovate are both present, so no follow-up draft is needed.
+
+Material changes: OpenCode v1 (`@fro.bot/harness`) was retired for the v2 CLI (`@opencode/cli` 2.5.0), `oh-my-opencode-slim` was replaced by Systematic native orchestration, and the CI Script Tests matrix dropped its doctor, distill and cache-plateau suites along with those deleted scripts. In [[marcusrbrown--dotfiles]] I added a dated 2026-12-09 note and a short current-state paragraph near the top. I also corrected current-state statements where they stand: agent pin v0.146.0 → v0.164.0 (plus the new `systematic-config` and trace inputs), `MISE_VERSION` 2026.11.12 → 2026.12.6, last push, the `.config/opencode/` inventory, the Renovate file pattern and the manual-hold list. Bumped `updated`. No `sources` entry was added. Dated additions with one `sources` entry each: [[dotfiles]] (a stable required-check name over a smaller test set), [[mise]] (npm tools whose install script fetches the binary need `bun_args = "--trust"` / `allow_builds`), [[opencode-plugins]] (the consumer config's v2 cutover and its no-automerge rule for the v2 stack). Non-material: `bfra-me/.github` callers v4.43.0 → v4.47.0, tool bumps. No workflow was dispatched and no target commands were executed.
+
+Sources: https://github.com/marcusrbrown/.dotfiles
