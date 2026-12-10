@@ -11837,3 +11837,13 @@ Repeat survey of marcusrbrown/.dotfiles. `main` moved `7db92f4` → `39fcd25` (1
 Material changes: OpenCode v1 (`@fro.bot/harness`) was retired for the v2 CLI (`@opencode/cli` 2.5.0), `oh-my-opencode-slim` was replaced by Systematic native orchestration, and the CI Script Tests matrix dropped its doctor, distill and cache-plateau suites along with those deleted scripts. In [[marcusrbrown--dotfiles]] I added a dated 2026-12-09 note and a short current-state paragraph near the top. I also corrected current-state statements where they stand: agent pin v0.146.0 → v0.164.0 (plus the new `systematic-config` and trace inputs), `MISE_VERSION` 2026.11.12 → 2026.12.6, last push, the `.config/opencode/` inventory, the Renovate file pattern and the manual-hold list. Bumped `updated`. No `sources` entry was added. Dated additions with one `sources` entry each: [[dotfiles]] (a stable required-check name over a smaller test set), [[mise]] (npm tools whose install script fetches the binary need `bun_args = "--trust"` / `allow_builds`), [[opencode-plugins]] (the consumer config's v2 cutover and its no-automerge rule for the v2 stack). Non-material: `bfra-me/.github` callers v4.43.0 → v4.47.0, tool bumps. No workflow was dispatched and no target commands were executed.
 
 Sources: https://github.com/marcusrbrown/.dotfiles
+
+## [2026-12-10 20:58] ingest | repo:marcusrbrown/.github
+
+Surveyed marcusrbrown/.github and updated the control-plane wiki.
+
+Surveyed marcusrbrown/.github and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/.github. `main` moved `307d4eb` → `fcf315d` (9 commits, all Renovate via `mrbro-bot[bot]`, #446–#454). I read repository metadata, the complete recursive listing (same 15 files, same three workflows), and the compare patches for `.github/renovate.json5`, `main.yaml`, `renovate.yaml` and `update-repo-settings.yaml`. The README blob did not change. The corrections context was empty. Nothing material changed: default branch `main`, public, not archived, no language (YAML/Markdown only), MIT, Renovate present, preset still `marcusrbrown/renovate-config#4.5.9`. Still no Fro Bot workflow; the page already says so, so no new note was added. In [[marcusrbrown--github]] I updated current-state statements in place: both `bfra-me/.github` reusable callers v4.43.0 → v4.48.0 (SHA `5a67caee`) in the structure table, and Prettier 3.10.1 → 3.10.2 in the CI details and the Renovate post-upgrade task. Bumped `updated`. No dated note, no `sources` entry, and no topic, entity or comparison page changed. No workflow was dispatched and no target commands were executed.
+
+Sources: https://github.com/marcusrbrown/.github
