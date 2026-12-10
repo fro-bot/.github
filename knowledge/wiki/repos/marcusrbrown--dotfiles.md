@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/.dotfiles
 created: 2026-04-18
-updated: 2026-11-22
+updated: 2026-12-09
 node_id: MDEwOlJlcG9zaXRvcnkxODY5MTU0
 sources:
   - url: https://github.com/marcusrbrown/.dotfiles
@@ -105,8 +105,41 @@ Marcus R. Brown's [[dotfiles]] repository. Uses a **bare git repository** patter
 As of `7db92f41d8ddbd83fe4557805ababc5993c8c397`, the `fro-bot.yaml` checkout sets
 `persist-credentials: false` for every trigger. The trigger-scoped expression is gone. The agent
 still receives `FRO_BOT_PAT` as its `github-token` input and now sets `isolate-agent: true`. Its
-pin is `fro-bot/agent` `v0.146.0` (`65239fc`). The independent `MISE_VERSION` in `main.yaml` is
-`2026.11.12`. Whether scheduled runs still push was not checked.
+pin is `fro-bot/agent` `v0.164.0` (`c5a5fb1`), and it also passes `systematic-config` (from the
+`FRO_BOT_SYSTEMATIC_CONFIG` variable) and a `trace-endpoint` at `traces.fro.bot`. The independent
+`MISE_VERSION` in `main.yaml` is `2026.12.6`. Whether scheduled runs still push was not checked.
+
+As of `39fcd25412924d40aa6fbb91de6028461567a828`, the machine's OpenCode is the v2 CLI
+(`npm:@opencode/cli` `2.5.0` in mise), and the `@fro.bot/harness` v1 build is retired.
+`oh-my-opencode-slim` is gone; routing uses Systematic's native orchestration. The CI Script
+Tests matrix runs only the settings-sync and ignore-audit suites. See the 2026-12-09 note below.
+
+## 2026-12-09 survey — OpenCode v2 cutover and a narrower script gate
+
+`main` moved `7db92f4` → `39fcd25` (137 commits, 56 files). Read scope: repository metadata, the
+compare file list and commit subjects, the patches of the four workflows, `.dotfiles/package.json`,
+`.config/mise/config.toml` and `.github/renovate.json5`, and a directory listing of
+`.config/opencode/`. Neither README changed. Target prompts and commands were treated as data.
+
+- **OpenCode v1 → v2.** #3259 ran v2 as `opencode` beside v1 as `harness`; #3384 moved v2 to the
+  standard paths and retired v1. mise drops `@fro.bot/harness` `1.19.5-harness.bf7f7dfe` and pins
+  `@opencode/cli` `2.5.0` with `bun_args = "--trust"` and `allow_builds`, because its install
+  script fetches the native binary and leaves a stub without it. Renovate never automerges
+  `@opencode/cli` or `opencode.json` pins: the stack is tested as a set. The `opencode-ai`
+  manual-hold rule and the `tui.json` file pattern are gone. New file: `.config/opencode/cli.json`.
+- **`oh-my-opencode-slim` retired** in favor of Systematic native orchestration (#3335). Its config,
+  its Renovate schema manager, its `3.0.7` hold, its skill and `designer_append.md` are removed;
+  `orchestrator_append.md` became `.config/opencode/orchestrator-routing.md`. `ocx.jsonc`,
+  `tui.json` and `profiles/default/` are also gone.
+- **How it tests changed.** `opencode-doctor`, `ollama-distill` and `cache-plateau` (scripts, tests,
+  mise tasks and their docs) were deleted, and the matrix dropped those three steps and the `lsof`
+  check. The legs now run `settings-sync.test.ts`, `ignore-audit.test.ts` and the live allowlist
+  audit; the ubuntu leg still type-checks and runs Prettier. `@opencode-ai/sdk` left the manifest.
+- **Fro Bot and Renovate remain present.** Agent `v0.146.0` → `v0.164.0` with the new
+  `systematic-config` and trace inputs (#3271, #3355). Both reusable callers moved
+  `bfra-me/.github` `v4.43.0` → `v4.47.0`. No onboarding draft is needed.
+- Also new: a macOS `disk-monitor.sh` with a `dev.mrbro.disk-monitor` LaunchAgent (#3245) and
+  `docs/runbooks/opencode-v2.md` (not read). License is still `null` in the API.
 
 ## 2026-11-08 bounded observations
 
@@ -375,7 +408,7 @@ What accumulated in those 967 days is the point: `DOTNET_CLI_TELEMETRY_OPTOUT` l
 - **Purpose:** Synchronize shell configuration and dev environment across machines
 - **Default branch:** `main`
 - **Created:** 2011-06-09
-- **Last push:** 2026-11-22 (was 2026-09-25)
+- **Last push:** 2026-12-09 (was 2026-11-22)
 - **`node_id`:** `MDEwOlJlcG9zaXRvcnkxODY5MTU0` (repo id `1869154`)
 - **License:** _Still undetectable (2026-09-25, SHA `5a890ee`):_ the repo API still returns `license: null`, which makes this the **seventh consecutive survey** without one. _Prior reading (2026-09-10, SHA `fe0144c`):_ the GitHub License API continues to return `null` (`license: null`, `/license` endpoint 404) and no `LICENSE`/`UNLICENSE` file appears in the tree. This is now the **sixth consecutive survey** with no machine-detectable license (first flagged SHA `4df0c2d`, 2026-06-16). Prior surveys through SHA `70c211bc` (2026-06-06) recorded **The Unlicense (public domain)**. Treat license status as **unspecified**.
 - **Topics:** `dotfiles`, `configuration`, `settings`, `preferences`, `zsh`, `sheldon`, `mise`, `starship`
@@ -683,7 +716,7 @@ Telemetry disabled where possible:
 The repo includes configuration for multiple AI coding agents:
 
 - **Claude Code** (`.claude/`): Custom agents (dotfiles-reviewer), commands, rules, `settings.json`
-- **OpenCode** (`.config/opencode/`): Has its own `AGENTS.md`, plus `agents/` (one subagent, `research.md`), `commands/`, `scripts/` (`opencode-doctor.ts`, `ollama-distill.ts`, both with colocated Bun tests, plus `lib/` and `tsconfig.json`), `skills/` (11), `profiles/`, `ocx.jsonc`, `tui.json` (theme-only), and — new @ 2026-09-10 — `oh-my-opencode-slim/` holding `designer_append.md` / `orchestrator_append.md`
+- **OpenCode** (`.config/opencode/`): Has its own `AGENTS.md`, plus `commands/`, `scripts/` (`ignore-audit.ts` with its Bun test, and `tsconfig.json`), `skills/` (6: codemap, content-research-writer, copilot-cloud-agent, deepwork, file-organizer, simplify), `opencode.json`, `cli.json`, `systematic.jsonc` and `orchestrator-routing.md` (as of `39fcd25`, 2026-12-09)
 - **cortexkit plugins** (`.config/cortexkit/`, new @ 2026-08-28): `magic-context.jsonc`, `aft.jsonc` — see the plugin-ecosystem section
 - **AGENTS.md** at repo root: Comprehensive project knowledge base for AI agents; refreshed at `90742fb` via `/init-deep`. **Materially corrected @ 2026-09-03/09-04** (#2498/#2506) — the structure tree, the shell-config table, the CONVENTIONS load-chain block, and the ANTI-PATTERNS list all described the dormant Bash subsystem and the double-read `.gitignore`. Tracked-file count 196 → 203
 
@@ -1132,14 +1165,15 @@ Concurrency: grouped by issue/PR number (with `github.run_id` fallback for sched
 Extends **`marcusrbrown/renovate-config#5.2.13`** (was `#5.2.12` @ 2026-08-26) + `sanity-io/renovate-config:semantic-commit-type`. Major version crossed the v4→v5 boundary documented in [[marcusrbrown--renovate-config]] (2026-05-13). Two custom managers:
 
 1. `_VERSION` regex manager, **scope widened @ 2026-09-10 (#2497)** from mise config files alone (`(^|/)\.?mise\.toml$`, `(^|/)\.?mise/config\.toml$`) to also cover `(^|/)\.devcontainer/features/mise/install\.sh$` and `(^|/)\.devcontainer/features/dotfiles-dev/install\.sh$`, with the description updated to say so. This is the rule that makes the three new `curl | sh` pins (`MISE_VERSION`, `UV_VERSION`, `STARSHIP_VERSION`) actually managed. The generalizable point is recorded in the repo's own postmortem: **a `# renovate:` comment alone does not make a version managed** — confirm a manager's file pattern covers the file (Renovate's debug log reports which files each manager matched), because an unmatched marker is worse than no marker, looking managed during review while drifting in practice. Same wrong-target class as the mis-pathed `uses:` case at [[marcusrbrown--esphome-life]], caught here at authoring time instead of ~100 commits later.
-2. Pinned npm plugin version manager for `(^|/)\.config/opencode/opencode\.json$` and `tui\.json` — matches `"name@x.y.z"` patterns to surface OpenCode plugin updates. **Enhanced (2026-05-29):** Now uses semver versioning strategy and supports cross-series prerelease upgrades (e.g., `@marcusrbrown/opencode-anthropic-auth` mb.1 → mb.2 → mb.3 prerelease series).
+2. Pinned npm plugin version manager for `(^|/)\.config/opencode/opencode\.json$` — matches `"name@x.y.z"` patterns to surface OpenCode plugin updates. **Enhanced (2026-05-29):** Now uses semver versioning strategy and supports cross-series prerelease upgrades (e.g., `@marcusrbrown/opencode-anthropic-auth` mb.1 → mb.2 → mb.3 prerelease series).
 
 Package rules:
 
 - Patch updates enabled for `devcontainer`, `dockerfile`, `docker-compose`, `mise`.
 - Devcontainer feature PRs get a custom commit topic and PR body columns (Package/Type/Update/Change/References) with rewritten links.
 - Base image digest pinning disabled for `mcr.microsoft.com/devcontainers/base` (branch automerge, dashboard-approved).
-- Renovate updates disabled for `@anthropic-ai/claude-code` and `opencode-ai` (manually managed).
+- Renovate updates disabled for `@anthropic-ai/claude-code` (manually managed).
+- Automerge disabled for `@opencode/cli` and for pins in `.config/opencode/opencode.json`.
 - Automerge of unstable minor/patch (`v0.x`) updates for `@cortexkit/aft*`, `@cortexkit/*magic-context`, `fro-bot/agent`, `@franlol/opencode-md-table-formatter`, `agent-browser`, `ast-grep`, `opencode-copilot-delegate` — extends `bfra-me/renovate-config:automerge.json5#5.2.7` (was `#5.2.1` @ 2026-07-27).
 
 Settings: `prCreation: immediate`, `rebaseWhen: behind-base-branch`, ignores `mergeConfidence:age-confidence-badges` and `mergeConfidence:all-badges` presets.

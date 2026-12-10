@@ -2,8 +2,11 @@
 type: entity
 title: mise
 created: 2026-04-18
-updated: 2026-09-25
+updated: 2026-12-09
 sources:
+  - url: https://github.com/marcusrbrown/.dotfiles
+    sha: 39fcd25412924d40aa6fbb91de6028461567a828
+    accessed: 2026-12-09
   - url: https://github.com/marcusrbrown/.dotfiles
     sha: fe0144c0e9fc0168fc4ed9aa9fa0492df4846599
     accessed: 2026-09-10
@@ -62,6 +65,12 @@ If a job exists to prove that a mise config installs cleanly, a cache hit skips 
 ### pnpm 12 needs the `aqua:` backend, not the legacy asdf plugin (2026-09-11)
 
 A bare `pnpm = "12.x"` resolves through the legacy asdf plugin. That plugin does not discover pnpm 12's `.mjs` entry points and fails with an unset `BIN_PATH`. [[marcusrbrown--dotfiles]] (#2582) switched to the explicit backend, `"aqua:pnpm/pnpm" = "12.6.0"`, which behaves the same on every machine. Renovate then tracks the package under the `aqua:pnpm/pnpm` name (#2583 onward). **Rule:** when a tool's major version changes its packaging layout, name the backend explicitly instead of relying on shorthand resolution.
+
+### An npm tool whose install script fetches the binary needs its build trusted (2026-12-09)
+
+[[marcusrbrown--dotfiles]] pins `"npm:@opencode/cli" = { version = "2.5.0", bun_args = "--trust", allow_builds = ["@opencode/cli"] }`. The committed comment gives the reason: the package's install script downloads the native binary, and without it the install leaves a ~230-byte stub. `bun_args = "--trust"` covers the Bun installer (`settings.npm.bun = true`); `allow_builds` covers the other npm backends. The same commit range adds `minimum_release_age_excludes = ["npm:@marcusrbrown/infra"]`, exempting a `latest`-pinned first-party package from the release-age floor. **Rule:** when an npm-backed mise tool ships its binary through a lifecycle script, allow that script explicitly, then check the installed binary runs. A successful install does not prove it.
+
+Source: [config.toml](https://github.com/marcusrbrown/.dotfiles/blob/39fcd25412924d40aa6fbb91de6028461567a828/.config/mise/config.toml)
 
 ## Usage Across Repos
 

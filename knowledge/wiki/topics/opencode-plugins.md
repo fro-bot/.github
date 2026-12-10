@@ -2,8 +2,11 @@
 type: topic
 title: OpenCode Plugin Development
 created: 2026-04-23
-updated: 2026-12-03
+updated: 2026-12-09
 sources:
+  - url: https://github.com/marcusrbrown/.dotfiles
+    sha: 39fcd25412924d40aa6fbb91de6028461567a828
+    accessed: 2026-12-09
   - url: https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a40ebd5c6d347/package.json
     sha: da4908eb896b153d3fe362d6790a40ebd5c6d347
     accessed: 2026-12-03
@@ -140,6 +143,10 @@ tags: [opencode, plugin, sdk, subprocess, async, delegation, workflow, skills, a
 ---
 
 # OpenCode Plugin Development
+
+## 2026-12-09: the reference consumer config moved to the v2 host
+
+At `39fcd25`, [[marcusrbrown--dotfiles]] completed a staged cutover. It ran OpenCode v2 as `opencode` beside v1 as `harness` (#3259), then moved v2 to the standard paths and retired v1 (#3384). mise now pins `@opencode/cli` `2.5.0` in place of `@fro.bot/harness`. `oh-my-opencode-slim` was removed in favor of Systematic's native orchestration (#3335), together with its config, its schema manager and its skill. A Renovate rule now refuses automerge for the `@opencode/cli` runtime and for every plugin pin in `opencode.json`, because "the OpenCode v2 stack is tested as a set". This is consumer-side evidence for the host-contract sections below: on v2, a plugin bump is not reviewed alone. Plugin versions in `opencode.json` were not read in this survey.
 
 Patterns and conventions for building plugins for the [OpenCode](https://opencode.ai) agent framework.
 
@@ -1099,7 +1106,7 @@ and [README](https://github.com/marcusrbrown/opencode-copilot-delegate/blob/6472
 - [[marcusrbrown--opencode-copilot-delegate]] — Copilot CLI delegation plugin
 - [[fro-bot--space-bus]] — Workspace agent bus, now a **published plugin** (`@fro.bot/space-bus` v0.15.0): six `bus_*` tools + one directory-routed `opencode serve` + MCP facade + managed-server lifecycle + CI-enforced browser-safe library subpaths (now exposing `messages`/`questions`/`answerQuestion` + dispatch message correlation)
 - [[marcusrbrown--cortexkit-anthropic-auth]] — Claude Pro/Max OAuth, fallback accounts, quota routing, Cloudflare Worker relay for OpenCode and Pi. Fro Bot was active at v0.45.0 (2026-06-09) and is **`disabled_inactivity` as of 2026-09-02**; the fork is frozen at `1.2.5-mb.3` and 334 commits / 32 releases behind upstream `cortexkit/anthropic-auth` (`v1.21.0`, actively maintained). Contributes the cross-process OAuth refresh-lock and plugin-singleton prior art above, plus the dangling-dist-tag decommissioning rule
-- [[marcusrbrown--dotfiles]] — The ecosystem's reference *consumer* config: `.agents/skills/` skill bus, seven pinned OpenCode plugins, six OMO-slim routing presets, and `.config/cortexkit/` per-harness plugin config. Source of the 2026-09-10 findings above on prompt-cache anchoring, per-harness model blocks, and unvalidated preset references
+- [[marcusrbrown--dotfiles]] — The ecosystem's reference *consumer* config: `.agents/skills/` skill bus, seven pinned OpenCode plugins, six OMO-slim routing presets, and `.config/cortexkit/` per-harness plugin config. Source of the 2026-09-10 findings above on prompt-cache anchoring, per-harness model blocks, and unvalidated preset references. _2026-12-09: OMO-slim and its presets are retired; the config now runs on OpenCode v2 with Systematic native orchestration (see the 2026-12-09 section)._
 - [[marcusrbrown--mothership]] — MCP *consumer* rather than plugin: exposes 17 `ide_*` tools (8 layout + 9 session control) over a loopback bearer-token sidecar, and contributes the MCP principal-handoff gap and the `gitHead`-vs-runtime-tree provenance rule above
 - [[github-actions-ci]] — CI patterns for plugin repositories (Biome, bun test, semantic-release)
 - [[github-pages]] — GitHub Pages deployment patterns including cross-repo Starlight deploy
