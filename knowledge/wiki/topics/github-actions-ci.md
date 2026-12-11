@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-08
+updated: 2026-12-10
 sources:
+  - url: https://github.com/marcusrbrown/metacogs/blob/4b871da81f0e6c16211cc47e2fa7a055dc1f5f18/.github/workflows/fro-bot.yaml
+    sha: 4b871da81f0e6c16211cc47e2fa7a055dc1f5f18
+    accessed: 2026-12-10
   - url: https://github.com/fro-bot/dashboard/blob/e060713a3b749b02ab9592e9ec6bf619e6432af7/.github/workflows/release.yaml
     sha: e060713a3b749b02ab9592e9ec6bf619e6432af7
     accessed: 2026-12-08
@@ -3870,6 +3873,14 @@ loses one unreported result; after it, a killed job abandons owned work mid-drai
 probe is cheap: if a workflow has both an outer `timeout-minutes` and an inner tool timeout, check whether
 the inner one is a constant. A constant inner timeout plus a variable-cost preamble means the outer kill
 wins on the repo's worst days — the days whose reports matter most.
+
+_2026-12-10:_ [[marcusrbrown--metacogs]] adopted the backstop pattern without the derivation (#154, `main` at
+`4b871da8`). `fro-bot.yaml` replaced the agent's `timeout: 0` (no in-process deadline) with a constant
+`timeout: '2700000'` (45 minutes) and added job `timeout-minutes: 60`, commented as 45 minutes of agent
+budget plus 15 for setup and teardown. That is a real improvement over no inner deadline. It is also the
+case the probe above flags: a constant inner timeout after a variable-cost preamble (checkout, PR-head
+resolution, `bun install`). Here the 15-minute reserve is sized to absorb it, not computed from elapsed
+time. I read only the workflow file, so how long that preamble actually runs was not checked.
 
 ### A Version Cap Binds a Dep Name, Not a File (2026-09-20)
 

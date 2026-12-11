@@ -11837,3 +11837,25 @@ Repeat survey of marcusrbrown/.dotfiles. `main` moved `7db92f4` → `39fcd25` (1
 Material changes: OpenCode v1 (`@fro.bot/harness`) was retired for the v2 CLI (`@opencode/cli` 2.5.0), `oh-my-opencode-slim` was replaced by Systematic native orchestration, and the CI Script Tests matrix dropped its doctor, distill and cache-plateau suites along with those deleted scripts. In [[marcusrbrown--dotfiles]] I added a dated 2026-12-09 note and a short current-state paragraph near the top. I also corrected current-state statements where they stand: agent pin v0.146.0 → v0.164.0 (plus the new `systematic-config` and trace inputs), `MISE_VERSION` 2026.11.12 → 2026.12.6, last push, the `.config/opencode/` inventory, the Renovate file pattern and the manual-hold list. Bumped `updated`. No `sources` entry was added. Dated additions with one `sources` entry each: [[dotfiles]] (a stable required-check name over a smaller test set), [[mise]] (npm tools whose install script fetches the binary need `bun_args = "--trust"` / `allow_builds`), [[opencode-plugins]] (the consumer config's v2 cutover and its no-automerge rule for the v2 stack). Non-material: `bfra-me/.github` callers v4.43.0 → v4.47.0, tool bumps. No workflow was dispatched and no target commands were executed.
 
 Sources: https://github.com/marcusrbrown/.dotfiles
+
+## [2026-12-10 20:58] ingest | repo:marcusrbrown/.github
+
+Surveyed marcusrbrown/.github and updated the control-plane wiki.
+
+Surveyed marcusrbrown/.github and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/.github. `main` moved `307d4eb` → `fcf315d` (9 commits, all Renovate via `mrbro-bot[bot]`, #446–#454). I read repository metadata, the complete recursive listing (same 15 files, same three workflows), and the compare patches for `.github/renovate.json5`, `main.yaml`, `renovate.yaml` and `update-repo-settings.yaml`. The README blob did not change. The corrections context was empty. Nothing material changed: default branch `main`, public, not archived, no language (YAML/Markdown only), MIT, Renovate present, preset still `marcusrbrown/renovate-config#4.5.9`. Still no Fro Bot workflow; the page already says so, so no new note was added. In [[marcusrbrown--github]] I updated current-state statements in place: both `bfra-me/.github` reusable callers v4.43.0 → v4.48.0 (SHA `5a67caee`) in the structure table, and Prettier 3.10.1 → 3.10.2 in the CI details and the Renovate post-upgrade task. Bumped `updated`. No dated note, no `sources` entry, and no topic, entity or comparison page changed. No workflow was dispatched and no target commands were executed.
+
+Sources: https://github.com/marcusrbrown/.github
+
+## [2026-12-10 21:00] ingest | repo:marcusrbrown/metacogs
+
+Surveyed marcusrbrown/metacogs and updated the control-plane wiki.
+
+Surveyed marcusrbrown/metacogs and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/metacogs. `main` moved `61065ee1` → `4b871da8` (25 commits: Renovate bumps, Marcus and one Fro Bot commit). I read the repo metadata, the root and workflow directory listings, the compare file list and commit subjects, the patches of all six workflows and `package.json`, and the full `renovate-changesets.yaml`. The README did not change. I did not read the changed source files under `src/` or the lockfile. The corrections context was empty. Default branch `main`, public, not archived, TypeScript on Bun, `metacogs` 0.4.1. The API reports the license as `NOASSERTION`, and the LICENSE file was outside the read scope. Fro Bot and Renovate are both still present, so no follow-up draft is needed.
+
+No material change. In [[marcusrbrown--metacogs]] I updated the current-state paragraph under the title where it stands: agent v0.144.5 → v0.164.0, npm 11.21.2 → 11.21.3, a 45-minute agent `timeout` (was `0`) under a 60-minute job cap, per-tier model variables, trace endpoint and `systematic-config` inputs, `branch-pr` output for every dispatch (custom-prompt dispatches were comment-only), PR review no longer skipping `fro-bot` user PRs, `persist-credentials: false` on CI checkouts, `bfra-me/.github` callers v4.43.0 → v4.46.0, `bun@1.4.5`, and Renovate Changesets on `pull_request` instead of `pull_request_target` (non-fork bot-actor guard kept). The dated 2026-11-09 section was left as written. Bumped `updated`; no dated note and no `sources` entry were added. In [[github-actions-ci]] I added a dated 2026-12-10 note under "A Job-Level Timeout Is a Kill, Not a Deadline": metacogs uses a constant inner deadline with a fixed 15-minute reserve, not a derived budget. I added one `sources` entry there. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/metacogs
