@@ -1,6 +1,7 @@
 ---
 title: Part 0 comes from the operator, not from a comment run
 date: 2026-12-03
+last_updated: 2026-12-07
 category: workflow-issues
 module: .agents/skills/cross-repo-program
 problem_type: workflow_issue
@@ -10,6 +11,7 @@ applies_when:
   - a program's target repository has no route that turns a prompt-only dispatch into a branch and a pull request
   - a plan expects a repository's own agent to edit `.github/workflows/` from a comment run
   - a `workflow_dispatch` input has a default and the workflow must tell a typed value from a filled-in one
+  - agent-facing instructions classify a route by a mode name, or hold two rules that can both apply
 tags:
   - cross-repo-program
   - part-0
@@ -56,6 +58,28 @@ blocked within two minutes: it had no authenticated push, and the agent's broker
     ([marcusrbrown.github.io#591](https://github.com/marcusrbrown/marcusrbrown.github.io/pull/591)).
 - Prove the route with the program's own dispatch, not by reading the diff.
 
+### Classify a route by what the dispatch does, not by a mode's name
+
+[#4448](https://github.com/fro-bot/.github/pull/4448) taught the `cross-repo-program` skill to apply
+input defaults when it decides which members need Part 0. Review (CHANGES_REQUESTED) found the skill
+then held two rules that could both apply: one excluded a `branch-pr` route "that only the autoheal
+path or an explicit mode value reaches", the other counted "a `mode` input whose default selects the
+`branch-pr` route". With a default of `autoheal` that runs the supplied prompt, an agent could
+classify the same repository either way.
+
+The fix replaced both with one rule based on behavior, which `.agents/skills/cross-repo-program/SKILL.md`
+states on main: "with every omitted input at its declared default (a `mode` that defaults to
+`autoheal` included), the member counts when the prompt-only dispatch reaches `branch-pr` and runs
+the dispatched prompt". It needs Part 0 when that dispatch stays in `working-dir`, needs an explicit
+input value, or runs a fixed schedule or autoheal prompt in place of the dispatched one.
+
+- In agent-facing instructions, classify by observable behavior, not by a label that may or may
+  not coincide with it.
+- When you add a rule, look for an older one it now overlaps and delete it. `scripts/agent-skills.test.ts`
+  asserts the new sentence and that the skill no longer contains `only the autoheal path`. These are
+  string checks: no test exercises a default that forwards the prompt against one that substitutes
+  a fixed prompt.
+
 ## Why This Matters
 
 A comment run asked to do Part 0 spends a run per repository and changes nothing. A dispatch input
@@ -81,6 +105,8 @@ ended in a pull request from `fro-bot`:
 
 ## Related
 
+- Source PR #4448: merge `c19dacb30af8d813175b5f078b0e8cbc9d34982e`.
+- [removing-a-programs-registry-entry-stops-new-runs-not-queued-ones-2026-12-07.md](removing-a-programs-registry-entry-stops-new-runs-not-queued-ones-2026-12-07.md)
 - [autonomous-rollout-tracker-workflow-2026-06-17.md](autonomous-rollout-tracker-workflow-2026-06-17.md)
 - [../best-practices/write-a-brief-standard-as-a-property-the-recipient-controls-2026-11-28.md](../best-practices/write-a-brief-standard-as-a-property-the-recipient-controls-2026-11-28.md)
 - [../best-practices/worker-authored-hash-bound-receipts-2026-07-06.md](../best-practices/worker-authored-hash-bound-receipts-2026-07-06.md)

@@ -6,13 +6,14 @@ module: github-actions-workflows
 problem_type: workflow_issue
 component: development_workflow
 severity: medium
-last_updated: 2026-11-12
+last_updated: 2026-12-07
 verified: 2026-06-09
 applies_when:
   - Adding or renaming a required_status_checks.contexts entry in .github/settings.yml
   - Any settings.yml value contains a colon-space, slash, or other YAML-significant punctuation
   - A commit-status context must match byte-for-byte across the workflow POST, settings.yml, and docs
   - Promoting a workflow job to a required branch-protection check
+  - Moving coverage out of one required check into a new one
   - A workflow-to-settings context contract could drift if both files restate the same literal
 root_cause: config_error
 resolution_type: config_change
@@ -143,6 +144,36 @@ expression evaluator has no status functions; whether a cancelled shard fails th
 on the pull request. A cancelled whole run still leaves the check cancelled, since `always()` cannot make a
 cancelled run's final job complete.
 
+### Enforce a new required context before the old one gives up coverage
+
+PR #4485 moved the regex-scaling timing guards out of `Test` into a new `Test Regex Scaling` job and
+switched `Test` to `bun run test:fast`. `.github/settings.yml` gained the new context, but
+`update-repo-settings.yaml` runs on `push` to `main`, `schedule` and `workflow_dispatch`, never on a
+pull request. Review blocked the first version: until the sync applied, live protection required
+only `Test`, so a failing scaling job would block neither that PR nor later merges.
+
+Review proposed a staged rollout (keep `Test` on the full suite until live protection requires the
+new context). The operator declined it and instead added the context to live protection before
+merge, read it back with `gh api` on `branches/main`, and review approved on that readback. Either
+order closes the gap; what matters is that live protection, not the declared file, requires the new
+check before the old one is narrowed.
+
+Pin the split so it cannot drift. `scripts/test-split-partition.test.ts` asserts that the fast and
+scaling file sets share no file and together equal the full suite, and
+`scripts/main-workflow.test.ts` asserts that each job runs its assigned script and that its parsed
+job name is a declared context:
+
+```ts
+const scalingJob = parsedWorkflow.jobs['test-regex-scaling']
+expect(scalingJob?.steps?.filter(step => step.run !== undefined).map(step => step.run)).toEqual([
+  'bun run test:scaling',
+])
+expect(mainBranch?.protection?.required_status_checks?.contexts).toContain(scalingJob?.name)
+```
+
+The same PR also dropped `ref: ${{ github.head_ref }}` from both jobs; see
+[Choose each job's checkout ref by its trust role](../security-issues/choose-each-jobs-checkout-ref-by-its-trust-role-2026-12-07.md).
+
 ### A second worked example: a job-level `if:` that skips on purpose
 
 The required `Fro Bot` job (`.github/workflows/fro-bot.yaml`, listed in `.github/settings.yml`) is the
@@ -218,3 +249,4 @@ instead:
 - [Using conditions to control job execution](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions) — GitHub docs: a skipped job reports "Success" and does not block a pull request, even when its check is required.
 - [Normalize redacted metadata YAML quoting before data promotion](../integration-issues/normalize-redacted-yaml-quotes-2026-05-09.md) — a sibling YAML-quoting trap (scalar quote *style*) where a green producer workflow wrote a shape that broke a later step.
 - [GitHub Actions step output interpolation](github-actions-step-output-interpolation-2026-04-21.md) — the same "keep the value byte-exact across surfaces" discipline in a workflow-shell context.
+- Source PR #4485 (splitting a required job): merge `d2e7fcaa377cbd16ccf5aa68434e17fb70156f6f`.
