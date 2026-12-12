@@ -319,7 +319,7 @@ jobs:
       - name: Run Fro Bot survey ingest
         id: survey-agent
         if: ${{ steps.onboarded.outputs.onboarded == 'true' }}
-        uses: fro-bot/agent@279a0bf91f78ee467fedfcbbf1018c6aa2b067bf # v0.164.1
+        uses: fro-bot/agent@c34441857757b951ef0ca29209c62b10ce473261 # v0.165.0
         timeout-minutes: 23
         with:
           isolate-agent: 'true'
@@ -387,7 +387,7 @@ jobs:
       - name: Run Fro Bot survey ingest (retry 1)
         id: survey-agent-retry-1
         if: ${{ success() && steps.survey-agent.conclusion == 'success' && steps.wiki-changes.outputs.changed == 'false' }}
-        uses: fro-bot/agent@279a0bf91f78ee467fedfcbbf1018c6aa2b067bf # v0.164.1
+        uses: fro-bot/agent@c34441857757b951ef0ca29209c62b10ce473261 # v0.165.0
         timeout-minutes: 23
         with:
           isolate-agent: 'true'
@@ -455,7 +455,7 @@ jobs:
       - name: Run Fro Bot survey ingest (retry 2)
         id: survey-agent-retry-2
         if: ${{ success() && steps.survey-agent-retry-1.conclusion == 'success' && steps.wiki-changes-retry-1.outputs.changed == 'false' }}
-        uses: fro-bot/agent@279a0bf91f78ee467fedfcbbf1018c6aa2b067bf # v0.164.1
+        uses: fro-bot/agent@c34441857757b951ef0ca29209c62b10ce473261 # v0.165.0
         timeout-minutes: 23
         with:
           isolate-agent: 'true'
