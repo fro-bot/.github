@@ -2,7 +2,7 @@
 type: repo
 title: fro-bot/agent
 created: 2026-05-07
-updated: 2026-11-26
+updated: 2026-12-11
 node_id: R_kgDOQyTMEw
 sources:
   - url: https://github.com/fro-bot/agent
@@ -154,7 +154,9 @@ related:
 
 GitHub Action harness for [OpenCode](https://opencode.ai/) with **persistent session state** across CI runs. This is the core runtime and gateway that powers Fro Bot's PR review, issue triage, scheduled maintenance, and wiki-update capabilities across all managed repositories.
 
-Current state (2026-11-26, `main` at `4747184b`, latest release v0.149.2): public, MIT, TypeScript, default branch `main`, not archived. Root `packageManager` is `bun@1.4.5` across six workspace manifests. There are 12 workflows: the 11 recorded on 2026-11-12 plus `connect.yaml` (#2317), a daily Systematic `ce:connect` sweep called cross-owner from `marcusrbrown/systematic`. `fro-bot.yaml` and `renovate.yaml` are unchanged. The README now withholds `github-token` and restricts MCP to static local servers on every trigger except `schedule` and `workflow_dispatch`, documents `opencode/big-pickle` as the default `model`, and adds optional `trace-endpoint`/`trace-headers` inputs.
+Current state (2026-12-11, `main` at `f628419a`, latest release v0.164.1): public, MIT, TypeScript, default branch `main`, not archived. Root `packageManager` is `bun@1.4.5` across six workspace manifests. There are 12 workflows: the 11 recorded on 2026-11-12 plus `connect.yaml` (#2317), a daily Systematic `ce:connect` sweep called cross-owner from `marcusrbrown/systematic`. `fro-bot.yaml` and `renovate.yaml` are present. The README withholds `github-token` and restricts MCP to static local servers on every trigger except `schedule`, `workflow_dispatch` and the mention events listed in the opt-in `credential-events` input, documents `opencode/big-pickle` as the default `model`, and adds optional `trace-endpoint`/`trace-headers` inputs.
+
+Also current as of 2026-12-11: the README adds the inputs `credential-events`, `expect-delivery` (a post-run delivery check, PAT only) and `system-prompt-append`, plus usage outputs (`model`, `tokens-*`, `cost-usd`). It now says the agent can read every value in `opencode-config`, except a remote MCP server's `headers` under `isolate-agent`, which the key proxy holds. `deploy/README.md` is at operator contract 1.16.0 and names the reuse guard as a `subagent` resume with a `sessionID`, matching the plugin README. `fro-bot.yaml` no longer mints an owner-wide App token for direct schedule/dispatch runs: checkout uses `FRO_BOT_PAT` except for release-tag narration. `issues` events now also need `OWNER`/`MEMBER`/`COLLABORATOR` association and either `opened` or an `@fro-bot` body. The model is picked per kind of work from `FRO_BOT_MODEL_REVIEW`/`_ACT`/`_LIGHT`, falling back to `FRO_BOT_MODEL`.
 
 **Limited re-check (2026-09-26, 06:08 UTC).** The five most recent `main` workflow runs
 observed through `gh run list` all reference `72f11fa`, including a Renovate run
@@ -687,7 +689,7 @@ Entry points (`src/main.ts`, `src/post.ts`) are thin delegates to `src/harness/r
 | `auth-json`          | (required)   | JSON map of LLM provider credentials                |
 | `prompt`             | —            | Custom prompt for the agent                         |
 | `output-mode`        | `auto`       | Delivery mode: `auto`, `working-dir`, `branch-pr`   |
-| `agent`              | (unset)      | Primary agent name (defaults to OpenCode build agent if unset; was `sisyphus` @ v0.42.x) |
+| `agent`              | (unset)      | Primary agent name (unset runs the host's default agent, Systematic's `orchestrator`; was `sisyphus` @ v0.42.x) |
 | `enable-omo`         | `false`      | Opt-in to Oh My OpenAgent for extended providers/agents (oMo is not auto-installed) |
 | `enable-omo-slim`    | `false`      | **New v0.49.0 (#722).** Opt-in to OMO Slim (`oh-my-opencode-slim`) orchestration. **Mutually exclusive with `enable-omo`.** |
 | `omo-slim-preset`    | `openai`     | **New v0.49.0.** OMO Slim provider preset (only when `enable-omo-slim`)            |
@@ -718,7 +720,7 @@ Entry points (`src/main.ts`, `src/post.ts`) are thin delegates to `src/harness/r
 | `session-id`          | OpenCode session ID used for this run             |
 | `resolved-output-mode`| Resolved delivery mode for this run               |
 | `cache-status`        | Cache restore status (`hit`/`miss`/`corrupted`)   |
-| `duration`            | Run duration in seconds                           |
+| `duration`            | Run duration in milliseconds                      |
 
 ## Discord Gateway (new 2026-05-22)
 

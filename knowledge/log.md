@@ -11859,3 +11859,27 @@ Repeat survey of marcusrbrown/metacogs. `main` moved `61065ee1` → `4b871da8` (
 No material change. In [[marcusrbrown--metacogs]] I updated the current-state paragraph under the title where it stands: agent v0.144.5 → v0.164.0, npm 11.21.2 → 11.21.3, a 45-minute agent `timeout` (was `0`) under a 60-minute job cap, per-tier model variables, trace endpoint and `systematic-config` inputs, `branch-pr` output for every dispatch (custom-prompt dispatches were comment-only), PR review no longer skipping `fro-bot` user PRs, `persist-credentials: false` on CI checkouts, `bfra-me/.github` callers v4.43.0 → v4.46.0, `bun@1.4.5`, and Renovate Changesets on `pull_request` instead of `pull_request_target` (non-fork bot-actor guard kept). The dated 2026-11-09 section was left as written. Bumped `updated`; no dated note and no `sources` entry were added. In [[github-actions-ci]] I added a dated 2026-12-10 note under "A Job-Level Timeout Is a Kill, Not a Deadline": metacogs uses a constant inner deadline with a fixed 15-minute reserve, not a derived budget. I added one `sources` entry there. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/metacogs
+
+## [2026-12-11 22:03] ingest | repo:marcusrbrown/containers
+
+Surveyed marcusrbrown/containers and updated the control-plane wiki.
+
+Surveyed marcusrbrown/containers and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/containers. `main` moved `faf07966` → `0a8c784a` (34 commits, #872–#905, mostly Renovate). I read the repo metadata, the compare commit subjects and the patches for the workflows, the setup action, `mise.toml`, `pyproject.toml` and the two Dockerfile headers. I did not read `poetry.lock`. The corrections context was empty. Default branch `main`, public, not archived, Python/Poetry, MIT. Fro Bot and Renovate are both still present, so no follow-up draft is needed. Nothing material changed, so there is no dated note.
+
+In [[marcusrbrown--containers]] I updated current-state statements where they stand. In the paragraph under the title: `main` SHA, agent v0.147.1 → v0.164.0, and the new `systematic-config` and trace-endpoint inputs (#875, #896). Elsewhere: pnpm 11.28.6 → 11.29.0 in three places and the mise Node pin 24.22.1 → 24.24.0. Bumped `updated`. No `sources` entry was added. Not material and not recorded: `bfra-me/.github` callers v4.43.0 → v4.48.0, `MISE_VERSION` 2026.12.0, setup-node v7.2.0, black 26.12.0, pylint 4.2.0, Node base digest rotations. No topic, entity or comparison page changed. No target commands were executed.
+
+Sources: https://github.com/marcusrbrown/containers
+
+## [2026-12-11 22:05] ingest | repo:fro-bot/agent
+
+Surveyed fro-bot/agent and updated the control-plane wiki.
+
+Surveyed fro-bot/agent and updated the control-plane wiki.
+
+Repeat survey of fro-bot/agent. `main` moved `4747184b` → `f628419a` (173 commits), and the latest release is v0.164.1. I read repository metadata, the release list, the workflow directory listing (the same 12 files), the root `package.json`, the new `mise.toml`, and the compare patches for the README, `deploy/README.md`, `.github/renovate.json5`, the setup action, `ci.yaml`, `fro-bot.yaml` and `connect.yaml`. The compare file list was capped at 300 files, so it may be incomplete. The corrections context carried one active span (" and gateway"), and it is preserved. The repo is still public, MIT, TypeScript, Bun `bun@1.4.5`, default branch `main`, not archived. Fro Bot (`fro-bot.yaml`) and Renovate are both present, so no missing-workflow note is needed.
+
+Nothing material changed. In [[fro-bot--agent]] I updated the current-state paragraph under the title where it stands: SHA, release, the MCP and credential exception now including `credential-events`, and `fro-bot.yaml`/`renovate.yaml` described as present rather than unchanged. I added one short current-state paragraph covering the new inputs (`credential-events`, `expect-delivery`, `system-prompt-append`) and usage outputs, the README's statement that the agent can read `opencode-config`, operator contract 1.16.0, the deploy README's `subagent`/`sessionID` guard naming, the removed owner-wide App token mint, the `issues` association gate and tiered model variables. I corrected the `agent` input row (unset runs Systematic's `orchestrator`) and the `duration` output unit (milliseconds) in place. Dated sections are untouched. I bumped `updated` and added no repository `sources` entry. [[opencode-plugins]] gets a dated 2026-12-11 entry: config the host receives is readable by the agent, except brokered MCP headers under `isolate-agent`, and the `task`/`task_id` doc conflict is resolved. [[github-actions-ci]] gets a dated 2026-12-11 note under run tracing: the trace token is withheld for unconfirmed PR heads and merge-queue runs. Each topic page gets one commit-pinned source. No target commands, workflows or embedded prompts were executed.
+
+Sources: https://github.com/fro-bot/agent

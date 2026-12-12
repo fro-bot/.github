@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/containers
 created: 2026-04-18
-updated: 2026-11-24
+updated: 2026-12-11
 sources:
   - url: https://github.com/marcusrbrown/containers
     sha: e582f856844ac1dd52fc8739f1a9aa8398248e6e
@@ -68,7 +68,7 @@ node_id: MDEwOlJlcG9zaXRvcnk3Njg3NTEzMg==
 
 A container development ecosystem with curated Dockerfiles, Python automation scripts, AI-powered template intelligence, and comprehensive CI/CD for multi-architecture builds. The oldest repo in Marcus's public portfolio (created 2016-12-19), still actively maintained.
 
-Current state (2026-11-24, `main` at `faf07966`): `fro-bot.yaml` pins `fro-bot/agent` v0.147.1 with `isolate-agent: true` and checkout `persist-credentials: false`; `docker/login-action` is v4.8.0. The fro-bot PRs #723 (JSON-form `HEALTHCHECK`), #740 (yamllint now also ignores `.github/workflows/*.yaml`) and #744 (openai 3.x) have merged.
+Current state (2026-12-11, `main` at `0a8c784a`): `fro-bot.yaml` pins `fro-bot/agent` v0.164.0 with `isolate-agent: true`, a `systematic-config` input from the `FRO_BOT_SYSTEMATIC_CONFIG` variable, run traces sent to `traces.fro.bot`, and checkout `persist-credentials: false`; `docker/login-action` is v4.8.0. The fro-bot PRs #723 (JSON-form `HEALTHCHECK`), #740 (yamllint now also ignores `.github/workflows/*.yaml`) and #744 (openai 3.x) have merged.
 
 ## Overview
 
@@ -167,7 +167,7 @@ This closes the gap where `ai_config.yaml` had to be created manually from triba
 
 ### Node.js Layer
 
-Minimal — only Prettier formatting via `@bfra.me/prettier-config/120-proof`. Managed by pnpm 11.28.6 (pinned in `mise.toml`).
+Minimal — only Prettier formatting via `@bfra.me/prettier-config/120-proof`. Managed by pnpm 11.29.0 (pinned in `mise.toml`).
 
 ## Dockerfile Patterns
 
@@ -270,13 +270,13 @@ All GitHub Actions are SHA-pinned with version comments. Key actions (as of 2026
 - **Poetry:** Build system (`poetry-core>=2.0.0,<3.0.0`), dev deps include `pytest ^9.0`, `pytest-cov ^7.0`, `pytest-mock ^3.0`, `black >=26.3.1`, `isort ^8.0`, `pylint ^4.0`, `yamllint ^1.0`.
 - **Black:** line-length 88, target Python 3.13, excludes `templates/`.
 - **isort:** Black-compatible profile.
-- **Prettier:** `@bfra.me/prettier-config/120-proof` via pnpm 11.28.6.
+- **Prettier:** `@bfra.me/prettier-config/120-proof` via pnpm 11.29.0.
 - **Pre-commit:** Run via CI, includes all Python and Dockerfile linting.
 - **Hadolint:** Dockerfile linting with SARIF output.
 - **Renovate:** Extends `marcusrbrown/renovate-config#5.2.0` _(corrected 2026-08-30 — this line previously read `#4.5.0`, stale since the v4 → v5 crossing on 2026-05-20; the delta sections have carried `#5.2.0` since. Note the repo is now a **`#5.2.x` holdout** — the fleet median has moved to `#5.2.12`.)_ Ignores `templates/`, constrains Python to `>=3.13,<3.14`, disables lockfile maintenance and patch updates (except TypeScript and Python), pins `aquasecurity/trivy-action` to `github-releases` versioning. Per-manager `postUpgradeTasks` (#690): poetry → `poetry lock`; npm → `pnpm install` + `pnpm format`. Rebase when behind base branch.
 - **Probot Settings:** Extends `fro-bot/.github:common-settings.yaml`.
 - **DevContainer:** Docker-in-Docker setup with mise tool management.
-- **mise:** Polyglot tool version manager. Pinned: Node.js **24.22.1**, pnpm **11.28.6**, Poetry latest, pre-commit latest, Python 3.13. Venv auto-created at `.venv`. _(pnpm crossed the v10 → v11 major boundary via security PRs #670/#671, 2026-06-27.)_
+- **mise:** Polyglot tool version manager. Pinned: Node.js **24.24.0**, pnpm **11.29.0**, Poetry latest, pre-commit latest, Python 3.13. Venv auto-created at `.venv`. _(pnpm crossed the v10 → v11 major boundary via security PRs #670/#671, 2026-06-27.)_
 - **Tests:** `tests/test_dockerfile_policy.py` — Dockerfile policy validation. Known issue: policy tests intentionally fail against current state (tracking issue). Foundational pytest coverage for AI, template engine, CLI, and predictive-maintenance modules landed via PR #583 (merged 2026-06-14); `pyproject.toml` now enforces a `--cov-fail-under=35` gate with branch coverage scoped to `scripts.ai_core`, `scripts.template_engine`, `scripts.containers_cli`, and `scripts.predictive_maintenance`.
 
 ## Notable Patterns

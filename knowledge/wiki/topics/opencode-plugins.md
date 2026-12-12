@@ -2,8 +2,11 @@
 type: topic
 title: OpenCode Plugin Development
 created: 2026-04-23
-updated: 2026-12-09
+updated: 2026-12-11
 sources:
+  - url: https://github.com/fro-bot/agent/blob/f628419afb58a01b36fb9d68533104939c688969/README.md
+    sha: f628419afb58a01b36fb9d68533104939c688969
+    accessed: 2026-12-11
   - url: https://github.com/marcusrbrown/.dotfiles
     sha: 39fcd25412924d40aa6fbb91de6028461567a828
     accessed: 2026-12-09
@@ -143,6 +146,14 @@ tags: [opencode, plugin, sdk, subprocess, async, delegation, workflow, skills, a
 ---
 
 # OpenCode Plugin Development
+
+## 2026-12-11: config the host receives is config the agent can read
+
+At `f628419a`, the [[fro-bot--agent]] README corrects an earlier claim on the trust path described in the 2026-11-12 entry below. Before, it said the config "is not written to disk" and so the agent "cannot read it from the workspace". It now says the agent can read every value in `opencode-config`, including a local MCP server's `environment` and `{file:...}` references. The server gets the config in `OPENCODE_CONFIG_CONTENT`, and the agent's shell inherits that variable. There is one exception: under `isolate-agent`, a remote MCP server's `headers` stay with the key proxy, and the agent's config points the server at the proxy. The token behind such a header still works for the agent through the proxy. Setup refuses a brokered server the proxy cannot protect, such as one with a non-`https` URL, an `{env:...}` reference or `oauth`. The rule for plugin and MCP authors is that keeping a value out of the files is not the same as keeping it from the agent. Anything in the host's config is in the agent's reach unless a separate process holds it.
+
+The MCP restriction from the 2026-11-12 entry also has a new exception. Mention events listed in the opt-in `credential-events` input get `mcp` as written, as `schedule` and `workflow_dispatch` do. `deploy/README.md` now names the reuse guard as a refused `subagent` resume (a call that carries a `sessionID`), so the `task`/`task_id` conflict noted on 2026-11-12 is resolved in the docs. These are README statements. I did not test them against a running host.
+
+Sources: [README @f628419a](https://github.com/fro-bot/agent/blob/f628419afb58a01b36fb9d68533104939c688969/README.md), [deploy README @f628419a](https://github.com/fro-bot/agent/blob/f628419afb58a01b36fb9d68533104939c688969/deploy/README.md).
 
 ## 2026-12-09: the reference consumer config moved to the v2 host
 
