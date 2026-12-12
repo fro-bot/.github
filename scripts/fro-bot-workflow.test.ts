@@ -40,6 +40,8 @@ interface WorkflowJob {
   outputs?: Record<string, string>
   permissions?: Record<string, string>
   with?: Record<string, unknown>
+  secrets?: Record<string, unknown>
+  concurrency?: unknown
   'timeout-minutes'?: number
 }
 
@@ -321,6 +323,219 @@ describe('reusable-workflow callers declare the output-mode they need', () => {
   it('gateway-rollout-tracker.yaml does not pass output-mode — it relies on the working-dir default', () => {
     const job = gatewayTrackerParsed.jobs['update-rollout-tracker']
     expect(job?.with?.['output-mode']).toBeUndefined()
+  })
+})
+
+describe('fro-bot.yaml S3 session store: the content-triggered job only', () => {
+  const expression = (body: string): string => `${'$' + '{{'} ${body} }}`
+  const s3Keys = ['FRO_BOT_S3_ACCESS_KEY_ID', 'FRO_BOT_S3_SECRET_ACCESS_KEY']
+  const isAgent = (step: WorkflowStep): boolean => (step.uses ?? '').startsWith('fro-bot/agent@')
+  const contentJob = froBotParsed.jobs['fro-bot']
+  const contentAgent = contentJob?.steps?.find(isAgent)
+  const otherJobs = Object.entries(froBotParsed.jobs).filter(([id]) => id !== 'fro-bot')
+  const s3WithInputs = [
+    's3-backup',
+    's3-bucket',
+    'aws-region',
+    's3-prefix',
+    's3-expected-bucket-owner',
+    's3-sse-encryption',
+  ]
+
+  it('has the content job and the three daily-pass jobs as its only agent jobs', () => {
+    const agentJobIds = Object.entries(froBotParsed.jobs)
+      .filter(([, job]) => (job.steps ?? []).some(isAgent))
+      .map(([id]) => id)
+
+    expect(agentJobIds).toStrictEqual(['fro-bot', 'fro-bot-remediate', 'fro-bot-trace-audit', 'fro-bot-observe'])
+  })
+
+  it('runs the content job agent from the direct action, pinned to a full commit SHA with a release comment', () => {
+    // Renovate bumps the SHA and the comment together, so assert their shape, not their values.
+    expect(contentAgent?.uses).toMatch(/^fro-bot\/agent@[0-9a-f]{40}$/)
+    const agentLines = froBotRaw.split('\n').filter(line => line.includes('uses: fro-bot/agent@'))
+    expect(agentLines).toHaveLength(4)
+    for (const line of agentLines) expect(line).toMatch(/uses: fro-bot\/agent@[0-9a-f]{40} # v\d+\.\d+\.\d+$/)
+  })
+
+  it('isolates the agent with a literal, enables the store, and sets exactly the four vars and AES256', () => {
+    expect(contentAgent?.with).toMatchObject({
+      'isolate-agent': 'true',
+      's3-backup': 'true',
+      's3-bucket': expression('vars.FRO_BOT_S3_BUCKET'),
+      'aws-region': expression('vars.FRO_BOT_S3_REGION'),
+      's3-prefix': expression('vars.FRO_BOT_S3_PREFIX'),
+      's3-expected-bucket-owner': expression('vars.FRO_BOT_S3_EXPECTED_BUCKET_OWNER'),
+      's3-sse-encryption': 'AES256',
+    })
+    const s3Inputs = Object.keys(contentAgent?.with ?? {}).filter(key => s3WithInputs.includes(key))
+    expect(s3Inputs.toSorted()).toStrictEqual(s3WithInputs.toSorted())
+    const vars = JSON.stringify(contentAgent?.with).match(/vars\.FRO_BOT_S3_\w+/g) ?? []
+    expect(vars.toSorted()).toStrictEqual([
+      'vars.FRO_BOT_S3_BUCKET',
+      'vars.FRO_BOT_S3_EXPECTED_BUCKET_OWNER',
+      'vars.FRO_BOT_S3_PREFIX',
+      'vars.FRO_BOT_S3_REGION',
+    ])
+  })
+
+  it('puts the two keys in the env of that one step', () => {
+    expect(contentAgent?.env).toMatchObject({
+      AWS_ACCESS_KEY_ID: expression('secrets.FRO_BOT_S3_ACCESS_KEY_ID'),
+      AWS_SECRET_ACCESS_KEY: expression('secrets.FRO_BOT_S3_SECRET_ACCESS_KEY'),
+    })
+    const rest = structuredClone(contentJob)
+    const stripped = rest?.steps?.find(isAgent)
+    if (stripped?.env) {
+      delete stripped.env.AWS_ACCESS_KEY_ID
+      delete stripped.env.AWS_SECRET_ACCESS_KEY
+    }
+    const text = JSON.stringify(rest)
+    for (const key of s3Keys) expect(text).not.toContain(key)
+    expect(text).not.toContain('AWS_')
+  })
+
+  it('sets the session-store concurrency block on the content job and on no other job', () => {
+    expect(contentJob?.concurrency).toStrictEqual({
+      group: 'fro-bot-action-session-store',
+      'cancel-in-progress': false,
+      queue: 'max',
+    })
+    for (const [id, job] of otherJobs) expect(job.concurrency, id).toBeUndefined()
+  })
+
+  it('keeps the per-issue workflow-level group', () => {
+    expect(JSON.stringify(froBotParsed.concurrency)).toContain('github.event.issue.number')
+    expect(JSON.stringify(froBotParsed.concurrency)).not.toContain('session-store')
+  })
+
+  it.each(otherJobs)('%s has no S3 input, no AWS_* env and no S3 key secret', (_id, job) => {
+    const text = JSON.stringify(job)
+    for (const input of s3WithInputs) expect(text).not.toContain(`"${input}"`)
+    expect(text).not.toContain('AWS_')
+    expect(text).not.toContain('FRO_BOT_S3')
+    expect(text).not.toContain('session-store')
+  })
+
+  it('leaves the trace-audit job credential-free: its agent stays cache-only', () => {
+    const agent = froBotParsed.jobs['fro-bot-trace-audit']?.steps?.find(isAgent)
+    expect(agent?.with?.['s3-backup']).toBeUndefined()
+    expect(agent?.env?.AWS_ACCESS_KEY_ID).toBeUndefined()
+    expect(JSON.stringify(froBotParsed.jobs['fro-bot-trace-audit'])).not.toContain('FRO_BOT_S3')
+  })
+
+  it('declares the keys as optional workflow_call secrets and references them nowhere else', () => {
+    const callSecrets = (froBotParsed.on.workflow_call as {secrets: Record<string, {required?: boolean}>}).secrets
+    for (const key of s3Keys) expect(callSecrets[key]?.required).toBe(false)
+
+    const rest = structuredClone(froBotParsed)
+    const restCall = rest.on.workflow_call as {secrets: Record<string, unknown>}
+    for (const key of s3Keys) delete restCall.secrets[key]
+    const stripped = rest.jobs['fro-bot']?.steps?.find(isAgent)
+    if (stripped?.env) {
+      delete stripped.env.AWS_ACCESS_KEY_ID
+      delete stripped.env.AWS_SECRET_ACCESS_KEY
+    }
+    for (const input of s3WithInputs) delete stripped?.with?.[input]
+    const text = JSON.stringify(rest)
+    expect(text).not.toContain('FRO_BOT_S3')
+    expect(text).not.toContain('AWS_')
+    expect(JSON.stringify(froBotParsed.env ?? {})).not.toMatch(/AWS_|FRO_BOT_S3/)
+  })
+
+  it('names the S3 key secrets in no other workflow file', () => {
+    const dir = resolve(import.meta.dirname, '../.github/workflows')
+    const holders = readdirSync(dir)
+      .filter(file => file.endsWith('.yaml'))
+      .filter(file => /FRO_BOT_S3|s3-backup/.test(readFileSync(resolve(dir, file), 'utf8')))
+
+    expect(holders).toStrictEqual(['fro-bot.yaml'])
+  })
+
+  it('has neither in-repo caller pass either key, nor inherit secrets', () => {
+    for (const job of [
+      applyBrandingParsed.jobs['apply-branding'],
+      gatewayTrackerParsed.jobs['update-rollout-tracker'],
+    ]) {
+      expect(job?.secrets).not.toBe('inherit')
+      expect(JSON.stringify(job)).not.toContain('FRO_BOT_S3')
+    }
+  })
+
+  it.each([
+    ['apply-branding', applyBrandingParsed],
+    ['gateway-rollout-tracker', gatewayTrackerParsed],
+  ] as const)(
+    '%s never triggers on an event the content job admits, so it cannot reach the S3 job',
+    (_name, parsed) => {
+      // A called workflow sees its caller's event, so a caller with none of these triggers never starts the content job.
+      const contentEvents = [
+        'issues',
+        'issue_comment',
+        'pull_request',
+        'pull_request_review_comment',
+        'discussion_comment',
+      ]
+      expect(Object.keys(parsed.on).filter(event => contentEvents.includes(event))).toStrictEqual([])
+    },
+  )
+
+  it('refuses a workflow_dispatch that carries a prompt, which is all a caller can send', () => {
+    const contentIf = String(contentJob?.if ?? '')
+    expect(
+      evaluateExpression(contentIf, {
+        github: {event_name: 'workflow_dispatch', event: {}},
+        inputs: {prompt: 'p', 'output-mode': 'working-dir'},
+      }),
+    ).toBe(false)
+  })
+
+  it('bounds the whole content job above the agent execution timeout, with room for setup and cleanup', () => {
+    // The action's own default is 1800000 ms (30 minutes) and bounds OpenCode execution only; the job limit is the
+    // backstop for checkout, setup, wiki sync, the push and cleanup. Queue time does not count: the clock starts
+    // when the job does.
+    const actionDefaultMs = 1_800_000
+    const executionMs = Number(contentAgent?.with?.timeout ?? actionDefaultMs)
+    const jobMinutes = contentJob?.['timeout-minutes']
+
+    expect(jobMinutes).toBe(60)
+    expect((jobMinutes ?? 0) * 60_000).toBeGreaterThanOrEqual(executionMs + 15 * 60_000)
+  })
+
+  it('keeps persist-credentials: false on every content job checkout', () => {
+    const checkouts = (contentJob?.steps ?? []).filter(step => (step.uses ?? '').startsWith('actions/checkout@'))
+    expect(checkouts.length).toBeGreaterThan(0)
+    for (const checkout of checkouts) expect(checkout.with?.['persist-credentials']).toBe(false)
+  })
+
+  it('admits a pull_request or pull_request_review_comment only from this repository, failing closed otherwise', () => {
+    const contentIf = String(contentJob?.if ?? '')
+    const event = (
+      eventName: 'pull_request' | 'pull_request_review_comment',
+      headRepo: {full_name?: string; fork: boolean} | null | undefined,
+    ): unknown => ({
+      github: {
+        event_name: eventName,
+        repository: 'fro-bot/.github',
+        event: {
+          action: eventName === 'pull_request' ? 'synchronize' : 'created',
+          pull_request: {user: {login: 'marcusrbrown'}, head: {ref: 'feat/x', repo: headRepo}},
+          comment: {body: '@fro-bot hi', user: {login: 'marcusrbrown'}, author_association: 'OWNER'},
+        },
+      },
+    })
+    const admits = (eventName: 'pull_request' | 'pull_request_review_comment', headRepo: Parameters<typeof event>[1]) =>
+      evaluateExpression(contentIf, event(eventName, headRepo))
+
+    for (const eventName of ['pull_request', 'pull_request_review_comment'] as const) {
+      expect(admits(eventName, {full_name: 'fro-bot/.github', fork: false}), `${eventName} same repo`).toBe(true)
+      expect(admits(eventName, {full_name: 'someone/.github', fork: false}), `${eventName} other repo`).toBe(false)
+      expect(admits(eventName, {full_name: 'fro-bot/.github', fork: true}), `${eventName} fork flag`).toBe(false)
+      expect(admits(eventName, {fork: false}), `${eventName} without full_name`).toBe(false)
+      expect(admits(eventName, null), `${eventName} without a head repo`).toBe(false)
+      expect(admits(eventName, undefined), `${eventName} with no repo key`).toBe(false)
+    }
+    expect(contentIf).toContain('github.event.pull_request.head.repo.full_name == github.repository')
   })
 })
 
@@ -1394,6 +1609,7 @@ describe('fro-bot.yaml content-trigger job: issues-branch trust and checkout cre
       ) && (
         github.event.pull_request == null ||
         (
+          github.event.pull_request.head.repo.full_name == github.repository &&
           !github.event.pull_request.head.repo.fork &&
           !endsWith(github.event.pull_request.user.login || '', '[bot]')
         )
@@ -2202,6 +2418,13 @@ describe('fro-bot.yaml concurrency group', () => {
 
   it('never cancels a run in progress', () => {
     expect(concurrency?.['cancel-in-progress']).toBe(false)
+  })
+
+  it('queues every waiting run of a group instead of replacing the waiting one', () => {
+    // `queue: max` is rejected with cancel-in-progress: true, so the literal false above is what allows it. An
+    // expression there could turn cancelling on for some events and fail validation.
+    expect(concurrency).toMatchObject({'cancel-in-progress': false, queue: 'max'})
+    expect(typeof concurrency?.['cancel-in-progress']).toBe('boolean')
   })
 })
 
