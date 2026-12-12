@@ -2,8 +2,11 @@
 type: topic
 title: OpenCode Plugin Development
 created: 2026-04-23
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
+  - url: https://github.com/marcusrbrown/opencode-copilot-delegate/blob/1e3fc23c1a1d19ce2e5a3bba515a9e99abc20781/scripts/opencode-host-pins.json
+    sha: 1e3fc23c1a1d19ce2e5a3bba515a9e99abc20781
+    accessed: 2026-12-12
   - url: https://github.com/fro-bot/agent/blob/f628419afb58a01b36fb9d68533104939c688969/README.md
     sha: f628419afb58a01b36fb9d68533104939c688969
     accessed: 2026-12-11
@@ -146,6 +149,12 @@ tags: [opencode, plugin, sdk, subprocess, async, delegation, workflow, skills, a
 ---
 
 # OpenCode Plugin Development
+
+## 2026-12-12: floor and current pins for each host line
+
+[[marcusrbrown--opencode-copilot-delegate]] at `1e3fc23c` (v0.15.0) split the single `v2` leg of the host-contract matrix described in the 2026-11-24 entry below. There are now four legs: `v1-floor`, `v1-current`, `v2-floor` (`@opencode/cli` 2.3.2) and `v2-current` (2.5.0). The comment in `scripts/opencode-host-pins.json` gives the rules: each `-floor` pin must equal that host's plugin peer floor in `package.json`, and each `-current` pin must equal the matching devDependency. Renovate bumps only the `-current` pins, together with the devDependency, and a test (`tests/host-contract-pins.test.ts`) keeps the pins file and the CI matrix in step. The `v2-floor` entry also records the `@opentui` peer ranges that host declares, so the test can check the `@opentui` dev pin without the network. This is the "floor pin, current pin, each host line" shape the 2026-11-24 entry recommended, now applied to v2. The floor stays fixed unless someone raises the peer floor deliberately, so the oldest host the package claims to support keeps a leg. I read the pins file and `ci.yaml`, not the test, and observed no CI run.
+
+Sources: [opencode-host-pins.json @1e3fc23c](https://github.com/marcusrbrown/opencode-copilot-delegate/blob/1e3fc23c1a1d19ce2e5a3bba515a9e99abc20781/scripts/opencode-host-pins.json), [ci.yaml @1e3fc23c](https://github.com/marcusrbrown/opencode-copilot-delegate/blob/1e3fc23c1a1d19ce2e5a3bba515a9e99abc20781/.github/workflows/ci.yaml).
 
 ## 2026-12-11: config the host receives is config the agent can read
 

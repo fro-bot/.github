@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
+  - url: https://github.com/marcusrbrown/opencode-copilot-delegate/blob/1e3fc23c1a1d19ce2e5a3bba515a9e99abc20781/.github/workflows/release.yaml
+    sha: 1e3fc23c1a1d19ce2e5a3bba515a9e99abc20781
+    accessed: 2026-12-12
   - url: https://github.com/fro-bot/agent/blob/f628419afb58a01b36fb9d68533104939c688969/.github/workflows/fro-bot.yaml
     sha: f628419afb58a01b36fb9d68533104939c688969
     accessed: 2026-12-11
@@ -491,6 +494,14 @@ related:
 ---
 
 # GitHub Actions CI
+
+## A `workflow_run` success gate also admits pull request runs (2026-12-12)
+
+A release workflow triggered by `workflow_run` on CI fires for every CI run, including `pull_request` runs. A check of `workflow_run.conclusion == 'success'` alone therefore lets a passing PR run start a release. A fork PR whose head branch is named `main` passes a branch-name check too. [[marcusrbrown--opencode-copilot-delegate]] at `1e3fc23c` closes this in three layers. #627 requires `github.event.workflow_run.event == 'push'` and `workflow_run.head_repository.full_name == github.repository`. #670 adds `github.ref == 'refs/heads/main'` and runs the job in a `release` environment, whose branch policy the workflow comment says also allows only `main`. The concurrency group moved from workflow scope to job scope, so a skipped, ineligible run never enters the group and cannot replace a pending release. The general rule is to check the triggering run's event and head repository, not only its conclusion. Compare [An OR fallback can erase an event-specific author gate](#an-or-fallback-can-erase-an-event-specific-author-gate-2026-10-23) for the same family of predicate gaps. I read the workflow, not the environment's settings, and observed no release run.
+
+The same repository changed what the 2026-11-24 entry below records about its delivery. Since #616 (2026-11-27), a `workflow_dispatch` with a prompt also declares `output-mode: branch-pr`, so no dispatch stays comment-only.
+
+Sources: [release.yaml @1e3fc23c](https://github.com/marcusrbrown/opencode-copilot-delegate/blob/1e3fc23c1a1d19ce2e5a3bba515a9e99abc20781/.github/workflows/release.yaml), [fro-bot.yaml @1e3fc23c](https://github.com/marcusrbrown/opencode-copilot-delegate/blob/1e3fc23c1a1d19ce2e5a3bba515a9e99abc20781/.github/workflows/fro-bot.yaml).
 
 ## Two shapes of tiered model selection (2026-12-04)
 
