@@ -114,6 +114,14 @@ on:
           Read-only token for the trace servers (optional; only the daily-pass trace-audit job reads it, and that
           job never runs for a caller, which always passes a prompt)
         required: false
+      FRO_BOT_S3_ACCESS_KEY_ID:
+        description: >-
+          Access key ID of the IAM user for the S3 session store (optional; only the content-triggered fro-bot job
+          reads it, and that job never runs for a caller)
+        required: false
+      FRO_BOT_S3_SECRET_ACCESS_KEY:
+        description: Secret access key paired with FRO_BOT_S3_ACCESS_KEY_ID (optional, see above)
+        required: false
 
 permissions:
   contents: read
@@ -132,6 +140,9 @@ concurrency:
       || github.run_id
     }}
   cancel-in-progress: false
+  # Up to 100 runs wait per issue or PR instead of a newer one replacing the one already waiting, so a run is
+  # not dropped while earlier runs sit behind the session-store queue. Needs cancel-in-progress: false.
+  queue: max
 
 env:
   # Stands in for the wiki index in the two daily-pass prompts when the index step wrote none. It says the
@@ -1385,6 +1396,11 @@ jobs:
     name: Fro Bot
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Only this job keeps its sessions in the S3 store; the group serializes its access to the store.
+    concurrency:
+      group: fro-bot-action-session-store
+      cancel-in-progress: false
+      queue: max
     outputs:
       wiki-changed: ${{ steps.wiki-changes.outputs.changed }}
       # The data commit this job synced before the agent ran; the trusted writer checks the
@@ -1401,6 +1417,7 @@ jobs:
       ) && (
         github.event.pull_request == null ||
         (
+          github.event.pull_request.head.repo.full_name == github.repository &&
           !github.event.pull_request.head.repo.fork &&
           !endsWith(github.event.pull_request.user.login || '', '[bot]')
         )
@@ -1576,6 +1593,9 @@ jobs:
         id: fro-bot-agent
         uses: fro-bot/agent@c34441857757b951ef0ca29209c62b10ce473261 # v0.165.0
         env:
+          # Session-store keys: this step only. isolate-agent keeps them from the agent process.
+          AWS_ACCESS_KEY_ID: ${{ secrets.FRO_BOT_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.FRO_BOT_S3_SECRET_ACCESS_KEY }}
           OPENCODE_PROMPT_ARTIFACT: 'true'
           PERSONA: ${{ steps.persona.outputs.content }}
           AGENTS_MD: ${{ steps.persona.outputs.agents }}
@@ -1590,6 +1610,12 @@ jobs:
             }}
         with:
           isolate-agent: 'true'
+          s3-backup: 'true'
+          s3-bucket: ${{ vars.FRO_BOT_S3_BUCKET }}
+          aws-region: ${{ vars.FRO_BOT_S3_REGION }}
+          s3-prefix: ${{ vars.FRO_BOT_S3_PREFIX }}
+          s3-expected-bucket-owner: ${{ vars.FRO_BOT_S3_EXPECTED_BUCKET_OWNER }}
+          s3-sse-encryption: AES256
           trace-endpoint: https://traces.fro.bot/fro-bot/v1/traces
           trace-headers: 'Authorization: Bearer ${{ secrets.FRO_BOT_TRACE_TOKEN }}'
           github-token: ${{ secrets.FRO_BOT_PAT }}
