@@ -2,7 +2,7 @@
 type: repo
 title: bfra-me/.github
 created: 2026-05-20
-updated: 2026-12-01
+updated: 2026-12-12
 sources:
   - url: https://github.com/bfra-me/.github/pull/2923
     sha: 5423026ee2fac2374d1e7313cff585f108c2bacc
@@ -75,7 +75,7 @@ node_id: R_kgDOHBEXpg
 
 # bfra-me/.github
 
-Current state (2026-11-25, `main` at `7b018e2a`): `fro-bot.yaml` checks out with an unconditional `persist-credentials: false`, so the omitted `pull_request_review_comment` and `discussion_comment` triggers noted below no longer persist credentials. The agent is pinned to v0.144.2 with `isolate-agent: true` (#2919). The workflow still ends at `Run Fro Bot`, sets no `output-mode`, and its prompt still carries the agent-owned DELIVERY CONTRACT.
+Current state (2026-12-12, `main` at `2cadb6cf`): `fro-bot.yaml` checks out with an unconditional `persist-credentials: false`, so the omitted `pull_request_review_comment` and `discussion_comment` triggers noted below no longer persist credentials. The agent is pinned to v0.165.0 with `isolate-agent: true` (#2919), a trace endpoint with an optional `FRO_BOT_TRACE_TOKEN` (#2961), and `systematic-config` from `vars.FRO_BOT_SYSTEMATIC_CONFIG` (#2972). Its `workflow_call` interface now declares its four secrets, all optional. The workflow still ends at `Run Fro Bot`, sets no `output-mode`, and its prompt still carries the agent-owned DELIVERY CONTRACT. `renovate-changeset.yaml` runs on `pull_request` (was `pull_request_target`) with a non-fork guard, and checks out the action from `job.workflow_repository` at `job.workflow_sha` instead of parsing `GITHUB_WORKFLOW_REF` (#2962).
 
 ## Renovate has produced no update since 2026-10-21 (observed 2026-11-30)
 
@@ -1303,8 +1303,7 @@ produced a real, transitive-only, advisory-scoped patch and it shipped.
 
 - `.github/renovate.json5` extends `local>bfra-me/.github:internal.json5`
 - `automergeType: pr`
-- Package rules: `aquasecurity/trivy-action` uses `github-releases`
-  versioning; `elstudio/actions-settings` disabled (the settings action
+- Package rules: `elstudio/actions-settings` disabled (the settings action
   is consumed via the local custom action); `mise` manager disabled
   (workaround for missing `tools` key)
 - **New rule (2026-08-30) — TypeScript held below v7:**
