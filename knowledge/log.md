@@ -11753,3 +11753,109 @@ Repeat survey of marcusrbrown/systematic at `0f93e346` (2026-12-06, #1653). Read
 Nothing material changed: default branch `main`, public, not archived, TypeScript/Bun, MIT, semantic-release behind Release Gate, Renovate and Fro Bot all unchanged. Following the repeat-survey rules, in [[marcusrbrown--systematic]] I changed the current-state line in place (38 → 44 agents with the README now naming an orchestrator and five OpenCode role agents, 13 → 14 workflow files, `fro-bot/agent` v0.146.0 → v0.162.0) and added one short current-state line: `connect.yaml` is now a `workflow_call` reusable workflow, scheduled daily by the new `connect-scheduled.yaml` wrapper, which passes a `traces.fro.bot` trace endpoint. The 2026-11-13 dated section is kept as written. Bumped `updated`. No dated section, no `sources` entry, no topic pages changed. Fro Bot is present, so no follow-up draft is needed.
 
 Sources: https://github.com/marcusrbrown/systematic
+
+## [2026-12-07 08:13] manual-edit | repo:marcusrbrown/systematic
+
+The daily oversight pass added a dated note to [[marcusrbrown--systematic]]. Commit `d0df601e` (#1662) routes events that the Fro Bot job always skips to a concurrency group unique to the run, so they cannot replace a pending mention run in the per-issue group. A unit test pins the routing. The note also records that the `fro-bot.yaml` group in `fro-bot/.github` at `78e16f2` does not do this. Nobody has observed harm from that. Bumped `updated` and added the commit to `sources`.
+
+Sources: https://github.com/marcusrbrown/systematic/commit/d0df601e3ea5f165f1c039a16c24adc7a7de0729, https://github.com/fro-bot/.github/blob/78e16f2/.github/workflows/fro-bot.yaml
+
+## [2026-12-07 08:22] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@78e16f2837884a95a0dba829660fadcef53d8953
+
+## [2026-12-07 17:08] ingest | repo:marcusrbrown/mothership
+
+Surveyed marcusrbrown/mothership and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/mothership. `main` moved `59fc571` → `2e15d69` (21 commits, mostly `fro-bot/agent` bumps). I read repository metadata, the root and workflow directory listings, `README.md`, `package.json`, `src-tauri/Cargo.toml`, `.github/renovate.json5` and all eight workflow files. The corrections context was empty.
+
+One material change: `fro-bot.yaml` now declares `output-mode` (`branch-pr` for schedule and dispatch, `auto` otherwise). This is the caller-side delivery wiring that earlier surveys recorded as missing. It also gained a `bun install --frozen-lockfile` step, `repo-skills` and a trace endpoint. Nothing else changed: default branch `main`, public, not archived, Bun/TypeScript + Rust/Tauri, MIT, Renovate present, same 17 `ide_*` tools and no-release README status, seven release jobs with the `success`/`skipped`/`neutral` preflight, CodeQL still limited to `javascript-typescript` and `actions`. In [[marcusrbrown--mothership]] I updated the current-pins line in place (agent v0.144.4 → v0.164.0, `@tauri-apps/cli` 2.12.4 → 2.12.6 there and in the tech-stack table), added a short dated 2026-12-07 note on the delivery change, and bumped `updated`. Dated sections were left as written. No `sources` entry was added because the page already lists the repository. In [[github-actions-ci]] I added a 2026-12-07 revalidation under the Mothership release-preflight section that retires the "no explicit `output-mode`" reading for this repository, plus a `sources` entry. Fro Bot is present, so no follow-up draft is needed. No run or delivered PR was inspected.
+
+Sources: https://github.com/marcusrbrown/mothership
+
+## [2026-12-07 17:09] ingest | repo:marcusrbrown/tokentoilet
+
+Surveyed marcusrbrown/tokentoilet and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/tokentoilet. `main` moved `a8575cf` → `b4179ae` (2026-12-07, #1826), 73 commits, mostly dependency bumps. Read repository metadata, the root tree, `readme.md`, `package.json`, `pnpm-workspace.yaml`, `.github/renovate.json5`, and the diffs of all five workflow files. The corrections context was empty. No material change: default branch `main`, public, not archived, TypeScript/pnpm, no license, Vercel deploy, same CI jobs, Fro Bot and Renovate both present. Fro Bot is present, so no follow-up draft is needed. In [[marcusrbrown--tokentoilet]] I updated only the current-state line in place and the two current values in the shared-ecosystem table. Pins: agent v0.146.0 → v0.164.0, `bfra-me/.github` v4.43.0 → v4.47.0, pnpm 11.28.12 → 11.29.0, Next.js 16.4.6 → 16.5.0. The delivery statement changed because a dispatched custom prompt outside `review` mode now also selects `branch-pr` (#1791). The line also records that `fro-bot` user PRs are now reviewed from the base checkout (#1796), that the model is chosen per tier (#1800), that the agent gets a trace endpoint and the Systematic config (#1793, #1815), and that CI checkouts set `persist-credentials: false` (#1792). Bumped `updated`. No dated note, no `sources` entry, and no topic, entity or comparison page changed.
+
+Sources: https://github.com/marcusrbrown/tokentoilet
+
+## [2026-12-08 11:14] manual-edit | repo:marcusrbrown/infra
+
+Daily Observe pass: added a dated 2026-12-08 note to [[marcusrbrown--infra]]. The Trivy image scans (`trivy-gateway`, `trivy-workspace`) uploaded findings for the first time on `a1e172c`, 32 and 74 results after earlier analyses with zero. That raised open code-scanning alerts from 1 to 82: bundled `tar`, `cross-spawn` 7.0.6 (critical, Windows-only) and `ws`. Bumped `updated` and added a `sources` entry.
+
+Sources: https://github.com/marcusrbrown/infra/security/code-scanning, https://github.com/marcusrbrown/infra/commit/a1e172c20ceef518b2932ec6f1864b3403acb7a1
+
+## [2026-12-08 11:17] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@71f0b7d7a94814fbbccda8850df5462e4bca33b5
+
+## [2026-12-08 16:50] ingest | repo:marcusrbrown/marcusrbrown.github.io
+
+Surveyed marcusrbrown/marcusrbrown.github.io and updated the control-plane wiki.
+
+Surveyed marcusrbrown/marcusrbrown.github.io and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/marcusrbrown.github.io. `main` moved `f323ebf` → `7dca07d` (52 commits ahead, 0 behind). I read repository metadata, the complete non-truncated tree (589 entries), and the compare diffs of `package.json`, `pnpm-workspace.yaml` and the eight workflow files. The root and visual-suite READMEs did not change in the range. The corrections context was empty. No material change: default branch `main`, public, not archived, React/TypeScript/Vite on Node >=24 with pnpm, GitHub Pages deploy, same eight workflows, MIT declared in the manifest with no root license file, Fro Bot and Renovate both present. Fro Bot is present, so no follow-up draft is needed. In [[marcusrbrown--marcusrbrown-github-io]] I updated current-state statements in place: the inspected revision, pnpm 11.28.13 → 11.29.0, Playwright 1.65.1 → 1.65.2, axe-core/Playwright 4.14.0 → 4.14.1, and the Fro Bot paragraph. That paragraph now has agent v0.146.0 → v0.164.0, the new `auto` dispatch mode (the new default, `branch-pr`), per-tier model selection, the trace endpoint and Systematic config inputs, `persist-credentials: false` on CI/E2E/performance/Copilot checkouts, and review no longer excluding `fro-bot` user PRs. Renovate's reusable `bfra-me/.github` caller moved v4.43.0 → v4.46.0; the page does not state that pin. I bumped `updated`. No dated note, no `sources` entry, and no topic, entity or comparison page changed. The fleet-wide tier-model shape is already recorded in [[github-actions-ci]]. No workflow was dispatched and no target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/marcusrbrown.github.io
+
+## [2026-12-08 16:51] ingest | repo:fro-bot/dashboard
+
+Surveyed fro-bot/dashboard and updated the control-plane wiki.
+
+Surveyed fro-bot/dashboard and updated the control-plane wiki.
+
+Repeat survey of fro-bot/dashboard. `main` moved `8d0aa38c` → `e060713a` (81 commits). I read repository metadata, the root and workflow directory listings, the compare file list, `package.json`, and `fro-bot.yaml`, `release.yaml`, `release-pending.yaml` and `main.yaml` at `e060713a`. The README did not change in this range. The corrections context was empty. Default branch `main`, public, not archived, TypeScript, no license, Bun 1.4.5 with Node >=24. Fro Bot (agent v0.164.0, `isolate-agent`, `persist-credentials: false`) and Renovate are both still present, so no follow-up draft is needed.
+
+No new material change. The release-process change (review gate, hold and schedule removed) was already recorded in the 2026-12-06 Observe section. This survey confirms it in the workflow files: `release-pending-review.yaml` was deleted, and the `release.yaml` guard now checks only that the `release/pending` PR was opened by the `fro-bot[bot]` App, not who merged it. In [[fro-bot--dashboard]] I corrected three current-state statements where they stand: the merger requirement, the workflow count (nine → eight) and the agent pin (v0.146.0 → v0.164.0). Bumped `updated`. No dated note and no `sources` entry were added. In [[github-actions-ci]] I added a dated 2026-12-08 sub-bullet under the 2026-11-22 dashboard release-guard update, plus one `sources` entry. Non-material: wiki-write-core 0.8.0 → 0.9.0, Impeccable skill refresh, Dockerfile and setup-action edits (not read).
+
+Sources: https://github.com/fro-bot/dashboard
+
+## [2026-12-09 19:04] ingest | repo:marcusrbrown/vbs
+
+Surveyed marcusrbrown/vbs and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/vbs. `main` moved `61049d9` → `4a38d07` (38 commits: 28 Renovate, 8 Fro Bot, 2 Marcus). I read repository metadata, the root and workflow directory listings, and the compare patches for the five changed workflow files and `package.json`. I did not read the changed source files (`src/modules/metadata-sources.ts`, `src/modules/types.ts`, `src/utils/composition.ts`) or the lockfile. The README, `pnpm-workspace.yaml` and `renovate.json5` did not change. The corrections context was empty. Nothing material changed: default branch `main`, public, not archived, TypeScript on pnpm, no root LICENSE, the same seven workflows, and Fro Bot and Renovate both present, so no follow-up draft is needed.
+
+In [[marcusrbrown--vbs]] I updated the current-state paragraph in place: agent v0.146.0 → v0.164.0, per-tier model selection, the trace endpoint and `systematic-config` inputs, PR review no longer excluding `fro-bot` user PRs, `persist-credentials: false` on the CI and Copilot setup checkouts, `bfra-me/.github` callers v4.43.0 → v4.47.0, pnpm 11.28.13 → 11.29.0 and Prettier 3.10.1 → 3.10.2. I also corrected the Overview pnpm line and bumped `updated`. No dated note and no `sources` entry were added. No topic, entity or comparison page changed; [[github-actions-ci]] already records the tier-model shape. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/vbs
+
+## [2026-12-09 19:07] ingest | repo:marcusrbrown/.dotfiles
+
+Surveyed marcusrbrown/.dotfiles and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/.dotfiles. `main` moved `7db92f4` → `39fcd25` (137 commits, 56 files). I read repository metadata, the compare file list and commit subjects, the patches of the four workflows, `.dotfiles/package.json`, `.config/mise/config.toml` and `.github/renovate.json5`, and a directory listing of `.config/opencode/`. Neither README changed. The corrections context was empty. Default branch `main`, public, not archived, TypeScript, the API still reports no license. Fro Bot and Renovate are both present, so no follow-up draft is needed.
+
+Material changes: OpenCode v1 (`@fro.bot/harness`) was retired for the v2 CLI (`@opencode/cli` 2.5.0), `oh-my-opencode-slim` was replaced by Systematic native orchestration, and the CI Script Tests matrix dropped its doctor, distill and cache-plateau suites along with those deleted scripts. In [[marcusrbrown--dotfiles]] I added a dated 2026-12-09 note and a short current-state paragraph near the top. I also corrected current-state statements where they stand: agent pin v0.146.0 → v0.164.0 (plus the new `systematic-config` and trace inputs), `MISE_VERSION` 2026.11.12 → 2026.12.6, last push, the `.config/opencode/` inventory, the Renovate file pattern and the manual-hold list. Bumped `updated`. No `sources` entry was added. Dated additions with one `sources` entry each: [[dotfiles]] (a stable required-check name over a smaller test set), [[mise]] (npm tools whose install script fetches the binary need `bun_args = "--trust"` / `allow_builds`), [[opencode-plugins]] (the consumer config's v2 cutover and its no-automerge rule for the v2 stack). Non-material: `bfra-me/.github` callers v4.43.0 → v4.47.0, tool bumps. No workflow was dispatched and no target commands were executed.
+
+Sources: https://github.com/marcusrbrown/.dotfiles
+
+## [2026-12-10 20:58] ingest | repo:marcusrbrown/.github
+
+Surveyed marcusrbrown/.github and updated the control-plane wiki.
+
+Surveyed marcusrbrown/.github and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/.github. `main` moved `307d4eb` → `fcf315d` (9 commits, all Renovate via `mrbro-bot[bot]`, #446–#454). I read repository metadata, the complete recursive listing (same 15 files, same three workflows), and the compare patches for `.github/renovate.json5`, `main.yaml`, `renovate.yaml` and `update-repo-settings.yaml`. The README blob did not change. The corrections context was empty. Nothing material changed: default branch `main`, public, not archived, no language (YAML/Markdown only), MIT, Renovate present, preset still `marcusrbrown/renovate-config#4.5.9`. Still no Fro Bot workflow; the page already says so, so no new note was added. In [[marcusrbrown--github]] I updated current-state statements in place: both `bfra-me/.github` reusable callers v4.43.0 → v4.48.0 (SHA `5a67caee`) in the structure table, and Prettier 3.10.1 → 3.10.2 in the CI details and the Renovate post-upgrade task. Bumped `updated`. No dated note, no `sources` entry, and no topic, entity or comparison page changed. No workflow was dispatched and no target commands were executed.
+
+Sources: https://github.com/marcusrbrown/.github
+
+## [2026-12-10 21:00] ingest | repo:marcusrbrown/metacogs
+
+Surveyed marcusrbrown/metacogs and updated the control-plane wiki.
+
+Surveyed marcusrbrown/metacogs and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/metacogs. `main` moved `61065ee1` → `4b871da8` (25 commits: Renovate bumps, Marcus and one Fro Bot commit). I read the repo metadata, the root and workflow directory listings, the compare file list and commit subjects, the patches of all six workflows and `package.json`, and the full `renovate-changesets.yaml`. The README did not change. I did not read the changed source files under `src/` or the lockfile. The corrections context was empty. Default branch `main`, public, not archived, TypeScript on Bun, `metacogs` 0.4.1. The API reports the license as `NOASSERTION`, and the LICENSE file was outside the read scope. Fro Bot and Renovate are both still present, so no follow-up draft is needed.
+
+No material change. In [[marcusrbrown--metacogs]] I updated the current-state paragraph under the title where it stands: agent v0.144.5 → v0.164.0, npm 11.21.2 → 11.21.3, a 45-minute agent `timeout` (was `0`) under a 60-minute job cap, per-tier model variables, trace endpoint and `systematic-config` inputs, `branch-pr` output for every dispatch (custom-prompt dispatches were comment-only), PR review no longer skipping `fro-bot` user PRs, `persist-credentials: false` on CI checkouts, `bfra-me/.github` callers v4.43.0 → v4.46.0, `bun@1.4.5`, and Renovate Changesets on `pull_request` instead of `pull_request_target` (non-fork bot-actor guard kept). The dated 2026-11-09 section was left as written. Bumped `updated`; no dated note and no `sources` entry were added. In [[github-actions-ci]] I added a dated 2026-12-10 note under "A Job-Level Timeout Is a Kill, Not a Deadline": metacogs uses a constant inner deadline with a fixed 15-minute reserve, not a derived budget. I added one `sources` entry there. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/metacogs

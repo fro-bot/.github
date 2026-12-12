@@ -2,8 +2,17 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-05
+updated: 2026-12-10
 sources:
+  - url: https://github.com/marcusrbrown/metacogs/blob/4b871da81f0e6c16211cc47e2fa7a055dc1f5f18/.github/workflows/fro-bot.yaml
+    sha: 4b871da81f0e6c16211cc47e2fa7a055dc1f5f18
+    accessed: 2026-12-10
+  - url: https://github.com/fro-bot/dashboard/blob/e060713a3b749b02ab9592e9ec6bf619e6432af7/.github/workflows/release.yaml
+    sha: e060713a3b749b02ab9592e9ec6bf619e6432af7
+    accessed: 2026-12-08
+  - url: https://github.com/marcusrbrown/mothership/blob/2e15d696d2c67f85f19ba1e5c74d4771890e819e/.github/workflows/fro-bot.yaml
+    sha: 2e15d696d2c67f85f19ba1e5c74d4771890e819e
+    accessed: 2026-12-07
   - url: https://github.com/marcusrbrown/infra/blob/c3a9ea6505e1b078505de148e21b3b7c7d334e0e/apps/traces/README.md
     sha: c3a9ea6505e1b078505de148e21b3b7c7d334e0e
     accessed: 2026-12-05
@@ -1305,6 +1314,15 @@ onboarding draft; delivery wiring is a separate follow-up.
 
 Source: [workflow directory at the new snapshot](https://github.com/marcusrbrown/mothership/tree/e98c474da8b6c8edc85866a78305b02c616068d8/.github/workflows).
 
+**2026-12-07 revalidation:** at `2e15d696d2c67f85f19ba1e5c74d4771890e819e`,
+[[marcusrbrown--mothership]]'s `fro-bot.yaml` (agent v0.164.0) now passes
+`output-mode: branch-pr` for `schedule` and `workflow_dispatch` and `auto` for
+other events, with an inline comment that the default `working-dir` resolution
+discarded fixes. Per [Retire a delivery diagnosis when the declared channel changes](#retire-a-delivery-diagnosis-when-the-declared-channel-changes-2026-11-07),
+the "no explicit `output-mode`" readings above are now historical for this
+repository. The declared channel is source evidence only; no run or resulting
+PR was inspected. Source: [`fro-bot.yaml`](https://github.com/marcusrbrown/mothership/blob/2e15d696d2c67f85f19ba1e5c74d4771890e819e/.github/workflows/fro-bot.yaml).
+
 ## 2026-10-05 — a new metrics report does not repair a missing learning handoff
 
 The next weekly [Capture Learnings run](https://github.com/fro-bot/.github/actions/runs/37250027224), at `b96b990`, reproduced the September 28 handoff failure: harvest and draft succeeded, but **Open learning-proposal issues** could not download `capture-learnings-bodies`; its CLI then failed with `ENOENT` for the agent-bodies JSON. Two consecutive weekly observations establish recurrence at the transport/publication boundary, not the producer-side cause. Rerunning unchanged publication inputs cannot supply the missing artifact.
@@ -1459,6 +1477,7 @@ Repos use `dorny/paths-filter` to scope CI runs to relevant file changes, reduci
 
 - **Guard job** runs a script over the changed-file range + a base-vs-head `package.json` diff to decide whether to release at all.
   - _2026-11-22 update:_ at `8d0aa38c` the dashboard dropped this guard. A release now starts only from a notes-only (`docs/releases/batch.md`) merge of a `release/pending` PR that the `fro-bot[bot]` App both opened and merged. A separate `release-pending.yaml` prepares that PR and rechecks the approving review; a permissionless `pull_request_review` workflow only wakes it. The approval is a review on a PR, so `release.yaml` no longer needs a dispatch trigger or a source-path filter. The guard checks author and merger by numeric ID, not login. Neither check proves the batch contents were reviewed; that is up to the preparing script, which this survey did not read.
+  - _2026-12-08 update:_ at `e060713a` the approval half is gone. `release-pending-review.yaml` was deleted, `release-pending.yaml` runs on push to `main`, manual dispatch and a successful push-triggered Release, and its header says nothing there holds, schedules or merges a release. The `release.yaml` guard now checks only that the `release/pending` PR was opened by the `fro-bot[bot]` App (login, type and numeric ID) and merged with the event SHA as its merge commit; a comment says anyone who can merge to `main` may merge it, and merging is the decision to release. The `docs/releases/batch.md` path filter stays. Read from the workflow files only.
 - **Candidate-then-promote:** build + push a throwaway `ci-<run>-<attempt>` tag, smoke-test it **by digest**, then `docker buildx imagetools create` to promote the _same digest_ to `<calver>`/`latest`/`sha-<short>`, verifying each promoted tag resolves back to the smoke-tested digest (no rebuild between test and release).
 - **Layered smoke test:** host-port `/api/healthz` poll (catches `127.0.0.1`-bind regressions), sibling-container reachability by service name (catches a 127.0.0.1-only bind that 502s behind a reverse proxy), SPA `/manifest.webmanifest` served, and a CSP `script-src 'self'` header assertion.
 - **Identity split:** GHCR push uses `GITHUB_TOKEN` (App installation tokens cannot push GHCR); a `fro-bot[bot]` App token is reserved for the identity-sensitive tag push + GitHub Release; failure cleanup deletes the tag + partial release.
@@ -3854,6 +3873,14 @@ loses one unreported result; after it, a killed job abandons owned work mid-drai
 probe is cheap: if a workflow has both an outer `timeout-minutes` and an inner tool timeout, check whether
 the inner one is a constant. A constant inner timeout plus a variable-cost preamble means the outer kill
 wins on the repo's worst days — the days whose reports matter most.
+
+_2026-12-10:_ [[marcusrbrown--metacogs]] adopted the backstop pattern without the derivation (#154, `main` at
+`4b871da8`). `fro-bot.yaml` replaced the agent's `timeout: 0` (no in-process deadline) with a constant
+`timeout: '2700000'` (45 minutes) and added job `timeout-minutes: 60`, commented as 45 minutes of agent
+budget plus 15 for setup and teardown. That is a real improvement over no inner deadline. It is also the
+case the probe above flags: a constant inner timeout after a variable-cost preamble (checkout, PR-head
+resolution, `bun install`). Here the 15-minute reserve is sized to absorb it, not computed from elapsed
+time. I read only the workflow file, so how long that preamble actually runs was not checked.
 
 ### A Version Cap Binds a Dep Name, Not a File (2026-09-20)
 

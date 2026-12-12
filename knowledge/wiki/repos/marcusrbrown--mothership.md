@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/mothership
 created: 2026-07-06
-updated: 2026-11-20
+updated: 2026-12-07
 node_id: R_kgDOTOX0_A
 sources:
   - url: https://github.com/marcusrbrown/mothership
@@ -79,10 +79,25 @@ The tables and detailed survey below retain their **2026-09-08 snapshot**.
 The following bounded observations are the newer evidence; historical issue,
 release, alert, and workflow-run counts were not rechecked.
 
-Current pins (2026-11-20, `main` at `59fc571`): `fro-bot/agent` **v0.144.4**
-(SHA `b3d5cd8`) with `isolate-agent: 'true'`, Vite `7.3.8`, `@tauri-apps/cli`
-`2.12.4`, `@types/react` / `@types/react-dom` `19.3.0`; still no
-`output-mode` or step after `Run Fro Bot`.
+Current pins (2026-12-07, `main` at `2e15d69`): `fro-bot/agent` **v0.164.0**
+(SHA `c5a5fb1`) with `isolate-agent: 'true'`, Vite `7.3.8`, `@tauri-apps/cli`
+`2.12.6`, `@types/react` / `@types/react-dom` `19.3.0`. `fro-bot.yaml` now
+declares `output-mode` (`branch-pr` for schedule and dispatch, `auto` otherwise);
+see the 2026-12-07 note below.
+
+## 2026-12-07 Observation — Fro Bot delivery channel declared
+
+At `2e15d696d2c67f85f19ba1e5c74d4771890e819e`, `fro-bot.yaml` passes
+`output-mode: branch-pr` to `fro-bot/agent` for `schedule` and
+`workflow_dispatch` runs and `auto` for every other event. The inline comment
+says the default (`auto` → `working-dir`) discarded the daily pass's fixes.
+This is the caller-side change the 2026-09-08 through 2026-11-05 sections
+tracked as missing; those findings stay as dated history. The job also gained a
+`bun install --frozen-lockfile` step before the agent, `repo-skills: 'true'`,
+and a `traces.fro.bot` trace endpoint. Only the workflow file was read: no run,
+branch or PR proves fixes now land. See [[github-actions-ci]].
+
+Source: [`fro-bot.yaml`](https://github.com/marcusrbrown/mothership/blob/2e15d696d2c67f85f19ba1e5c74d4771890e819e/.github/workflows/fro-bot.yaml).
 
 ## 2026-11-05 Observation — selective dependency movement, same delivery boundary
 
@@ -423,7 +438,7 @@ The `AGENTS.md` Invariants section is the canonical contract; the Fro Bot review
 
 | Layer             | Technology                                                                        |
 | ----------------- | --------------------------------------------------------------------------------- |
-| Desktop shell     | Tauri v2 (`@tauri-apps/api` ^2, `@tauri-apps/cli` 2.12.4, `@tauri-apps/plugin-opener` ^2 — renamed from `tauri-plugin-opener` since 2026-07-06) |
+| Desktop shell     | Tauri v2 (`@tauri-apps/api` ^2, `@tauri-apps/cli` 2.12.6, `@tauri-apps/plugin-opener` ^2 — renamed from `tauri-plugin-opener` since 2026-07-06) |
 | Frontend          | React 19.1 + React DOM 19.1, TypeScript ~5.8.3                                     |
 | Build             | Vite ^7.0.4 + `@vitejs/plugin-react`                                              |
 | Layout engine     | dockview ^7.0.2 + dockview-react (imperative panel API behind a typed command layer) |

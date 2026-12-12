@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/tokentoilet
 created: 2026-04-18
-updated: 2026-11-20
+updated: 2026-12-07
 node_id: R_kgDOJ3rINw
 sources:
   - url: https://github.com/marcusrbrown/tokentoilet
@@ -78,7 +78,7 @@ A [[web3-defi]] application for disposing of unwanted ERC-20 and ERC-721 tokens,
 
 ## Overview
 
-**Current state (`a8575cf`, 2026-11-20):** `fro-bot.yaml` pins agent **v0.146.0** and sets `isolate-agent: 'true'`. The `Enable authenticated git push for autoheal fixes` step and the `omo-providers` input are gone. Schedule and dispatch-autoheal still select `branch-pr`, other events `working-dir`, and checkout keeps `persist-credentials: false`. Pins: `bfra-me/.github` **v4.43.0**, Renovate preset **#5.2.17**, pnpm **11.28.12**, Next.js **16.4.6**, React **19.3.1**. The tree has the same files as `2c51ee3`; the 33 commits in between are dependency bumps plus the Fro Bot isolation change (#1686). The README and both prompts still say Wagmi v2, and there is still no `LICENSE` file.
+**Current state (`b4179ae`, 2026-12-07):** `fro-bot.yaml` pins agent **v0.164.0** and sets `isolate-agent: 'true'`. The `Enable authenticated git push for autoheal fixes` step and the `omo-providers` input are gone. Schedule, dispatch-autoheal and a dispatched custom prompt outside `review` mode select `branch-pr` (#1791); other events select `working-dir`, and checkout keeps `persist-credentials: false`, now on every `ci.yaml` and `copilot-setup-steps.yml` checkout too (#1792). PRs opened by the `fro-bot` user are now reviewed from the base checkout via `git diff` (#1796), the model is chosen per tier (review, triage, implementation variables, falling back to `FRO_BOT_MODEL`; #1800), and the agent receives `systematic-config` and a `traces.fro.bot` trace endpoint (#1793, #1815). Pins: `bfra-me/.github` **v4.47.0**, Renovate preset **#5.2.17**, pnpm **11.29.0**, Next.js **16.5.0**, React **19.3.1**. The tree has the same top-level entries as `2c51ee3`. The README and both prompts still say Wagmi v2, and there is still no `LICENSE` file.
 
 ### Evidence reconfirmed (2026-10-22)
 
@@ -537,8 +537,8 @@ This repo participates in the same developer tooling ecosystem as [[marcusrbrown
 | Renovate preset      | `marcusrbrown/renovate-config#5.2.17`  | `#4.5.8`        | `#4.5.8` |
 | ESLint config        | `@bfra.me/eslint-config`               | N/A (YAML repo) | Same     |
 | Prettier config      | `@bfra.me/prettier-config/120-proof`   | N/A             | Same     |
-| Package manager      | pnpm 11.28.12                          | N/A (YAML repo) | pnpm     |
-| Fro Bot workflow     | Present (v0.146.0; autoheal `branch-pr`) | **Missing**     | Present  |
+| Package manager      | pnpm 11.29.0                           | N/A (YAML repo) | pnpm     |
+| Fro Bot workflow     | Present (v0.164.0; autoheal `branch-pr`) | **Missing**     | Present  |
 | Copilot setup steps  | Present                                | Not present     | Present  |
 | AGENTS.md            | Present                                | Not present     | Present  |
 
