@@ -1,0 +1,5 @@
+# GitHub accepts `concurrency.queue`; actionlint does not know it yet (1.7.12). Remove when it does.
+paths:
+  .github/workflows/fro-bot.yaml:
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section\.'
