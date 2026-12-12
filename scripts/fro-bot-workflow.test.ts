@@ -328,7 +328,6 @@ describe('reusable-workflow callers declare the output-mode they need', () => {
 
 describe('fro-bot.yaml S3 session store: the content-triggered job only', () => {
   const expression = (body: string): string => `${'$' + '{{'} ${body} }}`
-  const agentPin = 'fro-bot/agent@c34441857757b951ef0ca29209c62b10ce473261'
   const s3Keys = ['FRO_BOT_S3_ACCESS_KEY_ID', 'FRO_BOT_S3_SECRET_ACCESS_KEY']
   const isAgent = (step: WorkflowStep): boolean => (step.uses ?? '').startsWith('fro-bot/agent@')
   const contentJob = froBotParsed.jobs['fro-bot']
@@ -351,9 +350,12 @@ describe('fro-bot.yaml S3 session store: the content-triggered job only', () => 
     expect(agentJobIds).toStrictEqual(['fro-bot', 'fro-bot-remediate', 'fro-bot-trace-audit', 'fro-bot-observe'])
   })
 
-  it('runs the content job agent from the direct, full-SHA pin of the v0.165.0 release', () => {
-    expect(contentAgent?.uses).toBe(agentPin)
-    expect(froBotRaw).toContain(`uses: ${agentPin} # v0.165.0`)
+  it('runs the content job agent from the direct action, pinned to a full commit SHA with a release comment', () => {
+    // Renovate bumps the SHA and the comment together, so assert their shape, not their values.
+    expect(contentAgent?.uses).toMatch(/^fro-bot\/agent@[0-9a-f]{40}$/)
+    const agentLines = froBotRaw.split('\n').filter(line => line.includes('uses: fro-bot/agent@'))
+    expect(agentLines).toHaveLength(4)
+    for (const line of agentLines) expect(line).toMatch(/uses: fro-bot\/agent@[0-9a-f]{40} # v\d+\.\d+\.\d+$/)
   })
 
   it('isolates the agent with a literal, enables the store, and sets exactly the four vars and AES256', () => {
