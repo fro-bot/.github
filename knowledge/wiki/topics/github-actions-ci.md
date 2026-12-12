@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-10
+updated: 2026-12-11
 sources:
+  - url: https://github.com/fro-bot/agent/blob/f628419afb58a01b36fb9d68533104939c688969/.github/workflows/fro-bot.yaml
+    sha: f628419afb58a01b36fb9d68533104939c688969
+    accessed: 2026-12-11
   - url: https://github.com/marcusrbrown/metacogs/blob/4b871da81f0e6c16211cc47e2fa7a055dc1f5f18/.github/workflows/fro-bot.yaml
     sha: 4b871da81f0e6c16211cc47e2fa7a055dc1f5f18
     accessed: 2026-12-10
@@ -512,6 +515,10 @@ Sources: [fro-bot/.github@21a24047](https://github.com/fro-bot/.github/commit/21
 **Collector side (2026-12-05).** The `traces.fro.bot` endpoint is `apps/traces` in [[marcusrbrown--infra]] at `c3a9ea65`. Per its README, Caddy serves `/<group>/v1/traces`. The collector tells sender groups apart by bearer token, limits each group by bytes, and forwards to Langfuse and Tempo. The public ingest route opens only when every deploy gate passes and the repository variable `TRACES_INGEST_OPEN` is exactly `true`. Otherwise it stays off or is held with a 503. So a caller that forwards its token can still get no trace while ingest is closed. Look at the collector's ingest state before you blame the caller's wiring. These are README and workflow claims. I did not observe live ingest.
 
 Sources: [infra traces README @c3a9ea65](https://github.com/marcusrbrown/infra/blob/c3a9ea6505e1b078505de148e21b3b7c7d334e0e/apps/traces/README.md).
+
+**The trace token is gated like a write credential (2026-12-11).** At `f628419a`, [[fro-bot--agent]]'s own workflows treat the trace bearer as a secret the agent can read, not as harmless telemetry. In `fro-bot.yaml`, the step that resolves the PR head sets `trace=false` when a mention's PR head is not this repository or the API lookup fails. The comment gives the reason: the agent runs without isolation, reads that conversation, and could read the token. The trace inputs also need a direct run of the workflow, so a reusable caller never exports to this collector. In `ci.yaml`, `test-action` sends no traces on `merge_group`, because a merge-queue run has no `pull_request` payload that proves the head is from this repository. The repo's README says the same thing: without `isolate-agent` the agent can read `trace-headers`. So a missing trace for a fork-PR mention or a merge-queue run is expected, not a wiring fault. I read the workflow source and did not observe any runs.
+
+Sources: [fro-bot.yaml @f628419a](https://github.com/fro-bot/agent/blob/f628419afb58a01b36fb9d68533104939c688969/.github/workflows/fro-bot.yaml), [ci.yaml @f628419a](https://github.com/fro-bot/agent/blob/f628419afb58a01b36fb9d68533104939c688969/.github/workflows/ci.yaml).
 
 ## A prompt rule needs a deterministic backstop job (2026-11-24)
 
