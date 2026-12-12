@@ -6,6 +6,24 @@
       "project": {"owner": "fro-bot", "number": 1, "gateField": "gateway Unit Gate"},
       "operator": {"id": 831617, "login": "marcusrbrown"},
       "evidence": "gateway"
+    },
+    {
+      "key": "harness-tools-tiered-models",
+      "issue": "fro-bot/.github#4542",
+      "project": {"owner": "fro-bot", "number": 6, "gateField": "harness-tools-tiered-models Gate"},
+      "operator": {"id": 831617, "login": "marcusrbrown"},
+      "evidence": "none",
+      "repos": [
+        {"nameWithOwner": "marcusrbrown/systematic", "nodeId": "R_kgDORAJegA"},
+        {"nameWithOwner": "fro-bot/space-bus", "nodeId": "R_kgDOTMGFnQ"},
+        {"nameWithOwner": "fro-bot/dashboard", "nodeId": "R_kgDOS6ys-g"},
+        {"nameWithOwner": "marcusrbrown/metacogs", "nodeId": "R_kgDOVUNN9g"},
+        {"nameWithOwner": "marcusrbrown/opencode-copilot-delegate", "nodeId": "R_kgDOSKIp0Q"},
+        {"nameWithOwner": "marcusrbrown/dev-like", "nodeId": "R_kgDOTVrJ0w"},
+        {"nameWithOwner": "marcusrbrown/mothership", "nodeId": "R_kgDOTOX0_A"}
+      ],
+      "domain": "harness-tools",
+      "standard": "Each agent step's model is selected by one expression whose tier conditions are mutually exclusive, and each tier falls back to FRO_BOT_MODEL inside its own condition, so an unset tier variable never passes the choice to another tier."
     }
   ]
 }
