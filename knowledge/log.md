@@ -11903,3 +11903,15 @@ Repeat survey of marcusrbrown/opencode-copilot-delegate. `main` moved `b5f11867`
 Material change: how it releases and how it tests. In [[marcusrbrown--opencode-copilot-delegate]] I added one dated 2026-12-12 section. Release now runs only from `main`, in a `release` environment, and only after a CI `workflow_run` for a push from this repository (#627, #670). The host-contract matrix is four legs (`v2-floor`, `v2-current` added), and typecheck uses `tsconfig.check.json`. The section also covers v0.15.0's `copilot_resume` `prompt` argument, `--prompt=` and the `COPILOT_HOME` change. I updated the current-state paragraph under the title (SHA, 0.15.0) and added one short paragraph on the Fro Bot step: v0.165.0, prompt dispatches now `branch-pr` (#616), traces, S3 session backup, Systematic config and tiered models. I updated statements in place where they stand: the Biome, `@opencode/plugin` dev pin and `@types/node` rows, the CI, Release, Renovate (v4.48.0) and settings-sync rows (#629 comment), the delivery-shape, secrets and variables bullets, the Release Pipeline paragraph and the divergence table. Dated sections are untouched. Bumped `updated`; no repository `sources` entry was added. [[github-actions-ci]] gets a dated 2026-12-12 entry: a `workflow_run` success gate also admits pull request runs, so check the triggering event and head repository. It also notes that prompt dispatches are no longer comment-only. [[opencode-plugins]] gets a dated 2026-12-12 entry on floor and current pins for each host line. Each topic page gets one commit-pinned source. No target commands, workflows or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/opencode-copilot-delegate
+
+## [2026-12-13 13:40] manual-edit | repo:marcusrbrown/mothership
+
+Daily Observe pass. In [[marcusrbrown--mothership]] I added a dated 2026-12-13 observation: PR #248 (`83b7d37`) changed the agent step's model expression so each tier falls back to `FRO_BOT_MODEL` inside its own condition. That meets the `harness-tools` tiered-models standard. I read the workflow file at the merge commit and the PR state; no run was checked. Bumped `updated`. No other page changed.
+
+Sources: https://github.com/marcusrbrown/mothership/pull/248, https://github.com/marcusrbrown/mothership/blob/83b7d37889b13987c19c654ca6e064057c6016aa/.github/workflows/fro-bot.yaml
+
+## [2026-12-13 13:43] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@64870b56fb6a74c35b4c7de66d9c2777dab67738
