@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/opencode-copilot-delegate
 created: 2026-04-23
-updated: 2026-12-02
+updated: 2026-12-12
 sources:
   - url: https://github.com/marcusrbrown/opencode-copilot-delegate
     sha: f0d44887e8ec2d37c4162c3c81e2691075ace99a
@@ -88,7 +88,21 @@ node_id: R_kgDOSKIp0Q
 
 OpenCode plugin that delegates tasks to GitHub Copilot CLI as background subprocesses with async completion notifications.
 
-**Current state (2026-11-24, `b5f11867`):** the manifest declares **0.14.1**. One package now targets both OpenCode 1.x (`@opencode-ai/plugin >=1.14.41`) and 2.x (`@opencode/plugin >=2.3.2`), and each is an optional peer. README lists all four tools. CI runs the unit and TUI suites plus a host-contract matrix against pinned v1 and v2 hosts. The Fro Bot daily pass declares `output-mode: branch-pr`. Where the dated sections below say otherwise, they describe earlier snapshots.
+**Current state (2026-12-12, `1e3fc23c`):** the manifest declares **0.15.0** (GitHub release 2026-11-30). One package now targets both OpenCode 1.x (`@opencode-ai/plugin >=1.14.41`) and 2.x (`@opencode/plugin >=2.3.2`), and each is an optional peer. README lists all four tools. CI runs the unit and TUI suites plus a host-contract matrix against pinned v1 and v2 hosts. The Fro Bot daily pass declares `output-mode: branch-pr`. Where the dated sections below say otherwise, they describe earlier snapshots.
+
+Fro Bot is pinned at **v0.165.0**. Since #616, dispatches with a prompt also deliver as a branch and PR, so no dispatch path is comment-only any more. The job sends run traces (#611), backs sessions up to S3 (#707), passes a Systematic routing profile (#680) and picks the model per kind of work.
+
+## Release gated on a push CI run and a `release` environment; four host legs (2026-12-12)
+
+At `1e3fc23c` the repo is 76 commits past `b5f11867`. It is still public, MIT, TypeScript on Bun, default branch `main`, not archived. Fro Bot and Renovate are both still present. I read the metadata, the root and workflow listings, the compare commit subjects, the v0.15.0 release notes, `package.json`, README, all eight workflows and the compare patches for the workflows, README, `package.json` and `scripts/opencode-host-pins.json`. I did not read source, tests, `biome.json`, `mise.toml` or the Renovate config.
+
+**How it releases changed.** `release.yaml` used to run on any successful `workflow_run` of CI. That event also fires for `pull_request` CI runs, including a fork PR whose head branch is named `main`. Two PRs closed that gap. #627 requires `workflow_run.event == 'push'` and a head repository equal to this one. #670 requires `github.ref == 'refs/heads/main'` and runs the job in a `release` environment, whose branch policy (per the workflow comment) also restricts it to `main`. Concurrency moved to job scope, so a skipped, ineligible CI completion can no longer replace a pending release in the group. I did not read the environment's settings or observe a release run.
+
+**How it tests changed.** The host-contract matrix has four legs: `v1-floor`, `v1-current`, `v2-floor` (`@opencode/cli` 2.3.2) and `v2-current` (2.5.0). Per the pins file's comment, each `-floor` pin must equal its peer floor in `package.json` and each `-current` pin its devDependency, and Renovate bumps only the `-current` pins. `typecheck` is now `tsc -p tsconfig.check.json`, which #668 describes as typechecking scripts and tests too. `test:integration` is still not run in CI.
+
+**v0.15.0 changes what `copilot_resume` sends.** Per the release notes and README, Copilot CLI 1.0.116 refuses a non-interactive resume with no prompt. `copilot_resume` now takes an optional `prompt` and defaults to `Continue where you left off.`. Both tools pass the prompt as one `--prompt=<text>` argument instead of `-p <text>`. Both spawn Copilot with an absolute, canonical `COPILOT_HOME`, and `config_dir` can only confirm that home. README says resume runs with `--allow-all-tools` and does not reapply a delegation's `allow_tool`/`deny_tool`.
+
+Not material and recorded only where the page states them: Biome 2.6.10, `@opencode/plugin` dev pin 2.5.0, `@types/node` 26.6.11, a `cross-spawn@7` override (#658, GHSA-ghv9-86vm-4v8m), and the `bfra-me/.github` Renovate caller v4.48.0.
 
 ## OpenCode v2 dual-host support and a host-contract CI gate (2026-11-24)
 
@@ -348,14 +362,14 @@ The common cause in (1) and (4) is worth naming: **a proposed version is not an 
 |--------|--------|
 | Language | TypeScript 7.0.2 (strict, ES2022 target, ESM modules). Bumped from 6.0.3 → 7.0.2 (major) in the 2026-07-24 window. |
 | Runtime/Build | Bun 1.4.2 (both development and production build target; 1.3.14 → 1.4.0 in the 2026-08-25 window via #370, → 1.4.2 by 2026-09-10) |
-| Linting/Formatting | Biome CLI **2.6.8** (manifest pin, 2026-11-24) (NOT ESLint/Prettier — diverges from other Marcus repos using `@bfra.me/eslint-config`). v2.5.0 schema migration landed in #223, which also dropped the deprecated `recommended` field (now expressed as `linter.rules.preset: "recommended"`). **`biome.json`'s `$schema` is pinned at 2.5.5 and has not moved since at least 2026-08-25** — the gap to the installed CLI is 7 patch releases and widening; PR #332 (schema → 2.5.8) has been open since 2026-07-31. See correction (1) above: this is a sync that never lands, not a one-hop lag. |
+| Linting/Formatting | Biome CLI **2.6.10** (manifest pin, 2026-12-12) (NOT ESLint/Prettier — diverges from other Marcus repos using `@bfra.me/eslint-config`). v2.5.0 schema migration landed in #223, which also dropped the deprecated `recommended` field (now expressed as `linter.rules.preset: "recommended"`). **`biome.json`'s `$schema` is pinned at 2.5.5 and has not moved since at least 2026-08-25** — the gap to the installed CLI is 7 patch releases and widening; PR #332 (schema → 2.5.8) has been open since 2026-07-31. See correction (1) above: this is a sync that never lands, not a one-hop lag. #632 (2026-11-28) migrated `biome.json` to 2.6.9 by its title, and the manifest's new `postupgrade` script (`biome migrate --write && biome check . --write`) is meant to keep `$schema` moving with Biome bumps; `biome.json` itself was not read. |
 | Build script | `bun run clean && bun scripts/build.ts && tsc --emitDeclarationOnly --noEmit false`; `clean` is `rimraf dist` (`rimraf` 6.1.3, devDependency). Present since before 2026-08-25 but first recorded 2026-09-10. |
 | Versioning | Changesets (`@changesets/cli` v2.31.1, OIDC trusted publishing to npm) |
 | Package Manager | Bun (`bun.lock`, `bun install`) |
 | Test Runner | `bun test` — separate scripts for unit, TUI (with `--preload @opentui/solid/preload`), and integration |
-| Peer Dependencies | As of 2026-11-24, all optional: `@opencode-ai/plugin >=1.14.41` (v1 host), `@opencode/plugin >=2.3.2` (v2 host), `@opentui/core` and `@opentui/solid >=0.4.5`, `solid-js >=1.9.10`. Dev pins: `@opencode-ai/plugin` 1.19.6, `@opencode/plugin` 2.3.2. Earlier history: `@opencode-ai/plugin >=1.14.41` (narrowed from `>=1.14.0` in v0.12.0; dev pin: **1.18.29** as of 2026-09-10, up from 1.18.19). `@opencode-ai/sdk` peer dep removed in v0.6.0 — it was never imported. |
+| Peer Dependencies | As of 2026-11-24, all optional: `@opencode-ai/plugin >=1.14.41` (v1 host), `@opencode/plugin >=2.3.2` (v2 host), `@opentui/core` and `@opentui/solid >=0.4.5`, `solid-js >=1.9.10`. Dev pins: `@opencode-ai/plugin` 1.19.6, `@opencode/plugin` 2.5.0 (2026-12-12). Earlier history: `@opencode-ai/plugin >=1.14.41` (narrowed from `>=1.14.0` in v0.12.0; dev pin: **1.18.29** as of 2026-09-10, up from 1.18.19). `@opencode-ai/sdk` peer dep removed in v0.6.0 — it was never imported. |
 | Runtime Dependencies | As of 2026-11-24 only `fkill` 10.0.3 and `zod` ^4.6.7 (overridden to match). `@opentui/*` and `solid-js` are now optional peers, with dev pins `@opentui/*` 0.8.4 and `solid-js` 1.9.20 and an `@opentui/core` 0.8.4 override. Earlier: `fkill` 10.0.3 (cross-platform process tree kill); `@opentui/core` + `@opentui/solid` **0.2.7** (TUI; runtime pin held for a third survey — the 0.4.x jump is carried in fro-bot autoheal PR #335, open since 2026-08-01 and untouched since 2026-08-11); `solid-js` **1.9.15** (TUI reactive layer); `zod` ^4.3.0 (pinned with `overrides` to dodge TS2883 from dual-zod trees, added v0.7.0) |
-| Dev Type Packages | `@types/bun` **1.4.5**, `@types/node` **26.6.6** and `@types/babel__core` **7.20.5**; `rimraf` **6.1.4** (all devDeps, 2026-11-24) |
+| Dev Type Packages | `@types/bun` **1.4.5**, `@types/node` **26.6.11** (2026-12-12) and `@types/babel__core` **7.20.5**; `rimraf` **6.1.4** (all devDeps, 2026-11-24) |
 | License | MIT |
 | Node Engine | >=24 |
 | Package exports | `.` (server plugin), `./plugin` (alias), `./tui` (opt-in TUI entry). `oc-plugin: ["server", "tui"]` declares both halves to OpenCode. |
@@ -516,30 +530,30 @@ Eight workflows on `main` (2026-11-24):
 
 | Workflow | File | Purpose |
 |----------|------|---------|
-| CI | `ci.yaml` | Lint (Biome), typecheck (tsc --noEmit), build (bun build + tsc declarations), Node 26 export-shape and dual-host smoke tests, unit tests, TUI tests (bun test); path-filtered host-contract matrix (`v1-floor`, `v1-current`, `v2`) with a `Host contract matrix` aggregator |
+| CI | `ci.yaml` | Lint (Biome), typecheck (`tsc -p tsconfig.check.json`), build (bun build + tsc declarations), Node 26 export-shape and dual-host smoke tests, unit tests, TUI tests (bun test); path-filtered host-contract matrix (`v1-floor`, `v1-current`, `v2-floor`, `v2-current`) with a `Host contract matrix` aggregator |
 | CodeQL | `codeql-analysis.yaml` | `actions` + `javascript-typescript`, `build-mode: none`; push/PR to `main` and Mondays 05:30 UTC |
 | Scorecard | `scorecard.yaml` | OpenSSF Scorecard SARIF upload; push to `main`, branch-protection changes and Mondays 05:30 UTC |
 | Fro Bot | `fro-bot.yaml` | PR review + daily autohealing (16:00 UTC) + @fro-bot mentions + dispatch |
-| Release | `release.yaml` | Changesets version + publish to npm (triggered on CI success on main, or dispatch) |
-| Renovate | `renovate.yaml` | Automated dependency updates via `bfra-me/.github` reusable workflow, `@e6a1ab17` # **v4.43.0** |
-| Update Repo Settings | `update-repo-settings.yaml` | Probot settings sync via `bfra-me/.github` reusable workflow, `@f6a7976c` — **bare SHA, no version comment**, `v4.16.8-3-gf6a7976`, dated 2026-04-23. Push on `settings.yml` change + daily `55 2` cron + dispatch. |
+| Release | `release.yaml` | Changesets version + publish to npm in the `release` environment, only from `main`, after a successful CI run for a push to this repository, or on dispatch |
+| Renovate | `renovate.yaml` | Automated dependency updates via `bfra-me/.github` reusable workflow, `@5a67caee` # **v4.48.0** |
+| Update Repo Settings | `update-repo-settings.yaml` | Probot settings sync via `bfra-me/.github` reusable workflow, `@f6a7976c` — **bare SHA with no version comment**; since #629 it carries `# main @ 2026-04-23 (no tag at this commit)`. `v4.16.8-3-gf6a7976`, dated 2026-04-23. Push on `settings.yml` change + daily `55 2` cron + dispatch. |
 | Copilot Setup Steps | `copilot-setup-steps.yaml` | GitHub Copilot coding agent bootstrap |
 
 Action pins as of 2026-09-10: `actions/checkout@3d3c42e5` # v7.0.1, `actions/setup-node@24997072` # v6.5.0, `actions/cache@55cc8345` # v6.1.0, `jdx/mise-action@c2a87611` # v4.3.0, `oven-sh/setup-bun@0c5077e5` # v2.2.0, `changesets/action@a45c4d59` # v1.9.0, `actions/create-github-app-token@bcd2ba49` # v3.2.0, `fro-bot/agent@b799b64d` # v0.109.4. Every one carries a version comment **except** the `update-repo-settings.yaml` reusable-workflow reference above.
 
 #### The one reference Renovate cannot see
 
-`update-repo-settings.yaml`'s `uses:` is the sole unannotated pin in the repo, and it is frozen at a commit that is reachable from no current ref in `bfra-me/.github` — three commits past tag `v4.16.8` (2026-04-22), dated **2026-04-23**, which is this repository's own creation date. Upstream is at **v4.27.0**; the divergence is roughly eleven minor series and, on the available evidence, the pin has never moved. Renovate is demonstrably healthy here — it merged sixteen PRs in the last two weeks, including the *sibling* `bfra-me/.github` reference in the same directory from the same datasource — so the skip is specific to this line, and the mechanism is the missing `# vX.Y.Z` comment: with no version to anchor to, the `github-actions` manager produces no candidate update at all. Same defect class as [[bfra-me--ha-addon-repository]]'s `chrisdickinson/setup-yq`, and the third fleet instance of a *settings-sync* workflow being the frozen one. Cross-referenced in [[probot-settings]].
+`update-repo-settings.yaml`'s `uses:` is the sole pin in the repo without a version comment (since #629 its comment names the commit's date and says no tag points at it), and it is frozen at a commit that is reachable from no current ref in `bfra-me/.github` — three commits past tag `v4.16.8` (2026-04-22), dated **2026-04-23**, which is this repository's own creation date. Upstream is at **v4.27.0**; the divergence is roughly eleven minor series and, on the available evidence, the pin has never moved. Renovate is demonstrably healthy here — it merged sixteen PRs in the last two weeks, including the *sibling* `bfra-me/.github` reference in the same directory from the same datasource — so the skip is specific to this line, and the mechanism is the missing `# vX.Y.Z` comment: with no version to anchor to, the `github-actions` manager produces no candidate update at all. Same defect class as [[bfra-me--ha-addon-repository]]'s `chrisdickinson/setup-yq`, and the third fleet instance of a *settings-sync* workflow being the frozen one. Cross-referenced in [[probot-settings]].
 
 ### Fro Bot Integration
 
 - **Agent:** `fro-bot/agent@v0.109.4` (SHA `b799b64d102584774af338ddd26a4803d73ae192`) as of 2026-09-10 — reached through **twelve discrete Renovate PRs** (#378–#390 excluding #382) in sixteen days. (Prior: v0.105.0, SHA `335e4f8`; v0.94.2, SHA `64029d5`.)
-- **Delivery shape (2026-11-24):** `Run Fro Bot` declares `output-mode: branch-pr` for the schedule and for prompt-less `autoheal` dispatches, and leaves it empty, which means comment-only, for prompt-only dispatches. The job grants `contents: read` and `pull-requests: read`. Write authority comes through `secrets.FRO_BOT_PAT`; checkout uses `persist-credentials: false`. A separate `approval-backstop` job dismisses any disallowed fro-bot approval. (Through 2026-11-10 the job ended at `Run Fro Bot` with no `output-mode`, even though the prompt asked for pushes. This matched the working-dir delivery break diagnosed in [[marcusrbrown--tokentoilet]].)
+- **Delivery shape (2026-11-24):** `Run Fro Bot` declares `output-mode: branch-pr` for the schedule and for every `workflow_dispatch` with a prompt or `mode=autoheal` (prompt dispatches since #616, 2026-11-27; before that they were comment-only). The job grants `contents: read` and `pull-requests: read`. Write authority comes through `secrets.FRO_BOT_PAT`; checkout uses `persist-credentials: false`. A separate `approval-backstop` job dismisses any disallowed fro-bot approval. (Through 2026-11-10 the job ended at `Run Fro Bot` with no `output-mode`, even though the prompt asked for pushes. This matched the working-dir delivery break diagnosed in [[marcusrbrown--tokentoilet]].)
 - **Prompt/manifest coupling:** as of 2026-11-24, `AUTOHEAL_PROMPT` replaces `SCHEDULE_PROMPT` and no longer lists a fixed devDependency set. Its dependency policy checks are now `@types/node` even majors and the `@opencode-ai/plugin` peer floor. The prompt text is still an unmanaged dependency in the sense used in [[github-actions-ci]].
 - **PR review:** Structured verdict format (PASS/CONDITIONAL/REJECT) with plugin-specific focus areas: TypeScript type safety, OpenCode API contracts (tool schema correctness, `ToolResult` shape, peerDependency compatibility), subprocess safety (spawn correctness, stdin/stdout buffering, signal propagation, process-tree kill, no zombies), tool output safety (no secrets/PATs/PII), changeset hygiene
 - **Daily pass (16:00 UTC):** an 11-category pass (category 11 runs on Sundays only) that combines detection, reporting and autohealing. It writes one dated `Daily Fro Bot Report — YYYY-MM-DD (UTC)` issue per day and rotates older ones closed, including legacy "Daily Autohealing Report" #26. Fixes go to `autoheal/<root-cause-slug>` branches and PRs, with a cap on the review backlog.
-- **Required secrets:** `FRO_BOT_PAT`, `OPENCODE_AUTH_JSON`, `OPENCODE_CONFIG` (`OMO_PROVIDERS` no longer passed, 2026-11-24)
-- **Required variables:** `FRO_BOT_MODEL`
+- **Required secrets:** `FRO_BOT_PAT`, `OPENCODE_AUTH_JSON`, `OPENCODE_CONFIG` (`OMO_PROVIDERS` no longer passed, 2026-11-24); also `FRO_BOT_TRACE_TOKEN` and `FRO_BOT_S3_ACCESS_KEY_ID`/`FRO_BOT_S3_SECRET_ACCESS_KEY` for traces and S3 session backup (2026-12-12)
+- **Required variables:** `FRO_BOT_MODEL`; optional `FRO_BOT_MODEL_REVIEW` (PR review) and `FRO_BOT_MODEL_AUTOHEAL` (schedule and dispatch), each falling back to `FRO_BOT_MODEL`, plus `FRO_BOT_SYSTEMATIC_CONFIG` and the `FRO_BOT_S3_*` bucket settings (2026-12-12)
 - **Concurrency:** scheduled runs and prompt-less dispatches share a `fro-bot-daily` slot; otherwise `fro-bot-{issue|pr|discussion|run_id}`, no cancel-in-progress
 
 ### Renovate Configuration
@@ -561,7 +575,7 @@ Extends the bare short form `_extends: .github:common-settings.yaml`, which reso
 
 ### Release Pipeline
 
-Uses Changesets via `changesets/action@v1.9.0` (bumped from v1.7.0 in #178 on 2026-06-03). GitHub App token for authenticated pushes (`APPLICATION_ID` / `APPLICATION_PRIVATE_KEY`). Bun builds then Node.js publishes with npm provenance. Git user set from app slug.
+Uses Changesets via `changesets/action@v1.9.0` (bumped from v1.7.0 in #178 on 2026-06-03). Since #627 (2026-11-28) and #670 (2026-12-03) the job runs only from `main`, in the `release` environment, and only after a CI `workflow_run` for a push to this repository. GitHub App token for authenticated pushes (`APPLICATION_ID` / `APPLICATION_PRIVATE_KEY`). Bun builds then Node.js publishes with npm provenance. Git user set from app slug.
 
 ## Open Issues
 
@@ -645,7 +659,7 @@ A second suspected drift on the same line of `README.md` is **not** asserted her
 
 | Aspect | This repo | Other Marcus repos |
 |--------|-----------|-------------------|
-| Linting/Formatting | Biome 2.6.8 | ESLint + Prettier (`@bfra.me/eslint-config`) |
+| Linting/Formatting | Biome 2.6.10 | ESLint + Prettier (`@bfra.me/eslint-config`) |
 | Package Manager | Bun | pnpm (most repos) or Bun (infra) |
 | Test Framework | `bun test` | Vitest (most repos) |
 | CI Build | `bun build` + `tsc --emitDeclarationOnly` | Varies (Vite, tsup, etc.) |
