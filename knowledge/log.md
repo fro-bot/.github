@@ -11927,3 +11927,15 @@ Repeat survey of bfra-me/ha-addon-repository. `main` moved `5e97c0c8` → `1e03f
 In [[bfra-me--ha-addon-repository]] I updated the current-state paragraph under the title where it stands: SHA, agent v0.144.2 → v0.164.0, the new `trace-endpoint`/`trace-headers` (#613) and `systematic-config` (#614) inputs, reusable callers v4.43.0 → v4.46.0, Prettier gate 3.10.2 and add-on linter v2.21.3. The delivery shape is unchanged (two steps, no `output-mode`, no persistence step). I also updated in place the Renovate preset line (`#5.2.7` → `#5.3.2`, #608), the Identity HEAD chain, and the Drift Watch `SCHEDULE_PROMPT` staleness figure (the prompt still says "currently v4.16.6" and still names `chrisdickinson/setup-yq`). Dated sections are untouched. Bumped `updated`; no repository `sources` entry was added. No topic, entity or comparison page changed. No target commands, workflows or embedded prompts were executed.
 
 Sources: https://github.com/bfra-me/ha-addon-repository
+
+## [2026-12-13 20:02] ingest | repo:marcusrbrown/renovate-config
+
+Surveyed marcusrbrown/renovate-config and updated the control-plane wiki.
+
+Surveyed marcusrbrown/renovate-config and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/renovate-config. `main` moved `5a9aa942` → `b8f3feb2` (35 commits, #1752–#1786): Renovate bumps, lockfile maintenance and two CI commits. I read repository metadata, the root and workflow listings, the compare commit subjects, and the compare patches for all five changed workflows, `package.json`, `pnpm-workspace.yaml` and `.node-version`. README, `main.yaml` and the preset files did not change. The corrections context was empty. Still public, MIT, JavaScript, default branch `main`, not archived, six workflow files, `pnpm@11.29.0`. Fro Bot and Renovate are both present, so no missing-workflow note is needed. Nothing material changed, so there is no dated note.
+
+In [[marcusrbrown--renovate-config]] I updated stale current-state values where they stand: the current-state statement under the intro (SHA; Fro Bot v0.150.0 → v0.165.1; the new `systematic-config` input from #1772), the Fro Bot Integration pin, the `renovate.yaml` reusable pin v4.43.0 → v4.48.0 (`5a67caee`), and the Dev Tooling rows for ESLint 10.16.0, Prettier 3.10.2, lint-staged 17.7.0, eslint-config-prettier 10.2.0 and markdownlint 0.42.2. Dated sections are untouched. Bumped `updated`. No repository `sources` entry was added. Not recorded: Node 24.22.3 → 24.24.0, the `js-yaml` 4.3.3 and `undici` 7.30.5 overrides, and CodeQL action v4.39.6. No topic, entity or comparison page changed. No target commands, workflows or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/renovate-config
