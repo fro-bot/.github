@@ -11915,3 +11915,15 @@ Sources: https://github.com/marcusrbrown/mothership/pull/248, https://github.com
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@64870b56fb6a74c35b4c7de66d9c2777dab67738
+
+## [2026-12-13 20:01] ingest | repo:bfra-me/ha-addon-repository
+
+Surveyed bfra-me/ha-addon-repository and updated the control-plane wiki.
+
+Surveyed bfra-me/ha-addon-repository and updated the control-plane wiki.
+
+Repeat survey of bfra-me/ha-addon-repository. `main` moved `5e97c0c8` → `1e03f10f` (10 commits, #600–#617: eight `bfra-me[bot]` Renovate bumps and two `marcusrbrown` changes to `fro-bot.yaml`). I read repository metadata, the root listing, the compare commit subjects, file list and patches (`renovate.json5`, `fro-bot.yaml`, `main.yaml`, `renovate.yaml`, `update-repo-settings.yaml`), and grepped `fro-bot.yaml` at HEAD. READMEs and manifests did not change. The corrections context was empty. Still public, template, not archived, Dockerfile, Apache-2.0, default branch `main`. Fro Bot and Renovate are both present, so no missing-workflow note is needed. Nothing material changed, so there is no dated note.
+
+In [[bfra-me--ha-addon-repository]] I updated the current-state paragraph under the title where it stands: SHA, agent v0.144.2 → v0.164.0, the new `trace-endpoint`/`trace-headers` (#613) and `systematic-config` (#614) inputs, reusable callers v4.43.0 → v4.46.0, Prettier gate 3.10.2 and add-on linter v2.21.3. The delivery shape is unchanged (two steps, no `output-mode`, no persistence step). I also updated in place the Renovate preset line (`#5.2.7` → `#5.3.2`, #608), the Identity HEAD chain, and the Drift Watch `SCHEDULE_PROMPT` staleness figure (the prompt still says "currently v4.16.6" and still names `chrisdickinson/setup-yq`). Dated sections are untouched. Bumped `updated`; no repository `sources` entry was added. No topic, entity or comparison page changed. No target commands, workflows or embedded prompts were executed.
+
+Sources: https://github.com/bfra-me/ha-addon-repository
