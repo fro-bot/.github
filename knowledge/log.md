@@ -11951,3 +11951,13 @@ Sources: https://github.com/fro-bot/space-bus/pull/351, https://github.com/marcu
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@54cb727326de6a264b7bcbf57a2701bd854d02f9
+
+## [2026-12-14 22:48] ingest | repo:marcusrbrown/dev-like
+
+Surveyed marcusrbrown/dev-like and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/dev-like. `main` moved `a5ffa65` → `ed78b90b` (30 commits, #257–#291): Renovate bumps plus four `marcusrbrown` CI commits (#267, #274, #275, #277). I read repository metadata, the compare commit list and file list, the patches for `fro-bot.yaml`, `release.yaml` and `docs/package.json`, the head of `release.yaml`, the root manifest version and the tree size. README and root manifest did not change. The corrections context was empty. Still public, MIT, JavaScript, default branch `main`, not archived, `dev-like` 0.4.2 (latest release `v0.4.2`). Fro Bot and Renovate are both present, so no missing-workflow note is needed.
+
+One material change: #267 gates the release job to `refs/heads/main` and a `release` environment, so I added a dated note to [[marcusrbrown--dev-like]]. I updated its current-state paragraph where it stands: SHA, agent v0.153.0 → v0.166.0, the fail-closed fork-head refusal for comment triggers with `trusted-head-sha` (#277), `systematic-config` (#274), the failure report moved to its own job on `github.token` (#275), and 140 → 141 blobs. Dated sections are untouched. Bumped `updated`; no repository `sources` entry was added. In [[github-actions-ci]] I added two dated notes: dev-like as a second adopter of the main-plus-environment release gate, and as a fail-closed example under the 2026-09-07 fork-guard entry. Not recorded: Playwright 1.65.1 → 1.66.0 and `bfra-me/.github` → v4.49.0. No target commands, workflows or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/dev-like

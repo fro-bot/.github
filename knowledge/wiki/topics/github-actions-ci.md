@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-12
+updated: 2026-12-14
 sources:
+  - url: https://github.com/marcusrbrown/dev-like/blob/ed78b90b0fc9b4f2be601f8ef76830917c440468/.github/workflows/release.yaml
+    sha: ed78b90b0fc9b4f2be601f8ef76830917c440468
+    accessed: 2026-12-14
   - url: https://github.com/marcusrbrown/opencode-copilot-delegate/blob/1e3fc23c1a1d19ce2e5a3bba515a9e99abc20781/.github/workflows/release.yaml
     sha: 1e3fc23c1a1d19ce2e5a3bba515a9e99abc20781
     accessed: 2026-12-12
@@ -498,6 +501,8 @@ related:
 ## A `workflow_run` success gate also admits pull request runs (2026-12-12)
 
 A release workflow triggered by `workflow_run` on CI fires for every CI run, including `pull_request` runs. A check of `workflow_run.conclusion == 'success'` alone therefore lets a passing PR run start a release. A fork PR whose head branch is named `main` passes a branch-name check too. [[marcusrbrown--opencode-copilot-delegate]] at `1e3fc23c` closes this in three layers. #627 requires `github.event.workflow_run.event == 'push'` and `workflow_run.head_repository.full_name == github.repository`. #670 adds `github.ref == 'refs/heads/main'` and runs the job in a `release` environment, whose branch policy the workflow comment says also allows only `main`. The concurrency group moved from workflow scope to job scope, so a skipped, ineligible run never enters the group and cannot replace a pending release. The general rule is to check the triggering run's event and head repository, not only its conclusion. Compare [An OR fallback can erase an event-specific author gate](#an-or-fallback-can-erase-an-event-specific-author-gate-2026-10-23) for the same family of predicate gaps. I read the workflow, not the environment's settings, and observed no release run.
+
+_2026-12-14:_ [[marcusrbrown--dev-like]] adopted the same two job-level layers in #267 (`main` at `ed78b90b`): `if: github.ref == 'refs/heads/main'` and `environment: release`. Its `release.yaml` triggers on `push` to `main` and `workflow_dispatch`, not `workflow_run`, so the gate's job there is to stop a dispatch from another ref. Its concurrency group is still at workflow scope. I read the workflow only, not the environment settings or any run.
 
 The same repository changed what the 2026-11-24 entry below records about its delivery. Since #616 (2026-11-27), a `workflow_dispatch` with a prompt also declares `output-mode: branch-pr`, so no dispatch stays comment-only.
 
@@ -2771,6 +2776,8 @@ This is the [choose your failure direction deliberately](#an-agents-self-identit
 - **A trust guard must enumerate what it admits, not what it rejects.** `if [ "$is_fork" != "false" ]; then exit 1; fi` — refuse everything that is not a proven non-fork. Same shape as [SHA-Pinning Rules That Only Reject Known-Bad Refs](#sha-pinning-rules-that-only-reject-known-bad-refs-2026-08-31): a denylist of anticipated bad values passes every unanticipated one.
 - **A sentinel introduced to represent "I don't know" must be routed somewhere.** Writing `// "unknown"` and then never comparing against it converts an explicit uncertainty into an implicit approval.
 - **Test the guard against a null `head.repo`.** It is reachable from any deleted fork and is the only path that reaches the fallback.
+
+_2026-12-14:_ [[marcusrbrown--dev-like]] added a step with the same name (`main` at `ed78b90b`) in the fail-closed shape. It maps a null fork flag to `unknown`, skips the run cleanly on `true`, and exits 1 on anything other than `false`. Only after that does it output the head SHA, and only when the head repository is this one. That SHA feeds both the checkout ref and the agent's `trusted-head-sha`. I read the workflow, not a run.
 
 ### The Control Plane Fails Its Own Delivery Lint (2026-09-08)
 
