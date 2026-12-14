@@ -11961,3 +11961,13 @@ Repeat survey of marcusrbrown/dev-like. `main` moved `a5ffa65` → `ed78b90b` (3
 One material change: #267 gates the release job to `refs/heads/main` and a `release` environment, so I added a dated note to [[marcusrbrown--dev-like]]. I updated its current-state paragraph where it stands: SHA, agent v0.153.0 → v0.166.0, the fail-closed fork-head refusal for comment triggers with `trusted-head-sha` (#277), `systematic-config` (#274), the failure report moved to its own job on `github.token` (#275), and 140 → 141 blobs. Dated sections are untouched. Bumped `updated`; no repository `sources` entry was added. In [[github-actions-ci]] I added two dated notes: dev-like as a second adopter of the main-plus-environment release gate, and as a fail-closed example under the 2026-09-07 fork-guard entry. Not recorded: Playwright 1.65.1 → 1.66.0 and `bfra-me/.github` → v4.49.0. No target commands, workflows or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/dev-like
+
+## [2026-12-14 22:49] ingest | repo:marcusrbrown/esphome.life
+
+Surveyed marcusrbrown/esphome.life and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/esphome.life. `main` moved `4019e599` → `c6dfa2af` (2026-12-14) in 7 `mrbro-bot[bot]` Renovate commits (#443–#449) touching 3 files: `bfra-me/.github` v4.43.1 → v4.49.0 (`2350c2a`) in both callers, and the post-upgrade Prettier 3.10.1 → 3.10.2 in `renovate.json5` (#446). `ci.yaml` and the preset (`#5.2.17`) did not change. I read repository metadata, the compare commit list and patches, the workflow listing, the workflow registry and the settings caller's `uses:` line. The corrections context was empty. The repo is still public, has no license and no detected language, uses default branch `main`, and is not archived. It still has exactly three workflows, all active, and the settings caller still targets `renovate.yaml`. Renovate is present. There is still no Fro Bot workflow, and the page already says so. Nothing material changed, so there is no dated note.
+
+In [[marcusrbrown--esphome-life]] I updated three stale current-state values where they stand: the current-state statement at the top of the Overview (SHA, pin, Prettier, and the push window that resets the inactivity clock), the Reusable Workflow Pins version and SHA, and the Renovate post-upgrade Prettier version. Dated sections are untouched. Bumped `updated`. No repository `sources` entry was added. No topic, entity or comparison page changed. No target commands, workflows or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/esphome.life
