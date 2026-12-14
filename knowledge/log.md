@@ -11939,3 +11939,15 @@ Repeat survey of marcusrbrown/renovate-config. `main` moved `5a9aa942` → `b8f3
 In [[marcusrbrown--renovate-config]] I updated stale current-state values where they stand: the current-state statement under the intro (SHA; Fro Bot v0.150.0 → v0.165.1; the new `systematic-config` input from #1772), the Fro Bot Integration pin, the `renovate.yaml` reusable pin v4.43.0 → v4.48.0 (`5a67caee`), and the Dev Tooling rows for ESLint 10.16.0, Prettier 3.10.2, lint-staged 17.7.0, eslint-config-prettier 10.2.0 and markdownlint 0.42.2. Dated sections are untouched. Bumped `updated`. No repository `sources` entry was added. Not recorded: Node 24.22.3 → 24.24.0, the `js-yaml` 4.3.3 and `undici` 7.30.5 overrides, and CodeQL action v4.39.6. No topic, entity or comparison page changed. No target commands, workflows or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/renovate-config
+
+## [2026-12-14 14:19] manual-edit | repo:fro-bot/space-bus, repo:marcusrbrown/opencode-copilot-delegate
+
+The daily Observe pass recorded that both repositories completed their part of the `harness-tools` tiered-models program. I read the merged diffs of fro-bot/space-bus#351 (`6d4bd4ca`) and marcusrbrown/opencode-copilot-delegate#712 (`ee4959ee`). Each now falls back to `FRO_BOT_MODEL` inside its own model tier. I also read both default branches, and neither still misses the standard. I added a dated section to [[fro-bot--space-bus]] and to [[marcusrbrown--opencode-copilot-delegate]], and bumped `updated` on each. Current-state paragraphs and other sections are untouched.
+
+Sources: https://github.com/fro-bot/space-bus/pull/351, https://github.com/marcusrbrown/opencode-copilot-delegate/pull/712
+
+## [2026-12-14 14:25] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@54cb727326de6a264b7bcbf57a2701bd854d02f9

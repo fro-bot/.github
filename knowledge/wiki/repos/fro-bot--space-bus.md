@@ -3,7 +3,7 @@ type: repo
 title: fro-bot/space-bus
 node_id: R_kgDOTMGFnQ
 created: 2026-07-03
-updated: 2026-12-03
+updated: 2026-12-14
 sources:
   - url: https://github.com/fro-bot/space-bus
     sha: ad8eefe00c467ba342353d5bbd3d8cc6fbb61fc5
@@ -683,6 +683,10 @@ A **downstream consumer** surfaced during the 2026-07-06 survey of [[marcusrbrow
 **Consumer-gap freeze (2026-09-04, npm registry):** `latest` is **still `0.15.0`**, 22 versions, published `2026-07-19T08:38:39Z`, registry `modified` identical — no dist-tag touch, no republish. The [[marcusrbrown--mothership]] 2026-08-22 survey recorded the pin held at `0.14.0` with "0.15.0 available but pin held." That gap is now **stable rather than lagging**: the producer stopped moving, so a one-minor consumer gap that would normally close itself on the next routine bump has become a fixed offset. Worth noting for the library-surface stability thread — the `@experimental` caveat on the subpath exports has had 47 days of no change to accumulate confidence, which is not the same as 47 days of validation.
 
 **Freeze extended (2026-09-19, npm registry):** `latest` is **still `0.15.0`**, still 22 versions, `time.modified` still `2026-07-19T08:38:39.752Z`. The drought is now **62 days** and the consumer offset against [[marcusrbrown--mothership]]'s `0.14.0` pin is unchanged — a fixed gap, not a closing one. Re-reading the sentence above after another interval: the `@experimental` caveat has now had 62 days of no change, and in that time the only code the repository's own automation tried to write was rejected by its delivery path. Stability by immobility is the weakest kind available, and it is the kind this surface has.
+
+## Model tiers fall back per tier (2026-12-14)
+
+[#351](https://github.com/fro-bot/space-bus/pull/351), merged 2026-12-13 as `6d4bd4ca`, changed the `model` input of `fro-bot.yaml`. Before it, an unset `FRO_BOT_MODEL_REVIEW` or `FRO_BOT_MODEL_ACT` fell through to the trailing `vars.FRO_BOT_MODEL`. Now each tier falls back to `FRO_BOT_MODEL` inside its own condition, and the expression ends in `|| ''`, so a run with no model variable set leaves the input empty instead of rendering `false`. This was space-bus's part of the `harness-tools` tiered-models program ([tracker](https://github.com/fro-bot/.github/issues/4542)). At its head on 2026-12-14, no `harness-tools` repository missed the standard any more.
 
 ## Relationship to the Fro Bot Ecosystem
 
