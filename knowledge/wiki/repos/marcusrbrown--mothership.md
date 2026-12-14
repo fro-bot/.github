@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/mothership
 created: 2026-07-06
-updated: 2026-12-07
+updated: 2026-12-13
 node_id: R_kgDOTOX0_A
 sources:
   - url: https://github.com/marcusrbrown/mothership
@@ -84,6 +84,21 @@ Current pins (2026-12-07, `main` at `2e15d69`): `fro-bot/agent` **v0.164.0**
 `2.12.6`, `@types/react` / `@types/react-dom` `19.3.0`. `fro-bot.yaml` now
 declares `output-mode` (`branch-pr` for schedule and dispatch, `auto` otherwise);
 see the 2026-12-07 note below.
+
+## 2026-12-13 Observation — model tiers fall back inside their own conditions
+
+At `83b7d37889b13987c19c654ca6e064057c6016aa` (PR #248, merged 2026-12-13),
+the agent step in `fro-bot.yaml` selects its model with one expression. The
+expression has three tiers whose event conditions cannot overlap: pull requests
+use `FRO_BOT_REVIEW_MODEL`, schedule and dispatch use `FRO_BOT_SCHEDULE_MODEL`,
+and every other event uses `FRO_BOT_MODEL`. The first two tiers fall back to
+`FRO_BOT_MODEL` inside their own condition, so an unset tier variable no longer
+passes the choice to a later tier. Before this change the shared fallback sat
+outside the tiers. This was mothership's part of the `harness-tools`
+tiered-models program, and the part issue (#245) is closed. Only the workflow
+file and the PR state were read. No run was checked.
+
+Source: [`fro-bot.yaml` L351–L365](https://github.com/marcusrbrown/mothership/blob/83b7d37889b13987c19c654ca6e064057c6016aa/.github/workflows/fro-bot.yaml#L351-L365).
 
 ## 2026-12-07 Observation — Fro Bot delivery channel declared
 

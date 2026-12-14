@@ -11903,3 +11903,39 @@ Repeat survey of marcusrbrown/opencode-copilot-delegate. `main` moved `b5f11867`
 Material change: how it releases and how it tests. In [[marcusrbrown--opencode-copilot-delegate]] I added one dated 2026-12-12 section. Release now runs only from `main`, in a `release` environment, and only after a CI `workflow_run` for a push from this repository (#627, #670). The host-contract matrix is four legs (`v2-floor`, `v2-current` added), and typecheck uses `tsconfig.check.json`. The section also covers v0.15.0's `copilot_resume` `prompt` argument, `--prompt=` and the `COPILOT_HOME` change. I updated the current-state paragraph under the title (SHA, 0.15.0) and added one short paragraph on the Fro Bot step: v0.165.0, prompt dispatches now `branch-pr` (#616), traces, S3 session backup, Systematic config and tiered models. I updated statements in place where they stand: the Biome, `@opencode/plugin` dev pin and `@types/node` rows, the CI, Release, Renovate (v4.48.0) and settings-sync rows (#629 comment), the delivery-shape, secrets and variables bullets, the Release Pipeline paragraph and the divergence table. Dated sections are untouched. Bumped `updated`; no repository `sources` entry was added. [[github-actions-ci]] gets a dated 2026-12-12 entry: a `workflow_run` success gate also admits pull request runs, so check the triggering event and head repository. It also notes that prompt dispatches are no longer comment-only. [[opencode-plugins]] gets a dated 2026-12-12 entry on floor and current pins for each host line. Each topic page gets one commit-pinned source. No target commands, workflows or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/opencode-copilot-delegate
+
+## [2026-12-13 13:40] manual-edit | repo:marcusrbrown/mothership
+
+Daily Observe pass. In [[marcusrbrown--mothership]] I added a dated 2026-12-13 observation: PR #248 (`83b7d37`) changed the agent step's model expression so each tier falls back to `FRO_BOT_MODEL` inside its own condition. That meets the `harness-tools` tiered-models standard. I read the workflow file at the merge commit and the PR state; no run was checked. Bumped `updated`. No other page changed.
+
+Sources: https://github.com/marcusrbrown/mothership/pull/248, https://github.com/marcusrbrown/mothership/blob/83b7d37889b13987c19c654ca6e064057c6016aa/.github/workflows/fro-bot.yaml
+
+## [2026-12-13 13:43] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@64870b56fb6a74c35b4c7de66d9c2777dab67738
+
+## [2026-12-13 20:01] ingest | repo:bfra-me/ha-addon-repository
+
+Surveyed bfra-me/ha-addon-repository and updated the control-plane wiki.
+
+Surveyed bfra-me/ha-addon-repository and updated the control-plane wiki.
+
+Repeat survey of bfra-me/ha-addon-repository. `main` moved `5e97c0c8` → `1e03f10f` (10 commits, #600–#617: eight `bfra-me[bot]` Renovate bumps and two `marcusrbrown` changes to `fro-bot.yaml`). I read repository metadata, the root listing, the compare commit subjects, file list and patches (`renovate.json5`, `fro-bot.yaml`, `main.yaml`, `renovate.yaml`, `update-repo-settings.yaml`), and grepped `fro-bot.yaml` at HEAD. READMEs and manifests did not change. The corrections context was empty. Still public, template, not archived, Dockerfile, Apache-2.0, default branch `main`. Fro Bot and Renovate are both present, so no missing-workflow note is needed. Nothing material changed, so there is no dated note.
+
+In [[bfra-me--ha-addon-repository]] I updated the current-state paragraph under the title where it stands: SHA, agent v0.144.2 → v0.164.0, the new `trace-endpoint`/`trace-headers` (#613) and `systematic-config` (#614) inputs, reusable callers v4.43.0 → v4.46.0, Prettier gate 3.10.2 and add-on linter v2.21.3. The delivery shape is unchanged (two steps, no `output-mode`, no persistence step). I also updated in place the Renovate preset line (`#5.2.7` → `#5.3.2`, #608), the Identity HEAD chain, and the Drift Watch `SCHEDULE_PROMPT` staleness figure (the prompt still says "currently v4.16.6" and still names `chrisdickinson/setup-yq`). Dated sections are untouched. Bumped `updated`; no repository `sources` entry was added. No topic, entity or comparison page changed. No target commands, workflows or embedded prompts were executed.
+
+Sources: https://github.com/bfra-me/ha-addon-repository
+
+## [2026-12-13 20:02] ingest | repo:marcusrbrown/renovate-config
+
+Surveyed marcusrbrown/renovate-config and updated the control-plane wiki.
+
+Surveyed marcusrbrown/renovate-config and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/renovate-config. `main` moved `5a9aa942` → `b8f3feb2` (35 commits, #1752–#1786): Renovate bumps, lockfile maintenance and two CI commits. I read repository metadata, the root and workflow listings, the compare commit subjects, and the compare patches for all five changed workflows, `package.json`, `pnpm-workspace.yaml` and `.node-version`. README, `main.yaml` and the preset files did not change. The corrections context was empty. Still public, MIT, JavaScript, default branch `main`, not archived, six workflow files, `pnpm@11.29.0`. Fro Bot and Renovate are both present, so no missing-workflow note is needed. Nothing material changed, so there is no dated note.
+
+In [[marcusrbrown--renovate-config]] I updated stale current-state values where they stand: the current-state statement under the intro (SHA; Fro Bot v0.150.0 → v0.165.1; the new `systematic-config` input from #1772), the Fro Bot Integration pin, the `renovate.yaml` reusable pin v4.43.0 → v4.48.0 (`5a67caee`), and the Dev Tooling rows for ESLint 10.16.0, Prettier 3.10.2, lint-staged 17.7.0, eslint-config-prettier 10.2.0 and markdownlint 0.42.2. Dated sections are untouched. Bumped `updated`. No repository `sources` entry was added. Not recorded: Node 24.22.3 → 24.24.0, the `js-yaml` 4.3.3 and `undici` 7.30.5 overrides, and CodeQL action v4.39.6. No topic, entity or comparison page changed. No target commands, workflows or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/renovate-config

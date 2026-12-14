@@ -2,7 +2,7 @@
 type: repo
 title: bfra-me/ha-addon-repository
 created: 2026-05-20
-updated: 2026-11-27
+updated: 2026-12-13
 sources:
   - url: https://github.com/bfra-me/ha-addon-repository
     sha: 0a163c3fa8846704103658142fa742f40d165743
@@ -74,7 +74,7 @@ Template repository for a Home Assistant add-on repository. GitHub template (`is
 
 This is the bfra-me ecosystem's add-on counterpart to Marcus's runtime [[marcusrbrown--ha-config]] — where ha-config consumes add-ons and integrations, this repo defines the scaffolding for building and publishing new ones.
 
-Current state (checked 2026-11-27 at `5e97c0c8`): Fro Bot runs `fro-bot/agent` **v0.144.2** with `isolate-agent: true` (#607), and both reusable `bfra-me/.github` callers are at **v4.43.0** (#604). The job is still two steps, ending at `Run Fro Bot`, with no `output-mode` input and no persistence step.
+Current state (checked 2026-12-13 at `1e03f10f`): Fro Bot runs `fro-bot/agent` **v0.164.0** with `isolate-agent: true` (#607), plus `trace-endpoint`/`trace-headers` (#613) and `systematic-config` (#614) inputs, and both reusable `bfra-me/.github` callers are at **v4.46.0** (#615). The job is still two steps, ending at `Run Fro Bot`, with no `output-mode` input and no persistence step. The `Lint` path's Prettier gate now runs **3.10.2** (#617) and the add-on linter is v2.21.3 (#609).
 
 ## 2026-11-13 — Three commits, two files, one input deleted
 
@@ -321,7 +321,7 @@ The rule: **when a fix must be hand-applied under time pressure, the minimum-via
 - **Primary language:** Dockerfile
 - **Topics:** `addon`, `addons`, `hassio`, `home-assistant`, `homeassistant`, `template`
 - **Created:** 2022-10-08 · **Repo id:** `547723812` · **`node_id`:** `R_kgDOIKWaJA`
-- **HEAD:** `b7bcd528f511809e0f5906af42ca6ff131c1ff1e` (2026-09-14T16:36:34Z) → **`8fcd4acc92a0d657d2d5503802f9e10a89f2023d`** (2026-11-09T03:35:17Z, observed 2026-11-13) → **`5e97c0c8ec0a51df255e630222d3d1d8ab0b988c`** (2026-11-19T02:44:08Z, observed 2026-11-27)
+- **HEAD:** `b7bcd528f511809e0f5906af42ca6ff131c1ff1e` (2026-09-14T16:36:34Z) → **`8fcd4acc92a0d657d2d5503802f9e10a89f2023d`** (2026-11-09T03:35:17Z, observed 2026-11-13) → **`5e97c0c8ec0a51df255e630222d3d1d8ab0b988c`** (2026-11-19T02:44:08Z, observed 2026-11-27) → **`1e03f10f5064967f739d0eb08bf278672c1a367d`** (2026-12-12T02:19:30Z, observed 2026-12-13)
 - **Stars / forks / watchers:** 2 / 1 / 2 (steady across all nine surveys)
 - **`open_issues_count`:** 8 = 5 Renovate PRs + 3 issues (#4 Dependency Dashboard, #554 Daily Autohealing Report, #569 settings-sync failure)
 
@@ -573,7 +573,7 @@ The fix is four lines across two files, the daemon has produced it correctly twe
 
 ### Renovate (`.github/renovate.json5`)
 
-- Extends **`github>bfra-me/renovate-config#5.2.7`** (was `#5.2.1`, via #561) plus `:enablePreCommit`. Still a different preset family from the `marcusrbrown/renovate-config` line used across the rest of the ecosystem.
+- Extends **`github>bfra-me/renovate-config#5.3.2`** (was `#5.2.1`, via #561; `#5.2.7` → `#5.3.2` via #608) plus `:enablePreCommit`. Still a different preset family from the `marcusrbrown/renovate-config` line used across the rest of the ecosystem.
 - Package rules unchanged in shape: HA base images grouped with `pinDigests: false`; `hassio-addons` grouped; `home-assistant/actions/*` grouped; `home-assistant/builder` with custom `extractVersion` + `separateMajorMinor: false` + `separateMinorPatch: false`; `python` capped at `<=3.13`.
 - **The `alpine_3_20` custom-manager bug is fixed.** `depNameTemplate` is now **`alpine_3_24/{{package}}`**, matching the current base image tag. The prior survey flagged this as inert-but-wrong: syntactically valid, semantically aimed three Alpine releases behind the image, and live the moment a forker adds their first `apk add pkg=x.y.z` pin. It is still inert (`example/Dockerfile` has no apk pins) but now correctly targeted. The *class* of defect persists structurally — the branch is hardcoded in the manager and the base image tag is in the Dockerfile, so the next base bump reintroduces the mismatch. Templating it off the base tag, or a lint comparing the two, is the durable fix.
 
@@ -679,7 +679,7 @@ The two `frenck/action-*` tools are siblings serving the two sides of HA develop
 - **Delivery break, rechecked 2026-11-13:** unchanged in source at `8fcd4acc` across a ~24-minor agent bump. The only human edit to `fro-bot.yaml` in the interval removed an input rather than adding the delivery half.
 
 - **Delivery break (new 2026-09-15, highest priority):** `fro-bot.yaml` requests `working-dir` output and has no commit/push/PR step. The agent has produced a correct 4-line fix twelve nights running and landed none of it. Fix: adopt [[marcusrbrown--sparkle]]'s `Resolve delivery mode` pattern — one computed step feeding both the agent's `output-mode` and a conditional credential restore — so the delivery decision and the credential cannot disagree. Do **not** simply re-enable `persist-credentials` without the delivery half; that reintroduces the credential exposure #586 removed and still delivers nothing.
-- **`SCHEDULE_PROMPT` dead references (carried since 2026-05-30, now partly orphaned):** the `bfra-me/.github` "currently v4.16.6" literal is ~27 minors stale against v4.43.0, and category 3 still names `chrisdickinson/setup-yq`, deleted in #573. Both degrade gracefully because the same clauses instruct dynamic lookup (see *Stale prompt constants*), so this is wasted work rather than wrong output — but the `PR_REVIEW_PROMPT` was updated for the build system change and the `SCHEDULE_PROMPT` was not, so the file is now internally inconsistent about which build system it describes.
+- **`SCHEDULE_PROMPT` dead references (carried since 2026-05-30, now partly orphaned):** the `bfra-me/.github` "currently v4.16.6" literal is ~30 minors stale against v4.46.0, and category 3 still names `chrisdickinson/setup-yq`, deleted in #573. Both degrade gracefully because the same clauses instruct dynamic lookup (see *Stale prompt constants*), so this is wasted work rather than wrong output — but the `PR_REVIEW_PROMPT` was updated for the build system change and the `SCHEDULE_PROMPT` was not, so the file is now internally inconsistent about which build system it describes.
 - **Executable doc drift (new 2026-09-15):** `npx prettier@3.8.3` in `AGENTS.md` and `CONTRIBUTING.md` against a `3.9.6` gate. A documented local check that predicts the gate incorrectly is worse than none. Fix alongside the Python `3.13.13` → `3.13.15` correction and the 5-vs-8 required-check contradiction.
 - **Unverified network fetch in the image (carried, now unexcused):** `curl -sSLf` of the tempio binary into `/usr/bin` with no checksum or signature, inside an image the build then cosign-signs. The version is current as of #577, which removes the "it is stale anyway" framing and isolates the integrity gap. Fix: publish/verify a SHA-256 alongside `TEMPIO_VERSION`, or vendor the binary.
 - **`.github/settings.yml` is not a reliable actuator (new 2026-09-15):** issue #569, upstream `bfra-me/.github#2667`. Failures are unretried and unlogged; push-triggered runs are green while skipping the apply step. Until the upstream retry + error-body logging lands, treat branch protection as hand-applied and verify after every change. Applied state currently unverified. See [[probot-settings]].
