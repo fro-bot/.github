@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/opencode-copilot-delegate
 created: 2026-04-23
-updated: 2026-12-12
+updated: 2026-12-14
 sources:
   - url: https://github.com/marcusrbrown/opencode-copilot-delegate
     sha: f0d44887e8ec2d37c4162c3c81e2691075ace99a
@@ -686,6 +686,10 @@ Observed 2026-11-23: every Fro Bot review submitted after the merge, three on #5
 ## PR review: persona pipeline and method line removed again (2026-12-01)
 
 PR #660 (merged 2026-12-01 18:02 UTC, `741e856`, one file: `.github/workflows/fro-bot.yaml`, +11/−48) reverses the 2026-11-22 change above. The PR-review prompt no longer tells the reviewer to run `ce:review`, no longer lists the allowed skip cases, and no longer requires the `Review method:` line. The PR description gives the reason: running the full persona pipeline on every iteration of a PR drove extra review rounds (it cites #642 at five rounds and #645 at four), and the read-only `ce:review` skill in Systematic now decides this itself. Review scope, the CI-owns-checks rule, untrusted-data handling, review-only behavior and the verdict headings are kept. The 2026-11-22 section stays as the record of what was tried; the mandatory pipeline and the disclosure line are no longer current here, so they are not a pattern to copy from this repository.
+
+## Model tiers fall back per tier (2026-12-14)
+
+[#712](https://github.com/marcusrbrown/opencode-copilot-delegate/pull/712), merged 2026-12-13 as `ee4959ee`, moved the `FRO_BOT_MODEL` fallback inside each model tier of `fro-bot.yaml`. An unset tier variable no longer hands the choice to the other tier's fallback. This was the repository's part of the `harness-tools` tiered-models program ([tracker](https://github.com/fro-bot/.github/issues/4542)), which had no remaining misses on 2026-12-14.
 
 ## 0.x Versioning Policy
 
