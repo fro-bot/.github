@@ -12003,3 +12003,15 @@ Sources: https://github.com/marcusrbrown/infra/commit/af4d4c476156053791d337f190
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@65f1a00d5417dd746264a2cbcfc047109491c166
+
+## [2026-12-16 16:03] ingest | repo:marcusrbrown/sparkle
+
+Surveyed marcusrbrown/sparkle and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/sparkle. `main` is at `84c629c`, 44 commits past the last survey's `2ab62d3`. 40 are `mrbro-bot[bot]` Renovate bumps. The other four are CI commits: #2299 (`fro-bot`, `persist-credentials: false` on the three `main.yaml` checkouts), #2301 (`fro-bot`, Fro Bot now reviews PRs opened by the `fro-bot` user), #2305 (`fro-bot`, three-tier model selection) and #2314 (`marcusrbrown`, `systematic-config` from `vars.FRO_BOT_SYSTEMATIC_CONFIG`). Still public, MIT, TypeScript, not archived, default branch `main`, same seven workflows. Fro Bot and Renovate are both still set up, so no onboarding follow-up is needed. Nothing material changed, so no dated note was added.
+
+In [[marcusrbrown--sparkle]] I changed three stale Overview lines where they stand: last push 2026-12-16, pnpm 11.29.1, Node 24.24.0. I bumped `updated` and added no repository `sources` entry. The top current-state line (no credential-restore step, `isolate-agent: 'true'`, `persist-credentials: false`) still holds and was left alone. Dated sections are untouched. In [[github-actions-ci]] I added a dated note under "Two shapes of tiered model selection". That section lists sparkle with the two-tier complement shape, but sparkle's #2305 (merged 2026-12-03) has three exclusive tiers (review/act/light), each with its own `FRO_BOT_MODEL` fallback. I added one `sources` entry and bumped `updated`. Pin bumps not recorded on the page: `fro-bot/agent` v0.155.0 → v0.167.0 (19 bump PRs), `bfra-me/.github` v4.43.1 → v4.49.0, turbo 2.11.14, Prettier 3.10.2, vite 8.4.2, Playwright 1.66.0, tsx 4.23.16, `react-native-screens` ~4.31.0.
+
+Reads were limited to repo metadata, the workflow listing, the compare commit list and the compare patches for workflows, manifests and `.node-version`, plus `fro-bot.yaml` at HEAD. I did not read the lockfile, run results or issues. The corrections context was empty. No target commands, workflows or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/sparkle
