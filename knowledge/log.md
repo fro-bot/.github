@@ -11991,3 +11991,15 @@ Verified the target; no wiki page changed.
 Re-surveyed fro-bot/fro-bot.github.io: verified, not changed. `main` is still `3e44653c4d185b239b44b3af12255d18c86463ab`, and the complete, non-truncated tree is still the single eight-byte `CNAME` blob (`208ca8c1`). The repo is still public and unarchived, with default branch `main`, no license, no language, no topics, Pages enabled, the same description and node identity, and a last push of 2026-02-09. There is no README, manifest or workflow, so Fro Bot and Renovate are still absent, and the page already records the missing Fro Bot workflow. Nothing material changed, so under the repeat-survey rules [[fro-bot--fro-bot-github-io]] was left untouched, frontmatter and `updated` date included, and no topic, entity or comparison page was edited. Reads were limited to repository metadata, the `main` commit SHA and the recursive tree listing. `CNAME` contents and live DNS, TLS and Pages state were not inspected, so the page's dated runtime findings remain historical, not revalidated. The corrections context was empty.
 
 Sources: https://github.com/fro-bot/fro-bot.github.io
+
+## [2026-12-16 12:01] manual-edit | marcusrbrown/infra
+
+The daily Observe pass added a dated section to `marcusrbrown--infra.md`. It covers three changes. The Gateway `upstream.json` moved from v0.148.0 to v0.167.0 in infra#2362 and was deployed by router run 49769128891. Dashboard 2026.12.2 was deployed by router run 49775389636, while the compose file on `main` still pins 2026.12.1. The health contract is now 1.16.0.
+
+Sources: https://github.com/marcusrbrown/infra/commit/af4d4c476156053791d337f190f7575430fb4421, https://github.com/marcusrbrown/infra/actions/runs/49769128891, https://github.com/marcusrbrown/infra/actions/runs/49775389636
+
+## [2026-12-16 12:05] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@65f1a00d5417dd746264a2cbcfc047109491c166

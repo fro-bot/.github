@@ -2,9 +2,12 @@
 type: repo
 title: marcusrbrown/infra
 created: 2026-04-18
-updated: 2026-12-08
+updated: 2026-12-16
 node_id: R_kgDOR4g8TA
 sources:
+  - url: https://github.com/marcusrbrown/infra
+    sha: af4d4c476156053791d337f190f7575430fb4421
+    accessed: 2026-12-16
   - url: https://github.com/marcusrbrown/infra
     sha: a1e172c20ceef518b2932ec6f1864b3403acb7a1
     accessed: 2026-12-08
@@ -115,6 +118,16 @@ related:
 Bun workspace monorepo for Marcus R. Brown's personal infrastructure. Hosts KeeWeb deploy automation, the CLIProxyAPI proxy (routes Fro Bot agents to Claude via the Claude Code OAuth subscription), the [[fro-bot--agent]] Discord gateway deployment, self-hosted Umami analytics, the [[fro-bot--dashboard]] operator dashboard deploy, a WireGuard VPN egress box on AWS Lightsail, an OIDC-authenticated credential broker (short-lived off-runner cliproxy keys for the harness pipeline), an AWS S3 durable-storage provisioner for `fro-bot/agent` session state (OIDC → STS, per-repo least-privilege IAM roles), and an operational CLI with MCP bridge.
 
 Current state (2026-12-05, `c3a9ea6`): eleven app directories (adds `apps/traces` and `apps/vault`), two packages, 30 workflows; both `fro-bot.yaml` jobs pin agent **v0.161.1**; CLI manifest **0.30.12**; CI pins Bun 1.4.5. Still public, MIT, default branch `main`, Bun + TypeScript, Renovate present.
+
+## 2026-12-16 — Gateway promoted to agent v0.167.0
+
+Starting on 2026-11-25, `apps/gateway/upstream.json` stayed on `fro-bot/agent` **v0.148.0**. On 2026-12-16, PR #2362 (merge `af4d4c47`, 09:55 UTC) moved it to **v0.167.0**. That skipped every release from v0.149.0 to v0.166.0. Renovate's ceiling for this file is now `allowedVersions: '<0.168.0'`.
+
+The `deploy.yaml` router run for that push, [49769128891](https://github.com/marcusrbrown/infra/actions/runs/49769128891), ran the gateway path itself: `build-images`, `scan-images`, `deploy-gateway` and `notify` all succeeded. The standalone `Deploy Gateway` workflow did not run; its latest run is still from 2026-12-11.
+
+A router `workflow_dispatch` at 10:29 UTC ([49775389636](https://github.com/marcusrbrown/infra/actions/runs/49775389636)) deployed dashboard **2026.12.2**. However, `apps/dashboard/docker-compose.yaml` on `main` still pins 2026.12.1 (`cb558061…`). The pinned file and the deployed build can therefore differ. To learn what is deployed, read the router runs.
+
+After both deploys, `https://dashboard.fro.bot/operator/health` reported `contractVersion` **1.16.0** (up from 1.15.0).
 
 ## 2026-12-08 — Trivy image scans now report findings
 
