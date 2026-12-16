@@ -12015,3 +12015,11 @@ In [[marcusrbrown--sparkle]] I changed three stale Overview lines where they sta
 Reads were limited to repo metadata, the workflow listing, the compare commit list and the compare patches for workflows, manifests and `.node-version`, plus `fro-bot.yaml` at HEAD. I did not read the lockfile, run results or issues. The corrections context was empty. No target commands, workflows or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/sparkle
+
+## [2026-12-16 16:04] ingest | repo:marcusrbrown/extend-vscode
+
+Surveyed marcusrbrown/extend-vscode and updated the control-plane wiki.
+
+Re-surveyed marcusrbrown/extend-vscode. `main` moved `92e676fb` → `170c1a12` (last push 2026-12-15) across 13 Renovate commits (#587–#599). The compare touched only `package.json`, `pnpm-lock.yaml`, `.node-version` and two workflow pins. `@types/vscode` 1.146.0 → 1.150.0, `eslint` 10.15.0 → 10.17.0, `typescript-eslint` 8.74.0 → 8.75.0, `eslint-config-prettier` 10.1.1 → 10.2.0, `@playwright/test` 1.65.0 → 1.66.0, Node 24.22.0 → 24.24.0. `renovate.yaml` and `update-repo-settings.yaml` now pin `bfra-me/.github` v4.49.0 (`2350c2ad`) and still call the correct upstream paths. The repo is still public, unarchived, MIT and TypeScript, with default branch `main` and the same `node_id`. `engines.vscode` (`^1.102.0`), `packageManager` and version `0.1.0` did not change. The same six workflows are present: Renovate is still set up and Fro Bot is still absent. The page already records that, so I added no note. Nothing material changed, so no dated note was added. In [[marcusrbrown--extend-vscode]], three undated Overview lines contradicted by this evidence were corrected in place: last push, the `@types/vscode` version on the Engine line, and the Node target. `updated` was bumped. No repository `sources` entry was added, and dated sections were not touched. Dependency-only drift justifies no topic, entity or comparison change. Reads were limited to repository metadata, the root and workflow listings, the compare commit list, and the manifest and workflow patches. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/extend-vscode
