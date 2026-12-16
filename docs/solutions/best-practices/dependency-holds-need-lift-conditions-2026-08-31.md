@@ -1,7 +1,7 @@
 ---
 title: Dependency holds need explicit lift conditions
 date: 2026-08-31
-last_updated: 2026-11-23
+last_updated: 2026-12-15
 category: best-practices
 module: .github/renovate.json5
 problem_type: best_practice
@@ -14,6 +14,7 @@ applies_when:
   - "a pnpm override floor is meant to exclude vulnerable transitive releases"
   - "a repository-wide advisory gate evaluates multiple dependency floors together"
   - "an advisory acceptance or allowlist entry carries an expiry date"
+  - "a security override floor has no ceiling and a consumer cannot run the next major"
 tags:
   - tooling
   - supply-chain
@@ -83,6 +84,24 @@ peer contract and prevents unsupported minor releases from flowing in. A looser 
 such as `<7` can be reasonable when another independent rule enforces the real peer
 boundary, but the comment must say that the neighboring rule is load-bearing. Otherwise
 the apparent hold is weaker than it looks.
+
+### Cap an advisory floor below the major its consumers cannot run
+
+An override replaces the range the parent package asks for, so an open floor can lift a transitive
+dependency past a breaking major that the parent never allowed. PR #4444 added a `cross-spawn`
+override for GHSA-ghv9-86vm-4v8m to the root `package.json` as `>=7.1.0`. Review (CHANGES_REQUESTED)
+blocked it: Bun uses the override in place of the parent's version, so a re-resolution could pick
+the published `cross-spawn@8.0.0`, and `execa@9.6.1` imports the default export and calls `_parse`,
+both removed in 8. The lockfile hid this only because it held `7.1.0`.
+
+The fix bounded the override to `>=7.1.0 <8`, regenerated `bun.lock` so both agree, and wrote the
+reason for the ceiling in `docs/override-floors.md`. Main has since raised the floor for a second
+advisory and kept the ceiling (`>=7.1.1 <8`).
+
+1. Floor: the first patched release for every live advisory on the package.
+2. Ceiling: the highest major every consumer of the dependency can run.
+3. Regenerate the lockfile in the same change.
+4. Record why both bounds exist in the override ledger, so a later cleanup does not widen the range.
 
 ### Test an expiring acceptance apart from the committed list
 
@@ -227,3 +246,4 @@ fixing every flagged package in one PR, and opening or updating it only when tha
 - [Verify in the CI topology, not just locally](verify-in-the-ci-topology-not-just-locally-2026-07-11.md) — validate compatibility in the environment that runs the toolchain.
 - [Test the integration seam, not the endpoints](test-the-integration-seam-not-the-endpoints-2026-07-06.md) — the entrypoint tests here run the real gate, so they need their own inputs.
 - Source: `ed0382444d8d431002e862d1389888b49aa5ba94` (PR #4288, test-owned acceptance fixtures for the expiring advisory acceptance).
+- Source: `7aed10df21acaa230b1cbb7ead3cc891b8064def` (PR #4444, major-version ceiling on the `cross-spawn` override floor).
