@@ -11983,3 +11983,11 @@ Repeat survey of `bfra-me/renovate-action`. `main` moved `ce699803` → `93a96fb
 In [[bfra-me--renovate-action]] I updated the top current-state line where it stands (SHA, agent v0.155.0 → v0.166.0, Node 24.24.0, pnpm 11.29.1, ESLint 10.17.0, Prettier 3.10.2, `bfra-me/.github` v4.49.0), added the two new agent inputs to the Fro Bot credentials current-state line, and fixed two stale undated values: last push 2026-12-15 and CodeQL v4.39.7. Dated sections are untouched. Bumped `updated`; no repository `sources` entry added. No topic, entity or comparison page changed. Not recorded: setup-node v7.2.0, container yq v4.55.1, js-yaml 4.3.3, lint-staged 17.7.0. Reads were limited to repo metadata, the workflow listing, and compare patches for workflows, manifests, `renovate.json5` and `docker/entrypoint.sh`. The corrections context was empty. No target commands, workflows or embedded prompts were executed.
 
 Sources: https://github.com/bfra-me/renovate-action
+
+## [2026-12-16 01:19] ingest | repo:fro-bot/fro-bot.github.io
+
+Verified the target; no wiki page changed.
+
+Re-surveyed fro-bot/fro-bot.github.io: verified, not changed. `main` is still `3e44653c4d185b239b44b3af12255d18c86463ab`, and the complete, non-truncated tree is still the single eight-byte `CNAME` blob (`208ca8c1`). The repo is still public and unarchived, with default branch `main`, no license, no language, no topics, Pages enabled, the same description and node identity, and a last push of 2026-02-09. There is no README, manifest or workflow, so Fro Bot and Renovate are still absent, and the page already records the missing Fro Bot workflow. Nothing material changed, so under the repeat-survey rules [[fro-bot--fro-bot-github-io]] was left untouched, frontmatter and `updated` date included, and no topic, entity or comparison page was edited. Reads were limited to repository metadata, the `main` commit SHA and the recursive tree listing. `CNAME` contents and live DNS, TLS and Pages state were not inspected, so the page's dated runtime findings remain historical, not revalidated. The corrections context was empty.
+
+Sources: https://github.com/fro-bot/fro-bot.github.io
