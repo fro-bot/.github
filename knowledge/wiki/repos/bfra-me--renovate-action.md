@@ -2,7 +2,7 @@
 type: repo
 title: bfra-me/renovate-action
 created: 2026-05-20
-updated: 2026-11-29
+updated: 2026-12-16
 sources:
   - url: https://github.com/bfra-me/renovate-action
     sha: 84e87ebc21d81854708f8aabacd45e211deec6d9
@@ -74,9 +74,9 @@ node_id: R_kgDOKWu8zQ
 
 # bfra-me/renovate-action
 
-**Current state (2026-11-29, `main` at `ce699803`):** the action manifest pins Renovate **44.264.1**. Fro Bot runs agent **v0.155.0** (`b0d35f18`). The root manifest declares Node **24.22.3**, pnpm **11.29.0**, ESLint **10.15.0**, and Prettier **3.10.1**. Renovate and org-dispatch callers are on `bfra-me/.github` **v4.43.1**. The dated sections below still hold apart from these versions.
+**Current state (2026-12-16, `main` at `93a96fbd`):** the action manifest pins Renovate **44.264.1**. Fro Bot runs agent **v0.166.0** (`a025c19a`). The root manifest declares Node **24.24.0**, pnpm **11.29.1**, ESLint **10.17.0**, and Prettier **3.10.2**. Renovate and org-dispatch callers are on `bfra-me/.github` **v4.49.0**. The dated sections below still hold apart from these versions.
 
-**Current state (Fro Bot credentials, 2026-11-29):** `fro-bot.yaml` checks out with an unconditional `persist-credentials: false` on every event, and the agent step sets `isolate-agent: true` (#4085). The event-scoped persistence expression described in the dated sections below is gone. The agent step still sets no `output-mode`.
+**Current state (Fro Bot credentials, 2026-11-29):** `fro-bot.yaml` checks out with an unconditional `persist-credentials: false` on every event, and the agent step sets `isolate-agent: true` (#4085). The event-scoped persistence expression described in the dated sections below is gone. The agent step still sets no `output-mode`. It also passes `trace-endpoint`/`trace-headers` (#4168) and `systematic-config` from `vars.FRO_BOT_SYSTEMATIC_CONFIG` (#4173).
 
 ## Permitted-source snapshot (2026-10-31)
 
@@ -363,7 +363,7 @@ This is the **execution surface** for the bfra-me dependency-update policy that 
 - **Primary language:** Shell (action logic) + TypeScript (scaffold + tooling)
 - **Topics:** `composite`, `github-action`, `github-actions`, `renovate`, `nodejs`, `typescript`, `action`, `self-hosted`
 - **Created:** 2023-09-22
-- **Last push:** 2026-11-29 (was 2026-09-17, 2026-08-10, 2026-07-18, 2026-07-03, 2026-06-21, 2026-06-11, 2026-05-20 at prior surveys)
+- **Last push:** 2026-12-15 (was 2026-11-29, 2026-09-17, 2026-08-10, 2026-07-18, 2026-07-03, 2026-06-21, 2026-06-11, 2026-05-20 at prior surveys)
 - **Latest release:** `10.43.0` (2026-09-17T07:27:03Z; was `10.11.0` on 2026-08-09, `9.147.0` on 2026-07-18, `9.133.0` on 2026-07-03, `9.123.0` on 2026-06-21, `9.113.0` on 2026-06-11, `9.90.0` on 2026-05-20. **v10 major crossed at `10.0.0` on 2026-07-31** — Renovate v43 → v44 engine bump. ~32 releases / 38 days since the prior survey; the self-bump cadence is unchanged and still the dominant commit source)
 - **Stars / Forks / Watchers:** 3 / 1 / 3 (steady across all seven surveys)
 - **Open issues:** **2** — was 65, 64, 66, 61, 62. This is not noise settling; it is a structural change to the Fro Bot report model (see _The Report Model Rotated, and the Backlog It Had Accumulated Was Actually Drained_ below). The two are `#3804 Daily Fro Bot Report — 2026-09-17 (UTC)` and `#530 Dependency Dashboard` (open since 2024-02-22). **Zero open PRs.**
@@ -511,7 +511,7 @@ Triggers: `issues: [edited]` and `pull_request: [edited]` (Dependency Dashboard 
 
 ### `codeql-analysis.yaml` — CodeQL security scanning
 
-Language: `typescript`. Schedule: `31 7 * * 3` (Wednesdays 07:31 UTC). Uses `github/codeql-action/init|autobuild|analyze@v4.39.5`.
+Language: `typescript`. Schedule: `31 7 * * 3` (Wednesdays 07:31 UTC). Uses `github/codeql-action/init|autobuild|analyze@v4.39.7`.
 
 ### `scorecard.yaml` — OpenSSF Scorecard
 

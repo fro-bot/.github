@@ -238,12 +238,12 @@ repos:
     name: fro-bot.github.io
     added: 2026-05-07
     onboarding_status: onboarded
-    last_survey_at: 2026-11-30
+    last_survey_at: 2026-12-16
     last_survey_status: success
     has_fro_bot_workflow: false
     has_renovate: false
     discovery_channel: owned
-    next_survey_eligible_at: 2026-12-16
+    next_survey_eligible_at: 2026-12-31
     private: false
     node_id: R_kgDORLxXng
     database_id: 1153193886
@@ -290,12 +290,12 @@ repos:
     name: renovate-action
     added: 2026-05-18
     onboarding_status: onboarded
-    last_survey_at: 2026-11-29
+    last_survey_at: 2026-12-16
     last_survey_status: success
     has_fro_bot_workflow: true
     has_renovate: true
     discovery_channel: contrib
-    next_survey_eligible_at: 2026-12-22
+    next_survey_eligible_at: 2027-01-09
     private: false
     node_id: R_kgDOKWu8zQ
     database_id: 694926541
