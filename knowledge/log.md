@@ -11971,3 +11971,15 @@ Repeat survey of marcusrbrown/esphome.life. `main` moved `4019e599` → `c6dfa2a
 In [[marcusrbrown--esphome-life]] I updated three stale current-state values where they stand: the current-state statement at the top of the Overview (SHA, pin, Prettier, and the push window that resets the inactivity clock), the Reusable Workflow Pins version and SHA, and the Renovate post-upgrade Prettier version. Dated sections are untouched. Bumped `updated`. No repository `sources` entry was added. No topic, entity or comparison page changed. No target commands, workflows or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/esphome.life
+
+## [2026-12-16 01:18] ingest | repo:bfra-me/renovate-action
+
+Surveyed bfra-me/renovate-action and updated the control-plane wiki.
+
+Surveyed bfra-me/renovate-action and updated the control-plane wiki.
+
+Repeat survey of `bfra-me/renovate-action`. `main` moved `ce699803` → `93a96fbd` in 43 commits: 41 `bfra-me[bot]` Renovate bumps and two `marcusrbrown` CI commits to `fro-bot.yaml`, #4168 (`trace-endpoint`/`trace-headers` sending agent traces to the collector) and #4173 (`systematic-config` from `vars.FRO_BOT_SYSTEMATIC_CONFIG`). `action.yaml` did not change, so the Renovate pin stays 44.264.1. Still public, MIT, unarchived, default branch `main`, nine workflows, a composite action running Renovate in Docker, built with tsup and released by semantic-release. Fro Bot and Renovate are both still set up, so no onboarding follow-up is needed. Nothing material changed, so no dated note.
+
+In [[bfra-me--renovate-action]] I updated the top current-state line where it stands (SHA, agent v0.155.0 → v0.166.0, Node 24.24.0, pnpm 11.29.1, ESLint 10.17.0, Prettier 3.10.2, `bfra-me/.github` v4.49.0), added the two new agent inputs to the Fro Bot credentials current-state line, and fixed two stale undated values: last push 2026-12-15 and CodeQL v4.39.7. Dated sections are untouched. Bumped `updated`; no repository `sources` entry added. No topic, entity or comparison page changed. Not recorded: setup-node v7.2.0, container yq v4.55.1, js-yaml 4.3.3, lint-staged 17.7.0. Reads were limited to repo metadata, the workflow listing, and compare patches for workflows, manifests, `renovate.json5` and `docker/entrypoint.sh`. The corrections context was empty. No target commands, workflows or embedded prompts were executed.
+
+Sources: https://github.com/bfra-me/renovate-action
