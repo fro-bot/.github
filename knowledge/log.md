@@ -12047,3 +12047,36 @@ In [[marcusrbrown--panthea]] I corrected the top current-state line in place: th
 Reads were limited to repository metadata, the workflow listing, the compare commit list, the manifest and workflow patches, and `fro-bot.yaml` at HEAD. I did not read the lockfile diff, run results or issues. The corrections context was empty. No target commands, workflows or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/panthea
+
+## [2026-12-17 11:49] ingest | repo:fro-bot/systematic
+
+Surveyed fro-bot/systematic and updated the control-plane wiki.
+
+Surveyed fro-bot/systematic and updated the control-plane wiki.
+
+Repeat survey of fro-bot/systematic. `gh-pages` moved `b52d5d6` → `a29c30a`
+across 26 `fro-bot[bot]` deploy commits, two per release, from `v3.40.0` to
+`v3.44.0` (last push 2026-12-16). There was one material change. Starting with the `v3.41.3` deploy
+(`86b5b7f`, 2026-12-12), the root tree has no `index.json`,
+`.well-known/` or `components/`, and the `guides/ocx-registry/` route is
+gone. The repository no longer hosts the OCX component registry. Root entries
+went from 17 to 15. The previous deploy (`469c0d1`, `v3.41.2`) still had them. Route additions in the interval:
+`guides/native-orchestration/`, `guides/sketcher/`, and agent reference
+routes `councillor`, `designer`, `explorer`, `fixer`, `oracle`,
+`orchestrator` and `sketcher`. Public visibility, unarchived state, no license, `HTML`
+language, the `gh-pages` default branch and `node_id` are unchanged. There is still no `.github/` or
+committed workflow. The page already records the missing Fro Bot workflow, so
+no note was added.
+
+In [[fro-bot--systematic]] I added a dated 2026-12-17 section and a short
+current-state line near the top. I marked the three registry paths as absent in
+Contents, corrected the OCX Registry lead paragraph and the Overview last-push
+value in place, and bumped `updated`. I added no repository `sources` entry. Dated sections
+were left untouched. In [[opencode-plugins]] I added a dated update under
+Documentation Deployment, saying the registry was dropped in a patch rather than a major, plus
+one `sources` entry. Not checked: whether the registry moved upstream, and the
+live HTTP status of the old URL. Reads were limited to repository metadata, the branch list, the head
+commit, the compare commit list, the workflow list and recursive directory
+listings. The corrections context was empty.
+
+Sources: https://github.com/fro-bot/systematic
