@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-16
+updated: 2026-12-17
 sources:
+  - url: https://github.com/marcusrbrown/panthea/blob/2c202ae90abf02239f78d90eef41502fc65a8cd8/.github/workflows/fro-bot.yaml
+    sha: 2c202ae90abf02239f78d90eef41502fc65a8cd8
+    accessed: 2026-12-17
   - url: https://github.com/marcusrbrown/sparkle/blob/84c629c526cfa923daca588bfc77c19092a092ec/.github/workflows/fro-bot.yaml
     sha: 84c629c526cfa923daca588bfc77c19092a092ec
     accessed: 2026-12-16
@@ -1599,6 +1602,8 @@ does not establish live-run success or a complete credential-isolation proof.
 Source: [workflow directory at the surveyed SHA](https://github.com/marcusrbrown/panthea/tree/33bdaa227bc2bf95ed5141d0488674b92406c0dd/.github/workflows).
 
 _Update (2026-11-30, `363c910`):_ [[marcusrbrown--panthea]] joined the `isolate-agent` rollout (#288) and the trace-collector rollout (#302, `/marcusrbrown/v1/traces`), and the agent is now at **v0.158.0**. Unlike sparkle and metacogs, panthea had no caller-side git credential step to remove. The 2026-11-11 trust boundary above still stands: checkout does not persist credentials, `bun install` runs before the PAT step, and `trusted-head-sha` is passed. Those were the only `fro-bot.yaml` changes since `33bdaa2`. I did not read run results.
+
+_Update (2026-12-17, `2c202ae`):_ [[marcusrbrown--panthea]] now passes `systematic-config: ${{ vars.FRO_BOT_SYSTEMATIC_CONFIG }}` to the agent step (#320, by `marcusrbrown`), the same input sparkle added in #2314. The agent pin is **v0.165.0** (`c344418`). Renovate PR #329 is titled v0.164.1, but its diff pins the v0.165.0 SHA, so read the pinned SHA, not the PR title, when you record a version. `isolate-agent` and the trace endpoint are unchanged. I read the workflow file and compare patch only, not run results.
 
 The systematic repo's Fro Bot workflow includes TypeScript/Bun/Biome-specific PR review prompts (type safety, ESM conventions, zero-class convention, plugin API breaking changes, system prompt injection security). Its autoheal covers 4 categories: errored PRs, security, health & maintenance, developer experience.
 

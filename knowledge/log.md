@@ -12035,3 +12035,15 @@ Sources: https://github.com/fro-bot/.github/actions/runs/49955291973, https://gi
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@65f1a00d5417dd746264a2cbcfc047109491c166
+
+## [2026-12-17 11:46] ingest | repo:marcusrbrown/panthea
+
+Surveyed marcusrbrown/panthea and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/panthea. `main` moved `363c910` → `2c202ae` (committed 2026-12-12) across 6 commits: four `fro-bot/agent` bumps (#316, #322, #317, #329), the React 19.3.0 → 19.3.1 bump in client and Studio (#246, `@types/react` 19.3.3), and #320 (`marcusrbrown`), which passes `systematic-config` from `vars.FRO_BOT_SYSTEMATIC_CONFIG` to the agent step. The repo is still public, MIT, TypeScript and not archived, with default branch `main`, the same `node_id` and the same four workflows. Fro Bot and Renovate are both still set up, so no onboarding follow-up is needed. Tauri, JS API and CLI pins did not change. Nothing material changed, so I added no dated note.
+
+In [[marcusrbrown--panthea]] I corrected the top current-state line in place: the date and HEAD, the agent pin v0.158.0 (`8cf7e48`) → v0.165.0 (`c344418`), and a clause for the new `systematic-config` input. I bumped `updated` and added no repository `sources` entry. Dated sections and the survey-history table are untouched. In [[github-actions-ci]] I added a dated update under the panthea notes recording the `systematic-config` adoption (the same input as sparkle #2314). It also notes that Renovate PR #329 is titled v0.164.1 but pins the v0.165.0 SHA. I added one `sources` entry and bumped `updated`.
+
+Reads were limited to repository metadata, the workflow listing, the compare commit list, the manifest and workflow patches, and `fro-bot.yaml` at HEAD. I did not read the lockfile diff, run results or issues. The corrections context was empty. No target commands, workflows or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/panthea
