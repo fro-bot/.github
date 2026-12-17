@@ -12080,3 +12080,13 @@ commit, the compare commit list, the workflow list and recursive directory
 listings. The corrections context was empty.
 
 Sources: https://github.com/fro-bot/systematic
+
+## [2026-12-17 20:16] ingest | repo:marcusrbrown/nr
+
+Surveyed marcusrbrown/nr and updated the control-plane wiki.
+
+First survey of marcusrbrown/nr (`main` at `4fb9471`, 2026-12-17). Neon Rebellion is a public, MIT-licensed cyberpunk beat 'em up. It is C17 on the Cartwheel engine v0.15.1 with three.c, and builds native macOS arm64 apps and wasmcart `.wasc` carts from one CMake tree. GitHub labels it JavaScript because of its Node `.mjs` check harness. Art is CC-BY-4.0 and the Blender render script is GPL-3.0-or-later. Pins are hand-kept in `scripts/deps.lock` with sha256 checks. There is no `.github/` directory, so there is no CI, no Renovate config and no Fro Bot workflow. The page records the missing Fro Bot workflow for a separate draft PR, with a caveat that the build needs a macOS arm64 host.
+
+I created [[marcusrbrown--nr]]. No topic, entity or comparison page was changed, because nothing in the survey added durable cross-repo knowledge beyond that page. Reads were limited to repository metadata, the recursive tree, the head commit, `README.md`, `docs/README.md`, two `CMakeLists.txt` files and `scripts/deps.lock`. The corrections context was empty. No target commands were executed.
+
+Sources: https://github.com/marcusrbrown/nr
