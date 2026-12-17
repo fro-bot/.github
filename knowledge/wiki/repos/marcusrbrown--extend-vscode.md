@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/extend-vscode
 created: 2026-04-18
-updated: 2026-10-30
+updated: 2026-12-16
 sources:
   - url: https://github.com/marcusrbrown/extend-vscode
     sha: a4dcbbb175828a60855053d778fd21903a3d73d6
@@ -188,13 +188,13 @@ and [workflow directory](https://github.com/marcusrbrown/extend-vscode/tree/3c1d
 - **Purpose:** Reference extension + reusable toolkit for VS Code extension development
 - **Default branch:** `main`
 - **Created:** 2020-11-16
-- **Last push:** 2026-09-15T08:37:20Z (re-verified 2026-09-15; repo id `313368595`, `private: false`, not a fork, not archived)
+- **Last push:** 2026-12-15T08:28:18Z (re-verified 2026-12-16; repo id `313368595`, `private: false`, not a fork, not archived)
 - **Version:** 0.1.0 (pre-release, semantic-release configured — **still zero tags, zero GitHub releases** as of 2026-09-15. The earlier "never fired" gloss is superseded: `publish.yaml` has run **233 times** and succeeded end-to-end on three of them. See the 2026-09-15 delta.)
 - **License:** MIT
-- **Engine:** VS Code `^1.102.0` (unchanged across all seventeen surveys, while `@types/vscode` has advanced to **1.137.0** — see 2026-09-15 delta)
+- **Engine:** VS Code `^1.102.0` (unchanged across all seventeen surveys, while `@types/vscode` has advanced to **1.150.0** — see 2026-09-15 delta)
 - **Topics:** `vscode`, `vscode-extension`
 - **Package manager:** pnpm 10.34.5 (`packageManager` field; the fleet is on 11.x — extend-vscode remains the last pnpm-10 repo)
-- **Node target:** 24.21.0 (`.node-version`)
+- **Node target:** 24.24.0 (`.node-version`)
 - **Tree size:** **123 tracked blobs** + 33 directories at HEAD. Corrects the "156 tracked blobs" recorded 2026-08-31 and earlier — recomputing the *same* commit `2a3ec002` returns `{"blob": 123, "tree": 33}`, and 123 + 33 = 156. The prior figure counted directories as files; the byte-identical-tree conclusions it supported are unaffected.
 
 ## Architecture
