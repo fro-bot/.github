@@ -12128,3 +12128,13 @@ the current `renovate-changeset.yaml`. The corrections context was empty.
 Run: https://github.com/fro-bot/.github/actions/runs/50285161956
 
 Sources: https://github.com/bfra-me/works
+
+## [2026-12-18 11:27] ingest | repo:fro-bot/space-bus
+
+Surveyed fro-bot/space-bus and updated the control-plane wiki.
+
+Surveyed fro-bot/space-bus and updated the control-plane wiki.
+
+Repeat survey of fro-bot/space-bus. `main` moved `da4908eb` → `07f72140` (16 commits). The manifest went `0.18.0` → `0.18.1`, a patch release through Changesets (#359). Nothing in the window is material. The changes are pin bumps (agent `v0.159.0` → `v0.167.0`, `bfra-me/.github` `v4.44.0` → `v4.48.0`), a locked `cross-spawn` refresh for GHSA-w3gc-668g-rf8f (#333), and the release App token scoped to `contents` and `pull-requests` write (#327). `fro-bot.yaml` also gained a `systematic-config` input (#336), and the per-tier model fallback (#351) the page already records. There were also AGENTS.md module listings (#330, #334) and a stale-lock duplicate-spawn fix in discovery (#358). In [[fro-bot--space-bus]] I changed only the current-state values where they stand: HEAD, manifest version, agent pin and `bfra-me/.github` callers. I also bumped `updated`. No dated note was added. Default branch `main`, public visibility, unarchived state, TypeScript, the MIT license, the Bun/Changesets build and release path, and the Fro Bot and Renovate setup are unchanged. The page already lists the repository in `sources`, so none was added. The Fro Bot workflow is present, so no follow-up is needed. No topic, entity or comparison page changed. Reads were limited to repository metadata, the compare commit list and file list, `package.json`, the `.changeset/` listing and the workflow files. The corrections context was empty.
+
+Sources: https://github.com/fro-bot/space-bus
