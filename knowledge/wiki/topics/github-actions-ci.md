@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-17
+updated: 2026-12-18
 sources:
+  - url: https://github.com/bfra-me/works/blob/c88c7b53480b790906f2862d32361763cc89fb0c/.github/workflows/renovate-changeset.yaml
+    sha: c88c7b53480b790906f2862d32361763cc89fb0c
+    accessed: 2026-12-18
   - url: https://github.com/marcusrbrown/panthea/blob/2c202ae90abf02239f78d90eef41502fc65a8cd8/.github/workflows/fro-bot.yaml
     sha: 2c202ae90abf02239f78d90eef41502fc65a8cd8
     accessed: 2026-12-17
@@ -503,6 +506,12 @@ related:
 ---
 
 # GitHub Actions CI
+
+## A changeset bot that checks out the PR head belongs on `pull_request` (2026-12-18)
+
+[[bfra-me--works]] moved `renovate-changeset.yaml` from `pull_request_target` to `pull_request` in #5696 (2026-12-04). The job mints a GitHub App token, checks out `github.head_ref` with it, runs the local `pnpm-install` action and then `pnpx @scaleway/changesets-renovate`, and pushes the changeset commit. Under `pull_request_target` that is PR-head code running with the app's secrets, and the only gate was `github.actor` being `bfra-me[bot]` or `renovate[bot]`. Under `pull_request` a fork head gets no secrets anyway, and the new `if:` also adds `github.event.pull_request.head.repo.fork != true`. On `merge_group` and `workflow_dispatch` the `pull_request` payload is null, and `null != true` is true, so those paths are still admitted. That keeps the boolean-preserving behaviour described in [Boolean-preserving fork guards](#boolean-preserving-fork-guards-and-pre-agent-gates-2026-10-08). Renovate and bot branches live in the same repository, so they still get the token on `pull_request`. The general rule: a job that checks out and runs the PR head should use `pull_request`, and save `pull_request_target` for jobs that never execute head code. I read the workflow file and its diff only. I did not read the PR body or watch a run.
+
+Sources: [renovate-changeset.yaml @c88c7b53](https://github.com/bfra-me/works/blob/c88c7b53480b790906f2862d32361763cc89fb0c/.github/workflows/renovate-changeset.yaml).
 
 ## A `workflow_run` success gate also admits pull request runs (2026-12-12)
 

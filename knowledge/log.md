@@ -12090,3 +12090,41 @@ First survey of marcusrbrown/nr (`main` at `4fb9471`, 2026-12-17). Neon Rebellio
 I created [[marcusrbrown--nr]]. No topic, entity or comparison page was changed, because nothing in the survey added durable cross-repo knowledge beyond that page. Reads were limited to repository metadata, the recursive tree, the head commit, `README.md`, `docs/README.md`, two `CMakeLists.txt` files and `scripts/deps.lock`. The corrections context was empty. No target commands were executed.
 
 Sources: https://github.com/marcusrbrown/nr
+
+## [2026-12-18 11:27] ingest | repo:bfra-me/works
+
+Surveyed bfra-me/works and updated the control-plane wiki.
+
+Surveyed bfra-me/works and updated the control-plane wiki.
+
+Repeat survey of bfra-me/works at public `main`
+`c88c7b53480b790906f2862d32361763cc89fb0c` (82 commits since `1cc5666`).
+Nothing material changed: still public, unarchived, MIT-licensed TypeScript on
+`main`, pnpm with Changesets releases, and `node_id` unchanged. Fro Bot is
+still set up (pin v0.158.1 → v0.167.1; the step also gained the trace inputs and
+`systematic-config`) and Renovate is still set up, so no onboarding note was
+needed. Still 13 YAML workflows plus one Markdown examples file. Package
+versions did not move: there was no publish in the range.
+
+Versions moved: pnpm 12.24.0 → 12.29.0, ESLint 10.16.0 → 10.17.0, Prettier
+3.10.1 → 3.10.3, Node 24.23.0 → 24.24.0, `@changesets/cli` 3.1.0 → 3.2.0,
+`changesets/action` v2.1.2 → v2.2.0, and bfra-me/.github v4.44.0 → v4.50.0 on
+the Renovate and org-dispatch callers and the `internal.json5` preset
+(settings sync still v4.16.0). `pnpm-workspace.yaml` gained a `cross-spawn`
+override and raised the `handlebars` floor to 4.7.10. One CI hardening change:
+`renovate-changeset.yaml` moved from `pull_request_target` to
+`pull_request` with a fork-head guard (#5696). I judged it not material,
+because releases still run through Changesets the same way.
+
+Changes: in [[bfra-me--works]] I updated the current-state line near the top
+in place and added one sentence for the trigger change, and bumped `updated`.
+I added no dated note and no `sources` entry, and left the dated sections
+alone. In [[github-actions-ci]] I added a dated section on keeping a changeset
+bot that runs PR-head code on `pull_request`, plus one `sources` entry. Reads
+were limited to repository metadata, the head commit, the compare file list,
+manifest and workflow patches in the range, the workflow directory listing and
+the current `renovate-changeset.yaml`. The corrections context was empty.
+
+Run: https://github.com/fro-bot/.github/actions/runs/50285161956
+
+Sources: https://github.com/bfra-me/works

@@ -2,7 +2,7 @@
 type: repo
 title: bfra-me/works
 created: 2026-05-20
-updated: 2026-12-01
+updated: 2026-12-18
 sources:
   - url: https://github.com/bfra-me/works
     sha: c4513522011cf0cc0adaef695381b4761157ce43
@@ -77,13 +77,16 @@ node_id: MDEwOlJlcG9zaXRvcnkzMDc1NzM1OTE=
 
 # bfra-me/works
 
-Current state (2026-12-01, `1cc5666`): root pins **pnpm 12.24.0**, **Vitest
-5.1.2**, **ESLint 10.16.0** and **Prettier 3.10.1**, and Fro Bot is pinned at
-**v0.158.1**. Renovate, org-dispatch and the `internal.json5` preset are on
-[[bfra-me--github]] **v4.44.0**. Package versions moved: `create` 0.8.4,
+Current state (2026-12-18, `c88c7b5`): root pins **pnpm 12.29.0**, **Vitest
+5.1.2**, **ESLint 10.17.0** and **Prettier 3.10.3**, `.node-version` is
+**24.24.0**, and Fro Bot is pinned at **v0.167.1**. Renovate, org-dispatch and
+the `internal.json5` preset are on [[bfra-me--github]] **v4.50.0**. Package
+versions moved: `create` 0.8.4,
 `doc-sync` 0.1.15, `eslint-config` 0.54.1, `prettier-config` 0.16.14,
-`workspace-analyzer` 0.2.14; the other four are unchanged. Everything else in
-the 2026-10-31 section below still holds.
+`workspace-analyzer` 0.2.14; the other four are unchanged.
+`renovate-changeset.yaml` now triggers on `pull_request`, not
+`pull_request_target`, and skips fork heads (#5696, 2026-12-04).
+Everything else in the 2026-10-31 section below still holds.
 
 ## 2026-10-31 — manifest contracts and validation boundaries
 
