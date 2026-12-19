@@ -2,7 +2,7 @@
 type: repo
 title: fro-bot/systematic
 created: 2026-05-07
-updated: 2026-11-17
+updated: 2026-12-17
 node_id: R_kgDORLx6ew
 sources:
   - url: https://github.com/fro-bot/systematic
@@ -77,6 +77,41 @@ related:
 Documentation deployment target for [[marcusrbrown--systematic]]. Hosts the Starlight/Astro docs site for `@fro.bot/systematic` at **https://fro.bot/systematic/**.
 
 As of 2026-11-17, `gh-pages` is at `be80aa18ede7a1f95ef7bdeb8b8c84f42dd13748` (commit message: deploy from `marcusrbrown/systematic@v3.35.0`). Compared with the 2026-11-02 listing, the only directory changes are additions: `guides/cross-project-connections/`, `reference/agents/connections-researcher/`, `reference/skills/ce-connect/`, and the `components/agent-connections-researcher/` and `components/ce-connect/` subtrees. Nothing was removed.
+
+Current state (2026-12-17, `gh-pages` at `a29c30a`, deploy of `v3.44.0`): the OCX registry paths (`index.json`, `.well-known/`, `components/`) are no longer in the deployed tree. 15 root entries remain. See the 2026-12-17 section below.
+
+## 2026-12-17 — OCX registry paths removed from the deploy
+
+The repository is still public and unarchived, with no license, `HTML` language and the same `node_id`. It still defaults to `gh-pages`, now at
+`a29c30a2012d0fc4227ec9797d4282dac82562af` (deploy of `marcusrbrown/systematic@v3.44.0`, 2026-12-16). There are 26 commits since the last surveyed head, `b52d5d6`. All are `fro-bot[bot]` "Deploy docs" commits, two per release, from `v3.40.0` to `v3.44.0`. The two-commits-per-release pattern was already present from `v3.33.1` onward, so it is not new.
+
+**Material change.** The deploy for `v3.41.3`
+([`86b5b7f`](https://github.com/fro-bot/systematic/tree/86b5b7f7c6fd566e31fc2250961edc22e8d74b49),
+2026-12-12T00:44:49Z) is the first commit whose root tree has no `index.json`,
+no `.well-known/` and no `components/`. The previous commit,
+[`469c0d1`](https://github.com/fro-bot/systematic/tree/469c0d1819b20ec3df40dd4e6c74eed7bd8ff59f)
+(`v3.41.2`), still had all three. The same deploy dropped the
+`guides/ocx-registry/` route. No other route changed in that commit. Root entries went from 17 to
+15 (`index.json` is a file and the other two are directories). So this
+repository no longer hosts the OCX component registry that the sections below
+describe. It now holds the docs site and the `schemas/{latest,v3}` tree.
+The removal arrived in a patch release, not a major.
+
+Between `b52d5d6` and `a29c30a` the listings also show additions:
+`guides/native-orchestration/`, `guides/sketcher/`, and agent reference routes
+`councillor`, `designer`, `explorer`, `fixer`, `oracle`, `orchestrator` and
+`sketcher`. At `a29c30a` there are 46 `reference/agents/` directories,
+34 `reference/skills/` directories and 17 `guides/` directories.
+
+Only paths and commit metadata were read. Whether the registry moved to
+another host, or was retired upstream, was not checked. That needs a
+source-side pass at [[marcusrbrown--systematic]]. Live HTTP status of the old
+`/systematic/index.json` URL was not probed. There is still no `.github/`
+directory and no committed workflow. Only the two GitHub-synthesized dynamic
+workflows (Dependency Graph, pages-build-deployment) exist.
+
+Sources: [current output tree](https://github.com/fro-bot/systematic/tree/a29c30a2012d0fc4227ec9797d4282dac82562af),
+[last tree with the registry](https://github.com/fro-bot/systematic/tree/469c0d1819b20ec3df40dd4e6c74eed7bd8ff59f).
 
 ## Published route additions, not a measured registry expansion (2026-11-02)
 
@@ -258,7 +293,7 @@ Open, falsifiable, for the next source-side pass at [[marcusrbrown--systematic]]
 | --------------- | ---------------------------------------------------- |
 | Created         | 2026-02-09                                           |
 | Repo id         | `1153202811` (`node_id` `R_kgDORLx6ew`)              |
-| Last push       | **2026-09-19T02:32:37Z — same day as the 2026-09-19 survey** (prior: 2026-08-25T08:00:31Z, which sat 10 days stale at the 2026-09-04 survey) |
+| Last push       | 2026-12-16T05:59:55Z (checked 2026-12-17). Earlier: **2026-09-19T02:32:37Z — same day as the 2026-09-19 survey** (prior: 2026-08-25T08:00:31Z, which sat 10 days stale at the 2026-09-04 survey) |
 | Default branch  | `gh-pages`                                           |
 | Language        | HTML (static build output)                           |
 | License         | None specified                                       |
@@ -293,22 +328,22 @@ The `gh-pages` branch contains the built Starlight/Astro static site:
 - `404.html` — Starlight not-found page (added 2026-05-22 survey)
 - `favicon.svg` — Site favicon (new since the 2026-05-22 survey)
 - `_astro/` — Bundled CSS, JS, and image assets
-- `components/` — OCX component pages (one per agent/skill)
+- `components/` — OCX component pages (one per agent/skill); absent since the `v3.41.3` deploy (2026-12-12)
 - `getting-started/` — Getting started guides
 - `guides/` — Philosophy, main loop, agent install, conversion guides
 - `privacy/` — Privacy policy page (`privacy/index.html`, new since the 2026-05-22 survey)
 - `reference/` — Generated reference pages for skills and agents
 - `schemas/` — Hosted JSON Schemas for the user config file (added 2026-05-22 survey)
 - `pagefind/` — Client-side search index
-- `.well-known/ocx.json` — OCX registry pointer (`{"version":1,"registry":"/systematic/index.json"}`)
-- `index.json` — OCX component registry for `ocx` CLI installation
+- `.well-known/ocx.json` — OCX registry pointer (`{"version":1,"registry":"/systematic/index.json"}`); absent since the `v3.41.3` deploy (2026-12-12)
+- `index.json` — OCX component registry for `ocx` CLI installation; absent since the `v3.41.3` deploy (2026-12-12)
 - `og-image.png` — Open Graph share image
 - `.nojekyll` — Disables Jekyll processing
 - `sitemap-index.xml`, `sitemap-0.xml` — Sitemap for search engines
 
 ## OCX Registry
 
-The `.well-known/ocx.json` file points to the OCX component registry at `/systematic/index.json`. This enables the `ocx` CLI to discover and install individual skills and agents from the documentation site URL. The registry uses V2 schema (since `@fro.bot/systematic` v2.6.0).
+Since the `v3.41.3` deploy (`86b5b7f`, 2026-12-12) the deployed tree has no `.well-known/ocx.json`, `index.json` or `components/`, so this repository no longer hosts the registry. Until then, the `.well-known/ocx.json` file pointed to the OCX component registry at `/systematic/index.json`. This enabled the `ocx` CLI to discover and install individual skills and agents from the documentation site URL. The registry uses V2 schema (since `@fro.bot/systematic` v2.6.0).
 
 ### 2026-09-19 survey — v3.15.0 → v3.18.10; the catalog moved (73 → 74) and the mirror invariant became a race
 

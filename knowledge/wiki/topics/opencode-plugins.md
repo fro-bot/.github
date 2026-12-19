@@ -2,8 +2,11 @@
 type: topic
 title: OpenCode Plugin Development
 created: 2026-04-23
-updated: 2026-12-12
+updated: 2026-12-17
 sources:
+  - url: https://github.com/fro-bot/systematic/tree/86b5b7f7c6fd566e31fc2250961edc22e8d74b49
+    sha: 86b5b7f7c6fd566e31fc2250961edc22e8d74b49
+    accessed: 2026-12-17
   - url: https://github.com/marcusrbrown/opencode-copilot-delegate/blob/1e3fc23c1a1d19ce2e5a3bba515a9e99abc20781/scripts/opencode-host-pins.json
     sha: 1e3fc23c1a1d19ce2e5a3bba515a9e99abc20781
     accessed: 2026-12-12
@@ -638,6 +641,8 @@ Both plugins document the divergence inline with cross-references to each other'
 ## Documentation Deployment
 
 [[marcusrbrown--systematic]] deploys its Starlight/Astro docs site to a separate repo ([[fro-bot--systematic]]) rather than using the source repo's GitHub Pages. The docs site at **fro.bot/systematic/** also serves the OCX component registry (`.well-known/ocx.json` → `/systematic/index.json`), enabling `ocx` CLI to install individual skills and agents by URL. See [[github-pages]] for the cross-repo deploy pattern.
+
+**Update 2026-12-17 ([[fro-bot--systematic]] survey):** the sentence above no longer describes the deployed tree. Starting with the `v3.41.3` deploy (`86b5b7f`, 2026-12-12), `gh-pages` has no `index.json`, `.well-known/ocx.json` or `components/`, and the `guides/ocx-registry/` route is gone. The docs site and `schemas/{latest,v3}` remain. The registry was dropped in a patch release, not at a major. That runs against the earlier reading below that the catalog changes only at majors: a consumer contract can disappear in a patch. This survey did not check whether the registry moved to another host upstream.
 
 As of the 2026-05-22 [[fro-bot--systematic]] survey, the same docs site is now the canonical host for the user config JSON Schema:
 
