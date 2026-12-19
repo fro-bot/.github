@@ -12148,3 +12148,13 @@ Repeat survey of marcusrbrown/gpt. `main` moved `b00c2695` → `1bc9ac0a` (47 co
 Run: https://github.com/fro-bot/.github/actions/runs/50478234507
 
 Sources: https://github.com/marcusrbrown/gpt
+
+## [2026-12-19 10:53] ingest | repo:marcusrbrown/marcusrbrown.com
+
+Surveyed marcusrbrown/marcusrbrown.com and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/marcusrbrown.com. `main` moved `52aea5b0` → `3202a610` (19 commits, all Renovate except #656 and #665). Nothing in the window is material. Default branch `main`, public visibility, unarchived state, the pnpm/Vite build, the Pages deploy, the Fro Bot and Renovate setup and the MIT declaration are unchanged. The changes are pin bumps (agent `v0.160.0` → `v0.167.1`, pnpm `11.29.0` → `11.29.1`, `bfra-me/.github` `v4.45.0` → `v4.50.0`, override pins `brace-expansion` 5.1.4 and `postcss` 8.5.35), plus two caller changes in `fro-bot.yaml`: a `systematic-config` input (#656) and S3 session backup with a queued session-store concurrency group and a 45-minute job timeout (#665). The same window replaced the comment-trigger fork preflight's `.head.repo.fork // "unknown"` check with a `full_name` comparison, which retires the jq `//` admission defect recorded on 2026-11-01.
+
+Changes: in [[marcusrbrown--marcusrbrown-com]] I updated the current-state line in place (HEAD, agent pin, pnpm, `bfra-me/.github`), added two sentences there for the S3/Systematic caller inputs and the preflight fix, and bumped `updated`. I added no dated note and no `sources` entry, and left the dated sections alone. The Fro Bot workflow is present, so no follow-up draft is needed. No topic, entity or comparison page changed: [[github-actions-ci]] already covers the queued session-store pattern. Reads were limited to repository metadata, the compare commit and file lists, `package.json`, `pnpm-workspace.yaml`, `.github/renovate.json5` and the changed workflow files. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/marcusrbrown.com
