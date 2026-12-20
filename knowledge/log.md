@@ -12158,3 +12158,13 @@ Repeat survey of marcusrbrown/marcusrbrown.com. `main` moved `52aea5b0` → `320
 Changes: in [[marcusrbrown--marcusrbrown-com]] I updated the current-state line in place (HEAD, agent pin, pnpm, `bfra-me/.github`), added two sentences there for the S3/Systematic caller inputs and the preflight fix, and bumped `updated`. I added no dated note and no `sources` entry, and left the dated sections alone. The Fro Bot workflow is present, so no follow-up draft is needed. No topic, entity or comparison page changed: [[github-actions-ci]] already covers the queued session-store pattern. Reads were limited to repository metadata, the compare commit and file lists, `package.json`, `pnpm-workspace.yaml`, `.github/renovate.json5` and the changed workflow files. The corrections context was empty.
 
 Sources: https://github.com/marcusrbrown/marcusrbrown.com
+
+## [2026-12-20 10:55] ingest | repo:marcusrbrown/Presentations
+
+Surveyed marcusrbrown/Presentations and updated the control-plane wiki.
+
+Surveyed marcusrbrown/Presentations and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/Presentations. `main` moved `eff36650` → `0d04e2d3` (last push 2026-12-17) across 7 `mrbro-bot[bot]` commits. Five bump `bfra-me/.github` from v4.46.0 to v4.50.0 (#113–#117, now `ca14273e`) in `renovate.yaml` and `update-repo-settings.yaml`. Two bump `actions/upload-pages-artifact` to v5.0.1 (#118 digest, #119 version) in `ci.yaml`. Only those three workflow files changed. Nothing material changed: default branch `main`, public, not archived, Shell, no license, still a deck archive with the same Yarn/CRA plus Bun/Slidev build and Pages deploy in `ci.yaml`. Renovate is still set up and Fro Bot is still absent. The tree is still 53 entries and 42 blobs. In [[marcusrbrown--presentations]] I changed the two structure-table rows where they stand (both reusable callers v4.45.0 → v4.50.0) and bumped `updated`. I added no dated note and no `sources` entry, and left the dated sections alone. The page already records the missing Fro Bot workflow, so I added no note. No topic, entity or comparison page changed. Reads were limited to repository metadata, the root and workflow directory listings, the recursive tree counts, the compare commit and file lists, and the three workflow files. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/Presentations
