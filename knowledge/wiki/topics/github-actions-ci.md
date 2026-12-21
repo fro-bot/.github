@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-18
+updated: 2026-12-21
 sources:
+  - url: https://github.com/fro-bot/.github/blob/65f1a00d5417dd746264a2cbcfc047109491c166/.github/renovate.json5
+    sha: 65f1a00d5417dd746264a2cbcfc047109491c166
+    accessed: 2026-12-21
   - url: https://github.com/bfra-me/works/blob/c88c7b53480b790906f2862d32361763cc89fb0c/.github/workflows/renovate-changeset.yaml
     sha: c88c7b53480b790906f2862d32361763cc89fb0c
     accessed: 2026-12-18
@@ -1983,6 +1986,12 @@ Two aggravating factors observed together, and they compound:
 Practical checks: (1) audit override *floors* against current advisories on a schedule, not just the resolved tree — a satisfied floor and a safe floor are different questions; (2) prefer scoping the key when a package's latest major is far ahead of the patched line (`nanoid@3: '>=3.3.18'`, following the `ajv@8:` precedent — an unscoped `nanoid: '>=3.3.18'` admits `6.0.1` and breaks the `postcss`/`vite` chain); (3) if a patch-disable rule exists, qualify it with `matchDatasources` so it cannot silently own the fix path for a different ecosystem.
 
 Corollary observed the same day, and it generalizes past this repo: the four security PRs that established this pattern in `bfra-me/*` were **green and unmerged for 78–79 days**. Stale floors here, a 103-day-old upstream patch, and four idle verified security PRs are one condition sampled four ways — **remediation is being authored faster than it is being landed**. Detection that never merges is an elaborate way of writing things down. Related in kind to [[marcusrbrown--marcusrbrown-com]]'s "merge gates sorted by authorship, not quality" (2026-09-01): both describe a fleet whose bottleneck is the merge path, not the diagnosis.
+
+### A Floor Failure on `main` Also Fails Every Renovate Artifact Update (2026-12-21)
+
+A follow-on to the section above, from the `fro-bot/.github` control plane at `65f1a00`. Its `.github/renovate.json5` sets `postUpgradeTasks` to run `bun run bootstrap` and then `bun run fix` in branch mode, and `package.json` defines `fix` as `bun run lint --fix`, where `lint` chains `check:md-links`, `check:override-floors`, `check:solutions-examples` and ESLint. So when an override floor is insufficient on `main` (in December 2026, `vite` 8.3.4 against GHSA-p4f5-76q4-ffq7), the gate fails twice on each Renovate PR: once as the `Lint` check run, and once inside Renovate's own post-upgrade step, which shows up as a failing `renovate/artifacts` legacy status. Renovate PRs [#4574](https://github.com/fro-bot/.github/pull/4574) and [#4575](https://github.com/fro-bot/.github/pull/4575) carried both failures while the floor fix [#4572](https://github.com/fro-bot/.github/pull/4572) waited for review.
+
+The practical reading: a red `renovate/artifacts` status on every open Renovate PR at once usually points at `main`, not at the individual updates. Pushing to the Renovate branch does not help, because Renovate rewrites it. Merge the floor fix first; the artifact status can then need a Renovate rebase before it clears.
 
 ### A Title-Matched Rolling Issue Is a Public Write Surface (2026-09-03)
 

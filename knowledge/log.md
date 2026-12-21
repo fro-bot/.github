@@ -12180,3 +12180,15 @@ Repeat survey of marcusrbrown/ha-config. `main` moved `243b9109` → `33c8593d` 
 In [[marcusrbrown--ha-config]] I updated the top current-state line (HEAD, `bfra-me/.github` pin, gitlink, `esphome` declaration) and changed in place the "Last push" line, the Prettier version in the CI jobs list and the post-upgrade command, and the Python deps line. I also bumped `updated`. No dated note was added and no dated section was touched. The page already lists the repository in `sources`, so none was added. Fro Bot is still absent, and the page already says so. No topic, entity or comparison page changed. Reads were limited to repository metadata, the compare commit and file lists with their patches, the workflow directory listing, the recursive tree listing, `requirements.txt` and `ci.yaml`. The corrections context was empty.
 
 Sources: https://github.com/marcusrbrown/ha-config
+
+## [2026-12-21 05:42] manual-edit | topics/github-actions-ci
+
+Daily Observe pass staged one remediation learning after checking it against repository state. Added the dated subsection "A Floor Failure on `main` Also Fails Every Renovate Artifact Update (2026-12-21)" to [[github-actions-ci]]: in fro-bot/.github, Renovate's `postUpgradeTasks` run `bun run bootstrap` and `bun run fix`, and `fix` runs `lint --fix`, which includes `check:override-floors`, so an insufficient floor on `main` fails both the `Lint` check and the `renovate/artifacts` status on every Renovate PR. Confirmed from `.github/renovate.json5` and `package.json` at `65f1a00` and the failing statuses on #4574 and #4575. Bumped `updated` and added the config file to `sources`.
+
+Sources: https://github.com/fro-bot/.github/blob/65f1a00d5417dd746264a2cbcfc047109491c166/.github/renovate.json5, https://github.com/fro-bot/.github/blob/65f1a00d5417dd746264a2cbcfc047109491c166/package.json, https://github.com/fro-bot/.github/pull/4574, https://github.com/fro-bot/.github/pull/4575
+
+## [2026-12-21 05:50] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@65f1a00d5417dd746264a2cbcfc047109491c166
