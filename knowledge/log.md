@@ -12192,3 +12192,13 @@ Sources: https://github.com/fro-bot/.github/blob/65f1a00d5417dd746264a2cbcfc0471
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@65f1a00d5417dd746264a2cbcfc047109491c166
+
+## [2026-12-21 13:07] ingest | repo:marcusrbrown/infra
+
+Surveyed marcusrbrown/infra and updated the control-plane wiki.
+
+Surveyed marcusrbrown/infra and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/infra. `main` moved `c3a9ea65` → `3ce53ed7` (135 commits: 67 Marcus R. Brown, 61 `mrbro-bot[bot]`, 7 Fro Bot). Two changes are material. First, deploys now read their inputs from the OpenBao secret store. The deploy jobs for umami, broker, cliproxy, dashboard, traces, vpn, gateway and keeweb log in with their own GitHub ID token through `infra ci exec` (#2350, #2355, #2361, #2377). The vault's own deploy still uses GitHub secrets, and a new `vault-backup.yaml` is gated off until `VAULT_DEPLOY_ENABLED` is `true`. Second, `fro-bot.yaml` merged its `fro-bot-content`/`fro-bot-storage` jobs into one `fro-bot` job on the S3 session store (#2372). That job has no Environment and no `id-token`. Default branch `main`, public, not archived, TypeScript/Bun, MIT, Renovate and Fro Bot are unchanged. In [[marcusrbrown--infra]] I updated the current-state line in place (date and SHA, one Fro Bot job at agent v0.167.1, CLI 0.30.12 → 0.36.2, store-fed deploys). I also added one dated 2026-12-21 section and bumped `updated`. I added no `sources` entry. The workflow count stays 30, now including `vault-backup.yaml`. Fro Bot is present, so no follow-up draft is needed. In [[github-actions-ci]] I added a dated note to the two-job-split comparison saying infra has since merged back to one job. Reads were limited to repository metadata, the root, `apps/`, `packages/` and workflow directory listings, the compare and commit lists, the README, the root and CLI manifests, and the `fro-bot`, `ci`, `vault-backup`, `deploy-gateway`, `deploy-keeweb`, `deploy-umami` and `deploy-vault` workflows. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/infra
