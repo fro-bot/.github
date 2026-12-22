@@ -3,7 +3,7 @@ type: repo
 title: marcusrbrown/gpt
 node_id: R_kgDOK0Z5CA
 created: 2026-04-18
-updated: 2026-12-03
+updated: 2026-12-19
 sources:
   - url: https://github.com/marcusrbrown/gpt
     sha: 383b8cdafa8bb9911147028fce6e524c2739db93
@@ -88,14 +88,14 @@ Local-first, privacy-focused GPT creation and management platform. Mirrors core 
 - **Default branch:** `main`
 - **Created:** 2023-12-01
 - **Repo id / node_id:** `726038792` / `R_kgDOK0Z5CA`
-- **Last push:** 2026-12-03 (HEAD commit `b00c2695`, `ci(fro-bot): review pull requests opened by the fro-bot user (#3054)`); prior 2026-11-17 `69e1e245`, 2026-09-19 `9a2b6e14`, 2026-09-03 `556bc73`
-- **Fro Bot pin:** `fro-bot/agent` **v0.159.0** (SHA `c1e055a1`) as of 2026-12-03; `output-mode` still `branch-pr` for the daily pass, `working-dir` otherwise
+- **Last push:** 2026-12-18 (HEAD commit `1bc9ac0a`, `chore(deps): update actions/create-github-app-token action to v3.5.0 (#3119)`); prior 2026-12-03 `b00c2695`, 2026-11-17 `69e1e245`, 2026-09-19 `9a2b6e14`, 2026-09-03 `556bc73`
+- **Fro Bot pin:** `fro-bot/agent` **v0.167.1** (SHA `d2a51a03`) as of 2026-12-19; `output-mode` still `branch-pr` for the daily pass, `working-dir` otherwise
 - **Homepage:** https://gpt.mrbro.dev (GitHub Pages)
 - **License:** MIT
 - **Topics:** `chatgpt`, `gpt`, `gpt-4`, `nlp`, `transformers`
 - **Size / tree:** ~13.1 MB, **342 blobs / 66 trees** (2026-09-20) — byte-for-byte the same blob/tree counts as 2026-09-03 and 2026-08-08
-- **Node.js:** 24.23.0 (`.tool-versions`) as of 2026-12-03 — the 24.18.0 freeze explained in the 2026-09-20 section (blocked Renovate PR #2662) no longer holds
-- **Package manager:** pnpm 11.29.0 (was 11.9.0) — major cutover from 10.34.4 landed 2026-07 (PR #2620); `pnpm-workspace.yaml` carries `overrides`, `allowBuilds`, `minimumReleaseAgeExclude`, and pnpm settings previously inlined in `package.json`. Last modified `d43258e`, **2026-11-19**
+- **Node.js:** 24.24.0 (`.tool-versions`) as of 2026-12-19 — the 24.18.0 freeze explained in the 2026-09-20 section (blocked Renovate PR #2662) no longer holds
+- **Package manager:** pnpm 11.29.1 (was 11.9.0) — major cutover from 10.34.4 landed 2026-07 (PR #2620); `pnpm-workspace.yaml` carries `overrides`, `allowBuilds`, `minimumReleaseAgeExclude`, and pnpm settings previously inlined in `package.json`. Last modified `d43258e`, **2026-11-19**
 - **Counts (2026-09-20):** 1 star, 0 forks, `open_issues_count` 38 = **23 issues + 15 PRs** — the identical queue to 2026-09-03, same numbers, same members (see the measurement correction below)
 
 ## 2026-11-03 bounded source recheck
@@ -590,7 +590,7 @@ Vite build injects a CSP `<meta>` tag restricting:
 
 ## Developer Tooling
 
-- **Renovate:** Extends `marcusrbrown/renovate-config#5.2.4` (bumped from `#5.2.3`) — crossed the v4 → v5 boundary on 2026-05-13 (PR #2435). Groups LangChain.js monorepo packages. Automerges unstable minor updates of `lucide-react` (monthly) and select LangChain/TailwindCSS packages via `bfra-me/renovate-config:automerge.json5#5.2.3`. Post-upgrade runs bootstrap, fix, and build. Package overrides — pinning `fast-uri>=3.1.2`, `langsmith>=0.6.0`, `path-to-regexp>=8.4.0` — now live under `overrides:` in `pnpm-workspace.yaml` (moved out of `package.json`'s `pnpm.overrides` as part of the pnpm v11 cutover). `rebaseWhen: 'behind-base-branch'`; `postUpgradeTasks` runs `pnpm run bootstrap`, `pnpm run fix`, `pnpm run build` in `branch` execution mode — which is what made the Renovate branches fail the accessibility gate and drew the autoheal onto them in the first place. **Update (2026-09-20):** the preset is pinned at `#5.2.4` because `marcusrbrown/renovate-config` is itself inside blocked PR #2662; `renovate.yaml` calls `bfra-me/.github` at **v4.16.34** for the same reason. Dashboard #279 currently carries `Pending Approval` (16 gated majors incl. pnpm v12, TypeScript v7, Vitest v5, `openai` v7, `lucide-react` v1), `PR Edited (Blocked)` (#2440/#2662/#2320), `PR Closed (Blocked)` (HeroUI v3 via closed #2129, separate from open #2165), and an `Abandoned Dependencies` list of four.
+- **Renovate:** Extends `marcusrbrown/renovate-config#5.2.17` as of 2026-12-19 (was `#5.2.4`, bumped from `#5.2.3`) — crossed the v4 → v5 boundary on 2026-05-13 (PR #2435). Groups LangChain.js monorepo packages. Automerges unstable minor updates of `lucide-react` (monthly) and select LangChain/TailwindCSS packages via `bfra-me/renovate-config:automerge.json5#5.2.3`. Post-upgrade runs bootstrap, fix, and build. Package overrides — pinning `fast-uri>=3.1.2`, `langsmith>=0.6.0`, `path-to-regexp>=8.4.0` — now live under `overrides:` in `pnpm-workspace.yaml` (moved out of `package.json`'s `pnpm.overrides` as part of the pnpm v11 cutover). `rebaseWhen: 'behind-base-branch'`; `postUpgradeTasks` runs `pnpm run bootstrap`, `pnpm run fix`, `pnpm run build` in `branch` execution mode — which is what made the Renovate branches fail the accessibility gate and drew the autoheal onto them in the first place. **Update (2026-09-20):** the preset is pinned at `#5.2.4` because `marcusrbrown/renovate-config` is itself inside blocked PR #2662; `renovate.yaml` calls `bfra-me/.github` at **v4.16.34** for the same reason. Dashboard #279 currently carries `Pending Approval` (16 gated majors incl. pnpm v12, TypeScript v7, Vitest v5, `openai` v7, `lucide-react` v1), `PR Edited (Blocked)` (#2440/#2662/#2320), `PR Closed (Blocked)` (HeroUI v3 via closed #2129, separate from open #2165), and an `Abandoned Dependencies` list of four.
 - **Probot Settings:** Extends `fro-bot/.github:common-settings.yaml` for repository configuration sync.
 - **Git Hooks:** `simple-git-hooks` with `lint-staged` running ESLint with auto-fix on staged files.
 - **AGENTS.md hierarchy:** Root AGENTS.md plus directory-level guides in `src/`, `tests/`, `scripts/`, `notebooks/`, `docs/`, `.github/`, `RFCs/`, `.ai/`. Comprehensive conventions for AI-assisted development.

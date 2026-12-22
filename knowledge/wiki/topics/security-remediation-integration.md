@@ -2,8 +2,15 @@
 type: topic
 title: Security remediation integration and evidence boundaries
 created: 2026-09-30
-updated: 2026-12-01
+updated: 2026-12-17
 sources:
+  - url: https://github.com/fro-bot/.github/actions/runs/49955291973
+    sha: 65f1a00d5417dd746264a2cbcfc047109491c166
+    accessed: 2026-12-17
+  - url: https://github.com/fro-bot/.github/pull/4571
+    accessed: 2026-12-17
+  - url: https://github.com/advisories/GHSA-p4f5-76q4-ffq7
+    accessed: 2026-12-17
   - url: https://github.com/fro-bot/.github/blob/b0788f1ffd3b08784f2053a06d9c58fbbde44770/bunfig.toml
     sha: b0788f1ffd3b08784f2053a06d9c58fbbde44770
     accessed: 2026-12-01
@@ -121,3 +128,10 @@ A code-scanning "high" from Scorecard is therefore not evidence of a high adviso
 fro-bot/.github's `bunfig.toml` (at [`b0788f1`](https://github.com/fro-bot/.github/blob/b0788f1ffd3b08784f2053a06d9c58fbbde44770/bunfig.toml)) sets `minimumReleaseAge = 259200`, three days, and exempts only the three `@bfra.me` config packages. The GitHub Advisory Database published cross-spawn [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) (critical; vulnerable `>=7.0.0 <7.1.0`, first patched 7.1.0) at 2026-12-01 02:58 UTC. The npm registry dates cross-spawn 7.1.0 to 2026-11-28 18:48 UTC, so the only fixed release was still inside the age window when the advisory appeared. From then on `check-override-floors` failed `Lint` on the advisory ([run 46625348113](https://github.com/fro-bot/.github/actions/runs/46625348113), on the `data` promotion PR), while the `main` CI run from 04:04 UTC, before the advisory reached the audit data, had passed on the same commit.
 
 So a critical advisory can leave the floor gate red with no compliant fix for up to three days: the override that would clear it names a version the installer refuses until it ages past the floor. The window closes on its own at the release's publish time plus three days. Adding the package to `minimumReleaseAgeExcludes`, or accepting the advisory in `accepted-advisories.json`, would turn the gate green sooner, but each weakens a guardrail to do it. The remediation pass deferred the floor until the release aged in, and every PR's `Lint`, the data promotion included, stays red meanwhile. The same advisory opened Dependabot alerts in several other public repositories on the same day.
+
+## 2026-12-17 — a red floor gate also stops the data promotion's self-merge
+
+The `Merge Data Branch` run of 2026-12-17 01:58 UTC ([run 49955291973](https://github.com/fro-bot/.github/actions/runs/49955291973), on `main` at `65f1a00`) ended with `promotion-self-merge: CHECK_FAILED`. Its promotion PR, [#4571](https://github.com/fro-bot/.github/pull/4571), changes only `knowledge/` and `metadata/` files, yet its `Lint` job failed: `check-override-floors` flagged vite, installed in the critical advisory [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)'s vulnerable range `>=8.3.0 <8.3.7`, because `main`'s `vite` override floor was still `>=8.3.3`.
+
+The floor gate audits the standing dependency graph, not the PR's diff, so a high or critical advisory that reaches `main` turns every PR's `Lint` red, the App-only `data` promotion included, and the self-merge refuses to merge on a failed check. Nothing on `data` can clear it. The fix is an override-floor change on `main` (here a PR raising the vite floor to `>=8.3.7`), after which `data` picks up `main` on the next promotion run. This is the same mechanism as the 2026-12-01 cross-spawn case above, with the promotion stop now observed directly.
+
