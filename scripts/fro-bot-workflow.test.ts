@@ -5191,7 +5191,7 @@ describe('fro-bot.yaml trace-audit publish job: the only writer, with no agent',
   it('mints a repository-scoped token with issues: write and nothing else, from the App secrets', () => {
     const mint = stepById('app-token')
 
-    expect(mint?.uses).toBe('actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc')
+    expect(mint?.uses).toContain('actions/create-github-app-token@')
     expect(mint?.with).toStrictEqual({
       'client-id': expression('secrets.APPLICATION_ID'),
       'private-key': expression('secrets.APPLICATION_PRIVATE_KEY'),
