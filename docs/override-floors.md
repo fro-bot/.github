@@ -1,6 +1,6 @@
 # Override Floors
 
-The root `package.json` `overrides` map pins 16 floors. This file records the rationale for the eight that have one: brace-expansion, cross-spawn, fast-uri, katex, qs, source-map-js, undici and zod. It also describes `accepted-advisories.json`, the reviewed exception list for an advisory that has no fixed version. The list is empty.
+The root `package.json` `overrides` map pins 16 floors. This file records the rationale for the nine that have one: brace-expansion, cross-spawn, fast-uri, katex, qs, source-map-js, undici, vite and zod. It also describes `accepted-advisories.json`, the reviewed exception list for an advisory that has no fixed version. The list is empty.
 
 ## `brace-expansion`
 
@@ -55,6 +55,14 @@ GHSA-w293-vg96-wgc3, GHSA-vp8m-p9jh-q5pm, and GHSA-rfgv-xxqx-mfg5 affect <8.10.2
 The floor is >=8.12.2 for [GHSA-xjj6-f33q-929c](https://github.com/advisories/GHSA-xjj6-f33q-929c) (high): excessive content encodings can trigger an unhandled error and denial of service. The affected 8.x range is >=8.0.0 <8.12.2; 8.12.2 is the first patched 8.x release.
 
 Remove this floor only when all parent ranges exclude the affected versions.
+
+## `vite`
+
+[GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) (critical; `bun audit` id 1253290): a network-exposed development server permits remote code execution. The affected 8.x ranges are >=8.0.0 <8.1.7, >=8.2.0 <8.2.5 and >=8.3.0 <8.3.7; 8.3.7 is the first patched 8.3.x release. Earlier floors (8.0.16, 8.3.3) covered GHSA-fx2h-pf6j-xcff, GHSA-v6wh-96g9-6wx3 and GHSA-587h-7wmj-h5pm.
+
+The installed copy is a dev-only peer of `vitest` (`^6.4.0 || ^7.0.0 || ^8.0.0`), so no parent range excludes the affected versions and the floor is the only way to move it. The repository never starts a Vite dev server; the floor keeps the audit gate green and the tree clean.
+
+Remove this floor when the `vitest` release in use requires `vite >=8.3.7`.
 
 ## `zod@4`
 

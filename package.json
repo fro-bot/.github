@@ -54,7 +54,7 @@
     "qs": ">=6.16.1",
     "source-map-js": ">=1.2.2",
     "undici": ">=8.12.2",
-    "vite": ">=8.3.3",
+    "vite": ">=8.3.7",
     "yaml": ">=2.8.3",
     "zod@4": ">=4.6.6"
   },
@@ -81,7 +81,7 @@
     "typescript": "6.0.3",
     "vitest": "5.1.0"
   },
-  "packageManager": "bun@1.4.3",
+  "packageManager": "bun@1.5.0",
   "trustedDependencies": [
     "esbuild",
     "unrs-resolver"
