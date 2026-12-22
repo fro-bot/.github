@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/systematic
 created: 2026-04-24
-updated: 2026-12-07
+updated: 2026-12-22
 sources:
   - url: https://github.com/marcusrbrown/systematic
     sha: d0df601e3ea5f165f1c039a16c24adc7a7de0729
@@ -97,9 +97,17 @@ Compound-engineering workflow system for AI coding harnesses. Published to npm a
 
 **As of v3 this is no longer "an OpenCode plugin."** It is a single content source with three shipped harness adapters (OpenCode, Pi, Claude Code) and three documented portability targets. Everything below the 2026-09-05 section that says "OpenCode plugin" is v2-era framing retained for history.
 
-Current state (verified 2026-12-06 at `0f93e346`): the README and listing agree on **34 skills / 44 agents** (the README now mentions "an orchestrator and five role agents on OpenCode"); the v2 peer and README floor are `@opencode/plugin >=2.2.5`, and setup/OCX still writes the v1 `plugin` key only. There are **14 workflow files**, and Release Gate names **13 required checks**, now including `Fro Bot approval backstop`. Fro Bot runs through the local composite action pinned to `fro-bot/agent` **v0.162.0**.
+Current state (verified 2026-12-22 at `39f75be4`): the README and listing agree on **34 skills / 45 agents** (the README mentions "an orchestrator and five role agents on OpenCode" and `sketcher`, an opt-in minimal primary agent for OpenCode v2); the v2 peer and README floor are `@opencode/plugin >=2.4.2`, and `systematic setup --harness opencode` still writes the v1 `plugin` key only. The OCX registry is gone (see the 2026-12-22 note). There are **14 workflow files**, and Release Gate names **12 required checks**, including `Fro Bot approval backstop` and no longer `Registry`. Fro Bot runs through the local composite action pinned to `fro-bot/agent` **v0.167.1**.
 
 `connect.yaml` is now a `workflow_call` reusable workflow; the daily `41 5 * * *` schedule and dispatch live in the wrapper `connect-scheduled.yaml`, which passes a trace endpoint at `traces.fro.bot` (the 2026-11-13 note below describes the earlier single-file shape).
+
+## 2026-12-22 — OCX distribution removed, CI on Node 26, sessions in S3
+
+Three material changes between `d0df601e` and [`39f75be4`](https://github.com/marcusrbrown/systematic/commit/39f75be4384a4485d66acfd767bc72f5bf95169c):
+
+- **OCX is no longer a distribution path.** #1685 stopped requiring the `Registry` check, and #1688 (merged 2026-12-11, shipped in `v3.41.3`) removed OCX and the oh-my-opencode profile. The `registry/` directory, `build-registry.ts`, `generate-registry.ts`, the four `registry:*` scripts, the `Registry` job in `main.yaml` and the registry build and copy steps in `docs.yaml` are all absent. This is the source-side cause of the missing registry paths seen in [[fro-bot--systematic]] on 2026-12-17: the registry was retired, and nothing in the README, manifest or workflows names a new host. Descriptions of the registry in the older sections below are history.
+- **CI and release jobs run on Node 26** instead of 24 (#1766). The `Test` job now runs two tiers, `tests/unit` and then `tests/process`, which holds the tests that start processes (#1711, #1714; script `test:process`). The package's `engines.node` floor is still `>=20.11`.
+- **Fro Bot keeps its sessions in S3** (#1702). The agent step sets `s3-backup: "true"`, with the static access key passed only to that step. A job-level concurrency group, `fro-bot-action-session-store` (`queue: max`, no cancellation), runs the repository's agent jobs one at a time. The workflow-level group still keeps the per-issue ordering.
 
 ## 2026-12-07 — skipped events get their own concurrency group (oversight note)
 
@@ -992,7 +1000,7 @@ Systematic diverges from the `@bfra.me/*` shared config ecosystem used by most M
 | Test       | `bun:test`                  | Vitest                               |
 | Build      | `bun build` (splitting)     | tsup / Vite / native TS              |
 
-This divergence is deliberate — the plugin targets Bun as OpenCode's native runtime and uses Biome for unified lint+format. The `package.json` still requires `node >= 18` for compatibility (e.g., the CI build verification step uses Node.js to confirm the plugin loads outside Bun).
+This divergence is deliberate — the plugin targets Bun as OpenCode's native runtime and uses Biome for unified lint+format. The `package.json` still requires `node >= 20.11` for compatibility (e.g., the CI build verification step uses Node.js to confirm the plugin loads outside Bun).
 
 ## CI/CD
 
@@ -1000,12 +1008,12 @@ This divergence is deliberate — the plugin targets Bun as OpenCode's native ru
 
 | Workflow                  | Purpose                                              | Trigger                          |
 | ------------------------- | ---------------------------------------------------- | -------------------------------- |
-| **Main**                  | Build, typecheck, lint, test, registry validate, docs build, release | PR, push to main, dispatch |
+| **Main**                  | Build, typecheck, lint, test, docs build, release | PR, push to main, dispatch |
 | **Fro Bot**               | PR review + weekly maintenance + daily autohealing in a single workflow with three operating modes routed via an inline PROMPT ternary | PR, issue, comment, discussion_comment, schedule (Mon 09:00 UTC review; daily 03:30 UTC autoheal), workflow_call, workflow_dispatch (mode: review/maintenance/autoheal) |
 | **Renovate**              | Dependency updates via reusable workflow              | Issue/PR edits, push, workflow_run, dispatch |
 | **CodeQL**                | Security vulnerability analysis                      | PR, push, schedule               |
 | **Scorecard**             | OpenSSF supply-chain security                        | Push to main, schedule           |
-| **Docs**                  | Documentation site build/deploy                      | PR, push                         |
+| **Docs**                  | Documentation site build/deploy                      | Published release, dispatch with a tag |
 | **Copilot Setup Steps**   | Copilot coding agent environment bootstrap           | PR                               |
 | **Update Repo Settings**  | Probot settings sync                                 | Push, schedule, dispatch         |
 
@@ -1021,7 +1029,7 @@ Semantic-release with conventional commits. Notable release rules:
 
 ### Branch Protection
 
-Required status checks: Build, Docs Build, Fro Bot, Typecheck, Lint, Test, Registry, Release, CodeQL Analyze (typescript), Renovate. Linear history enforced. Admin enforcement on.
+Required status checks: Build, Docs Build, Fro Bot, Typecheck, Lint, Test, Release, CodeQL Analyze (typescript), Renovate. Linear history enforced. Admin enforcement on.
 
 ## Fro Bot Integration
 
