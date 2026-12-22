@@ -2,8 +2,11 @@
 type: topic
 title: OpenCode Plugin Development
 created: 2026-04-23
-updated: 2026-12-17
+updated: 2026-12-22
 sources:
+  - url: https://github.com/marcusrbrown/systematic
+    sha: 39f75be4384a4485d66acfd767bc72f5bf95169c
+    accessed: 2026-12-22
   - url: https://github.com/fro-bot/systematic/tree/86b5b7f7c6fd566e31fc2250961edc22e8d74b49
     sha: 86b5b7f7c6fd566e31fc2250961edc22e8d74b49
     accessed: 2026-12-17
@@ -471,7 +474,7 @@ Rather than registering one tool per skill, systematic registers a single `syste
 | Config merging | Discover bundled assets (skills/agents) and merge into OpenCode config via config hook | [[marcusrbrown--systematic]] |
 | System prompt injection | Inject bootstrap content into system prompts via `system.transform` hook | [[marcusrbrown--systematic]] |
 | Skill tool | Single tool with dynamic skill loading (avoids tool namespace pollution) | [[marcusrbrown--systematic]] |
-| OCX registry | Component-level distribution via ocx CLI with named profiles (V2 schema since v2.6.0) | [[marcusrbrown--systematic]] |
+| OCX registry | Component-level distribution via ocx CLI with named profiles (V2 schema since v2.6.0); removed upstream in v3.41.3 (2026-12-11) | [[marcusrbrown--systematic]] |
 | Factory deduplication | Singleton guard preventing duplicate plugin registration across multiple opencode.json sources | [[marcusrbrown--systematic]] |
 | Content integrity gate | CI-enforced validation that all skill/agent sub-files are properly imported and shipped | [[marcusrbrown--systematic]] |
 | Removed-name disable-list tolerance | Disable lists (`disabled_skills`/`disabled_agents`) accept names that were once bundled but later removed; load-time silently drops them with a warning instead of failing validation. A content-integrity gate enforces removed ∩ bundled = ∅. Prevents a later upstream cleanup from bricking configs that had disabled the removed item (systematic v2.32.0, #534) | [[marcusrbrown--systematic]] |
@@ -643,6 +646,8 @@ Both plugins document the divergence inline with cross-references to each other'
 [[marcusrbrown--systematic]] deploys its Starlight/Astro docs site to a separate repo ([[fro-bot--systematic]]) rather than using the source repo's GitHub Pages. The docs site at **fro.bot/systematic/** also serves the OCX component registry (`.well-known/ocx.json` → `/systematic/index.json`), enabling `ocx` CLI to install individual skills and agents by URL. See [[github-pages]] for the cross-repo deploy pattern.
 
 **Update 2026-12-17 ([[fro-bot--systematic]] survey):** the sentence above no longer describes the deployed tree. Starting with the `v3.41.3` deploy (`86b5b7f`, 2026-12-12), `gh-pages` has no `index.json`, `.well-known/ocx.json` or `components/`, and the `guides/ocx-registry/` route is gone. The docs site and `schemas/{latest,v3}` remain. The registry was dropped in a patch release, not at a major. That runs against the earlier reading below that the catalog changes only at majors: a consumer contract can disappear in a patch. This survey did not check whether the registry moved to another host upstream.
+
+**Update 2026-12-22 ([[marcusrbrown--systematic]] survey):** the registry was retired, not moved. #1688 removed OCX from the source repository, including the `registry/` tree, its build and drift scripts and its CI job. The README, manifest and workflows at `39f75be4` name no new host. Systematic now installs only through its harness paths and `npx skills`.
 
 As of the 2026-05-22 [[fro-bot--systematic]] survey, the same docs site is now the canonical host for the user config JSON Schema:
 

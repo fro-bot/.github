@@ -12226,3 +12226,13 @@ Surveyed marcusrbrown/sio-tools and updated the control-plane wiki.
 Repeat survey of marcusrbrown/sio-tools, minutes after the first. PR #1 merged at 04:17 UTC on 2026-12-22, while the first survey was being written, so that entry's account of `main` is out of date. `main` moved `b0c4506` → `fbcff3e` in one commit, and its tree is identical to the PR branch at `473e952` that the first survey read. This is material: `main` now has the macOS CLI, the Heltec firmware, hardware-free CI, the MIT license, Renovate and the Fro Bot workflow. In [[marcusrbrown--sio-tools]] I changed the merge-status statements in place and added one dated note. The `sources` entries and the dated survey scope section are unchanged. Fro Bot is present, so no follow-up draft is needed. No topic, entity or comparison page changed. Reads were limited to repository metadata, branch, PR, commit and tree listings, and the root README. The corrections context was empty.
 
 Sources: https://github.com/marcusrbrown/sio-tools
+
+## [2026-12-22 12:48] ingest | repo:marcusrbrown/systematic
+
+Surveyed marcusrbrown/systematic and updated the control-plane wiki.
+
+Surveyed marcusrbrown/systematic and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/systematic. `main` moved `d0df601e` → `39f75be4` (115 commits), and the latest release is `v3.45.0`. Three changes are material. OCX distribution was removed in `v3.41.3` (#1685, #1688), along with the `Registry` job and required check. CI and release jobs moved from Node 24 to Node 26, and the `Test` job gained a `tests/process` tier. Fro Bot now keeps its sessions in S3 and runs its agent jobs one at a time. Default branch `main`, public, not archived, TypeScript/Bun, MIT, semantic-release behind Release Gate, and Renovate are unchanged. In [[marcusrbrown--systematic]] I updated the current-state line in place (44 → 45 agents, v2 floor 2.2.5 → 2.4.2, 13 → 12 required checks, agent v0.162.0 → v0.167.1), corrected four stale lines (the Main and Docs workflow rows, the required-check list, the Node floor), added one dated note and bumped `updated`. I added no `sources` entry. In [[opencode-plugins]] I answered the question left open on 2026-12-17: the registry was retired, not moved. Fro Bot is present, so no follow-up draft is needed. Reads were limited to repository metadata, directory and tree listings, commit lists, the README, `package.json`, the workflow files and the local `fro-bot-agent` action. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/systematic
