@@ -2,9 +2,12 @@
 type: repo
 title: marcusrbrown/infra
 created: 2026-04-18
-updated: 2026-12-08
+updated: 2026-12-21
 node_id: R_kgDOR4g8TA
 sources:
+  - url: https://github.com/marcusrbrown/infra
+    sha: af4d4c476156053791d337f190f7575430fb4421
+    accessed: 2026-12-16
   - url: https://github.com/marcusrbrown/infra
     sha: a1e172c20ceef518b2932ec6f1864b3403acb7a1
     accessed: 2026-12-08
@@ -114,7 +117,26 @@ related:
 
 Bun workspace monorepo for Marcus R. Brown's personal infrastructure. Hosts KeeWeb deploy automation, the CLIProxyAPI proxy (routes Fro Bot agents to Claude via the Claude Code OAuth subscription), the [[fro-bot--agent]] Discord gateway deployment, self-hosted Umami analytics, the [[fro-bot--dashboard]] operator dashboard deploy, a WireGuard VPN egress box on AWS Lightsail, an OIDC-authenticated credential broker (short-lived off-runner cliproxy keys for the harness pipeline), an AWS S3 durable-storage provisioner for `fro-bot/agent` session state (OIDC → STS, per-repo least-privilege IAM roles), and an operational CLI with MCP bridge.
 
-Current state (2026-12-05, `c3a9ea6`): eleven app directories (adds `apps/traces` and `apps/vault`), two packages, 30 workflows; both `fro-bot.yaml` jobs pin agent **v0.161.1**; CLI manifest **0.30.12**; CI pins Bun 1.4.5. Still public, MIT, default branch `main`, Bun + TypeScript, Renovate present.
+Current state (2026-12-21, `3ce53ed`): eleven app directories (adds `apps/traces` and `apps/vault`), two packages, 30 workflows; `fro-bot.yaml` runs one agent job pinned to agent **v0.167.1**; CLI manifest **0.36.2**; CI pins Bun 1.4.5. Every per-app deploy except the vault's own reads its inputs from the vault secret store. Still public, MIT, default branch `main`, Bun + TypeScript, Renovate present.
+
+## 2026-12-21 — Deploys read from the secret store; Fro Bot runs as one job
+
+Two material changes landed between 2026-12-05 and 2026-12-21 (`main` at `3ce53ed7`).
+
+- **Deploy inputs come from the store.** The deploy job for umami (#2350, 2026-12-16), broker, cliproxy, dashboard, traces and vpn (#2355), gateway (#2361, 2026-12-17) and keeweb (#2377, 2026-12-19) now gets `id-token: write`. It logs in to the OpenBao store at `vault.fro.bot` with its own GitHub ID token, and `infra ci exec --app <app>` passes the inputs to the deploy script. The README says each app's GitHub Environment keeps only the approval gate. Its old Environment secrets are leftovers kept for a revert and deleted after the first store deploy passes. `deploy-vault.yaml` still takes its inputs from GitHub secrets. The store now has per-app `ci-<app>` roles under `apps/vault/config/roles/`. A new `vault-backup.yaml` (daily at 04:47 UTC) takes volume snapshots, prunes them after 8 days and runs an alert job. Its header says it is not deployed yet: the backup exits green while `VAULT_DEPLOY_ENABLED` is not `true`. The daily Fro Bot prompt now checks each deploy log for `ci exec: logged in to the store as role <app>` and reports a deploy that lacks it as "not from the store".
+- **Fro Bot is one job.** #2372 (2026-12-17) replaced the 2026-09-06 `fro-bot-content`/`fro-bot-storage` split with one `fro-bot` job. That job handles the daily pass and every reactive event, so an `@fro-bot` mention can continue a PR-review session from the S3 store. Runs are serialized through the `fro-bot-action-session-store` concurrency group with `queue: max`. The job declares no Environment and no `id-token`. The agent step takes `FRO_BOT_S3_ACCESS_KEY_ID`/`SECRET_ACCESS_KEY` secrets with `isolate-agent: 'true'` and `s3-sse-encryption: AES256`. Egress is `block` for schedule/dispatch and `audit` for reactive events. The dated sections below that describe two jobs, the `fro-bot-storage` environment and AWS OIDC record the earlier layout. Fro Bot and Renovate are both still set up.
+
+Sources: README, `.github/workflows/{fro-bot,deploy-gateway,deploy-keeweb,deploy-umami,deploy-vault,vault-backup}.yaml` and the root and CLI manifests at `3ce53ed7`, plus the `fro-bot.yaml` commit history.
+
+## 2026-12-16 — Gateway promoted to agent v0.167.0
+
+Starting on 2026-11-25, `apps/gateway/upstream.json` stayed on `fro-bot/agent` **v0.148.0**. On 2026-12-16, PR #2362 (merge `af4d4c47`, 09:55 UTC) moved it to **v0.167.0**. That skipped every release from v0.149.0 to v0.166.0. Renovate's ceiling for this file is now `allowedVersions: '<0.168.0'`.
+
+The `deploy.yaml` router run for that push, [49769128891](https://github.com/marcusrbrown/infra/actions/runs/49769128891), ran the gateway path itself: `build-images`, `scan-images`, `deploy-gateway` and `notify` all succeeded. The standalone `Deploy Gateway` workflow did not run; its latest run is still from 2026-12-11.
+
+A router `workflow_dispatch` at 10:29 UTC ([49775389636](https://github.com/marcusrbrown/infra/actions/runs/49775389636)) deployed dashboard **2026.12.2**. However, `apps/dashboard/docker-compose.yaml` on `main` still pins 2026.12.1 (`cb558061…`). The pinned file and the deployed build can therefore differ. To learn what is deployed, read the router runs.
+
+After both deploys, `https://dashboard.fro.bot/operator/health` reported `contractVersion` **1.16.0** (up from 1.15.0).
 
 ## 2026-12-08 — Trivy image scans now report findings
 
