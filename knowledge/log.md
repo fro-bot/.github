@@ -12236,3 +12236,17 @@ Surveyed marcusrbrown/systematic and updated the control-plane wiki.
 Repeat survey of marcusrbrown/systematic. `main` moved `d0df601e` → `39f75be4` (115 commits), and the latest release is `v3.45.0`. Three changes are material. OCX distribution was removed in `v3.41.3` (#1685, #1688), along with the `Registry` job and required check. CI and release jobs moved from Node 24 to Node 26, and the `Test` job gained a `tests/process` tier. Fro Bot now keeps its sessions in S3 and runs its agent jobs one at a time. Default branch `main`, public, not archived, TypeScript/Bun, MIT, semantic-release behind Release Gate, and Renovate are unchanged. In [[marcusrbrown--systematic]] I updated the current-state line in place (44 → 45 agents, v2 floor 2.2.5 → 2.4.2, 13 → 12 required checks, agent v0.162.0 → v0.167.1), corrected four stale lines (the Main and Docs workflow rows, the required-check list, the Node floor), added one dated note and bumped `updated`. I added no `sources` entry. In [[opencode-plugins]] I answered the question left open on 2026-12-17: the registry was retired, not moved. Fro Bot is present, so no follow-up draft is needed. Reads were limited to repository metadata, directory and tree listings, commit lists, the README, `package.json`, the workflow files and the local `fro-bot-agent` action. The corrections context was empty.
 
 Sources: https://github.com/marcusrbrown/systematic
+
+## [2026-12-22 12:49] ingest | repo:fro-bot/dashboard
+
+Surveyed fro-bot/dashboard and updated the control-plane wiki.
+
+Surveyed fro-bot/dashboard and updated the control-plane wiki.
+
+Repeat survey of fro-bot/dashboard. `main` moved `e060713a` → `fc4a431b` (42 commits). Default branch `main`, public, not archived, TypeScript, no license, Bun with Node >=24, and the same eight workflows. Fro Bot and Renovate are still set up, so no follow-up draft is needed.
+
+Material: `release.yaml` now dispatches infra's `deploy.yaml` router with `app=dashboard`, after the 2026.12.2 release published without queueing a deploy. `fro-bot.yaml` now keeps sessions in S3 behind one shared queue. In [[fro-bot--dashboard]] I added one dated 2026-12-22 note, which also covers the Workflow launch mode and operator contract 1.16.0, and bumped `updated`. I corrected current-state statements in place: the agent pin (v0.164.0 → v0.168.0), the dispatch target, and leftovers from before the Bun move and the wiki-writer removal (package manager, repo shape, language row, CI commands, setup action, the "writes nothing" purpose line and the release guard's merger wording). I added no `sources` entry there and left the dated sections alone. In [[github-actions-ci]] I added a dated note on the silent dispatch failure and one `sources` entry.
+
+Reads: repository metadata, the tree listing, the compare commit and file lists with patches for the manifest, workflows and contract README, the root README, `package.json`, the setup action, the `main`, `release`, `release-pending`, `fro-bot` and `renovate` workflows, the descriptions of #1022 and #1028, and Release run results. Contract 1.16.0 comes from the #1026 commit title, not from source. The corrections context was empty.
+
+Sources: https://github.com/fro-bot/dashboard

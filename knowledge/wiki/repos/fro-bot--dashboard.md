@@ -2,7 +2,7 @@
 type: repo
 title: fro-bot/dashboard
 created: 2026-06-15
-updated: 2026-12-08
+updated: 2026-12-22
 node_id: R_kgDOS6ys-g
 sources:
   - url: https://github.com/fro-bot/dashboard/blob/f1ca8fa6e437816a2b937bfc2747b08e51c0ca8f/docs/runbooks/dashboard-releases.md
@@ -235,13 +235,39 @@ releases are review-gated batches. `release.yaml` runs only on a push to
 check the guard no longer requires the App as merger. It no longer
 has a `workflow_dispatch` trigger or a source-path filter. Eight workflow files
 are present (`release-pending-review.yaml` is gone, checked 2026-12-08 at
-`e060713a`). `fro-bot.yaml` is at agent **v0.164.0** with `isolate-agent`; its
+`e060713a`). `fro-bot.yaml` is at agent **v0.168.0** with `isolate-agent`; its
 checkout sets `persist-credentials: false` for every trigger, which replaces the
 trigger-scoped expression described in the 2026-08-31 section below.
 
 Update (2026-12-06, `main` at `f1ca8fa6`): the review gate described above is
 gone. See the 2026-12-06 section below; the 2026-11-22 description is kept as
 history.
+
+## 2026-12-22 — releases dispatch infra's router; agent sessions go to S3
+
+`main` at `fc4a431b`, 42 commits after `e060713a`.
+
+- **Deploy dispatch.** `release.yaml` now starts [[marcusrbrown--infra]]'s
+  `deploy.yaml` with `app=dashboard`, `version` and `digest`
+  ([#1028](https://github.com/fro-bot/dashboard/pull/1028)). It used to start
+  `deploy-dashboard.yaml`, which lost its direct trigger in infra#2355. The
+  2026.12.2 release therefore published but queued no deploy: the dispatch got
+  HTTP 422, and because the step is best-effort the run stayed green with a
+  warning. The [2026.12.3 run](https://github.com/fro-bot/dashboard/actions/runs/50974735286)
+  is the first through the router and logged a successful dispatch. The
+  approval gate in infra is unchanged.
+- **Fro Bot.** `fro-bot.yaml` stores sessions in S3 (`s3-backup`, AES256) using
+  static AWS keys from repository secrets. Runs that pass the job guard share
+  one `fro-bot-action-session-store` queue (`queue: max`, no cancellation), so
+  they run one at a time. The job has a 45-minute timeout.
+- **Launch Run.** The operator can choose Gateway or Workflow
+  ([#1022](https://github.com/fro-bot/dashboard/pull/1022)). Workflow mode asks
+  the Gateway to start a GitHub Actions run that uses the target repository's
+  credentials and can open a pull request. The PR says the dashboard gains no
+  GitHub credentials of its own.
+- **Operator contract.** [#1026](https://github.com/fro-bot/dashboard/pull/1026)
+  adopts contract 1.16.0. The contract README now says to deploy the Gateway
+  first, then the dashboard: both stream readers require an exact version match.
 
 ## 2026-12-06 — release holds removed; a failed batch no longer blocks the next one
 
@@ -821,12 +847,12 @@ The **2026-09-26 limited re-survey** (HEAD `51c57fd`) confirms the seven-workflo
 | Created         | 2026-06-14                                                      |
 | Last push       | 2026-09-22 (survey 2026-09-23, HEAD `0c7489d`); 2026-09-08 (survey 2026-09-09, HEAD `a11f1b7`; prior `a7bbb79` @ 2026-08-08, `58f9634` @ 2026-07-23, `cb5190d` @ 2026-07-09, `5c631a5` @ 2026-06-26, `2504939` @ 2026-06-15) |
 | `node_id`       | `R_kgDOS6ys-g` (repo id `1269607674`)                            |
-| Language        | TypeScript (Node 24 native TS, **strip-only** for `src/`/`test/`/scripts/`wiki-writer/`, ESM) |
-| Repo shape      | **pnpm workspace as of 2026-09-09** — root app + one member, `packages: [wiki-writer]` |
-| Package manager | pnpm **11.27.0** @ 2026-09-23 (was 11.25.0 → 11.20.0 → 11.15.1 → 11.10.0 → 11.8.0 → 11.5.0) — note the `Dockerfile` still runs `corepack prepare pnpm@11.8.0` (see 2026-09-23 delta) |
+| Language        | TypeScript (Node 24 native TS, **strip-only** for the backend in `src/`, ESM) |
+| Repo shape      | Single root package, no workspaces (the `wiki-writer` member is gone) |
+| Package manager | Bun **1.5.0** (`packageManager`), lockfile `bun.lock` |
 | Node.js         | `>=24` (engines)                                                |
 | Backend build   | **None** — `src/` runs `.ts` directly via Node 24 strip-only execution |
-| Frontend build  | **Vite 8** — `web/` React SPA built with `pnpm build:web` (output `web/dist/` baked into image); `build:web:fixture` variant for the fixture harness |
+| Frontend build  | **Vite 8** — `web/` React SPA built with `bun run build:web` (output `web/dist/` baked into image); `build:web:fixture` variant for the fixture harness |
 | Backend framework | Hono ^4.7.11 + `@hono/node-server` **^2.0.0** (SSR shell + API + operator proxy) |
 | Frontend stack  | React 19.2.8 + react-dom, Tailwind CSS 4.3.3 (`@tailwindcss/vite`), Vite 8.2.0, `@vitejs/plugin-react-swc` 4.3.3, PWA via `vite-plugin-pwa` 1.3.0 + Workbox 7.4.1 |
 | Auth library    | **None as of 2026-09-09** — `arctic` dropped in PR #401 (`refactor(auth): replace arctic with direct GitHub OAuth calls`); `src/auth/oauth.ts` now issues the OAuth calls directly. Resolves the abandoned-dependency flag carried since 2026-07-23. |
@@ -843,7 +869,7 @@ The **2026-09-26 limited re-survey** (HEAD `51c57fd`) confirms the seven-workflo
 
 ## Purpose
 
-This is the read-only observability surface for Fro Bot's footprint. It authenticates a single operator (Marcus) via GitHub OAuth, enumerates the Fro Bot Agent App's installations, mints **read-only** installation tokens, and aggregates per-repo signals into a glanceable SSR page plus a JSON API. It writes nothing back to GitHub.
+This is the read-only observability surface for Fro Bot's footprint. It authenticates a single operator (Marcus) via GitHub OAuth, enumerates the Fro Bot Agent App's installations, mints **read-only** installation tokens, and aggregates per-repo signals into a glanceable SSR page plus a JSON API. By default it writes nothing back to GitHub; the one exception is the scoped wiki-write capability described in the 2026-10-25 section.
 
 ## Architecture
 
@@ -1025,22 +1051,22 @@ Triggered on PR to `main` + push to `main` + dispatch. `contents: read` only, `b
 
 | Job                 | Command                                     |
 | ------------------- | ------------------------------------------- |
-| Lint                | `pnpm lint`                                 |
-| Design Check        | `npx --yes impeccable@3.2.1 detect --json web/src` — fails on any UI anti-pattern unless a scoped ignore is added via `impeccable ignores add-value`; CI-pinned to `3.2.1` (an older major ignores `.impeccable/config.json` `ignoreValues`) (new 2026-06-26, pinned 2026-07-23) |
-| Check Types         | `pnpm check-types` (`tsc --noEmit` for both root + `web/tsconfig.json`) |
-| Test                | `pnpm build:web` then `pnpm test` (`vitest run`) — SPA built before tests |
+| Lint                | `bun run lint`                              |
+| Design Check        | `npx impeccable@4.13.16 detect --json web/src web/privacy.html` — fails on any primary UI anti-pattern unless a scoped ignore is added via `impeccable ignores add-value`; CI-pinned (an older major ignores `.impeccable/config.json` `ignoreValues`) (new 2026-06-26, pinned 2026-07-23) |
+| Check Types         | `bun run check-types` (`tsc --noEmit` for root, `web/` and `.opencode/`) |
+| Test                | `bun run build:web` then `bun run test` (`vitest run`, root and `web/`) — SPA built before tests |
 | Check Workflows     | `raven-actions/actionlint` (new 2026-06-26) |
 | Test Scripts Load   | `import()` each `src/**/*.ts` under Node strip-only |
 
-The composite `./.github/actions/setup` installs pnpm (`pnpm/action-setup`), Node 24 with pnpm cache (`actions/setup-node`), restores a month-scoped pnpm store cache, and runs `pnpm install --frozen-lockfile`.
+The composite `./.github/actions/setup` installs Bun (`oven-sh/setup-bun`) and Node 24 (`actions/setup-node`), restores a month-scoped Bun install cache, and runs `bun install --frozen-lockfile`.
 
 ### `release.yaml` (CalVer GHCR release + infra deploy dispatch, new 2026-06-26)
 
 Push-to-`main` path-filtered to `docs/releases/batch.md` only, with no dispatch trigger (as of 2026-11-22; see the 2026-11-22 section). `contents: read` default; `bash -Eeuo pipefail`. Four-job chain:
 
-1. **Release guard** — releases only a single-parent, notes-only commit that is the merge of a `fro-bot[bot]`-authored and -merged `release/pending` PR (as of 2026-11-22). The earlier `scripts/should-release.ts` changed-file plus `package.json` diff check no longer runs in the guard.
+1. **Release guard** — releases only a single-parent, notes-only commit that is the merge of a `fro-bot[bot]`-authored `release/pending` PR, whoever merged it. The earlier `scripts/should-release.ts` changed-file plus `package.json` diff check no longer runs in the guard.
 2. **Release** — mints a `fro-bot[bot]` App token (`actions/create-github-app-token`) so the tag + GitHub Release are authored by the App identity. Builds + pushes a **candidate** image to GHCR (`ci-<run>-<attempt>`), then **smoke-tests by digest**: host-port `/api/healthz` poll (catches `127.0.0.1`-bind regressions), sibling-container reachability by service name (catches a 127.0.0.1-only bind that would 502 behind Caddy), SPA `/manifest.webmanifest` served (confirms `web/dist/` baked in), and a **CSP header check** (`script-src 'self'` present). Computes a CalVer tag via `scripts/compute-release-tag.ts` (race-retried tag push), promotes the candidate digest to `<calver>` / `latest` / `sha-<short>` via `buildx imagetools` with digest-equality verification, and creates the GitHub Release with an appended Image block (tag + digest + source SHA). Failure cleanup deletes the tag + partial release.
-3. **Dispatch infra deploy** (`environment: release`, whole-job `continue-on-error`) — best-effort: validates the CalVer + sha256 digest, mints a **separate** short-lived token from an infra-dispatch App scoped to `marcusrbrown/infra` + `actions:write`, and `gh workflow run deploy-dashboard.yaml` in [[marcusrbrown--infra]] with `version` + `digest`. This only reaches infra's operator-approval gate — it cannot bypass it. Issue #112 tracks migrating this dispatch to a dedicated infra-only App; the dispatch key is `environment: release`-scoped as the primary mitigation.
+3. **Dispatch infra deploy** (`environment: release`, whole-job `continue-on-error`) — best-effort: validates the CalVer + sha256 digest, mints a **separate** short-lived token from an infra-dispatch App scoped to `marcusrbrown/infra` + `actions:write`, and `gh workflow run deploy.yaml` in [[marcusrbrown--infra]] with `app=dashboard`, `version` + `digest`. This only reaches infra's operator-approval gate — it cannot bypass it. Issue #112 tracks migrating this dispatch to a dedicated infra-only App; the dispatch key is `environment: release`-scoped as the primary mitigation.
 
 GHCR push uses `GITHUB_TOKEN` (App installation tokens can't push to GHCR); the App token is reserved for the identity-sensitive tag push + Release.
 

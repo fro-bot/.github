@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-21
+updated: 2026-12-22
 sources:
+  - url: https://github.com/fro-bot/dashboard/blob/fc4a431b08cd115696506f24e7fb9201f27a7802/.github/workflows/release.yaml
+    sha: fc4a431b08cd115696506f24e7fb9201f27a7802
+    accessed: 2026-12-22
   - url: https://github.com/fro-bot/.github/blob/65f1a00d5417dd746264a2cbcfc047109491c166/.github/renovate.json5
     sha: 65f1a00d5417dd746264a2cbcfc047109491c166
     accessed: 2026-12-21
@@ -1513,6 +1516,7 @@ Repos use `dorny/paths-filter` to scope CI runs to relevant file changes, reduci
 - Benefit: one app's deploy failure doesn't block the others; each workflow is independently triggerable
 - Validated at scale: as of 2026-05-27, infra has 3 per-app deploy workflows (`deploy-keeweb.yaml`, `deploy-cliproxy.yaml`, `deploy-gateway.yaml`) gated by a thin `deploy.yaml` orchestrator. The Discord gateway (`apps/gateway`, added #264) is the third app onboarded to this pattern
 - **Cross-repo build→deploy dispatch (observed 2026-06-26):** [[fro-bot--dashboard]]'s `release.yaml` extends this beyond a single repo — after publishing a CalVer GHCR image it best-effort `gh workflow run`s [[marcusrbrown--infra]]'s `deploy-dashboard.yaml` (passing `version` + `digest`) using a short-lived token from a dedicated infra-scoped GitHub App. The deploy job is `continue-on-error` for its whole scope, so a dispatch/secret gap warns without reddening a published release, and it only reaches infra's operator-approval gate (never bypasses it).
+  - _2026-12-22 update:_ the coupling broke silently once. infra removed the direct trigger from `deploy-dashboard.yaml`, so the dashboard's 2026.12.2 release got HTTP 422 on dispatch and queued no deploy, while the best-effort job stayed green with only a warning. The release now starts infra's router, `deploy.yaml`, with `app=dashboard` ([fro-bot/dashboard#1028](https://github.com/fro-bot/dashboard/pull/1028)). A workflow that another repository dispatches is an interface: check for outside callers before removing its `workflow_dispatch`, and do not read a green best-effort dispatch job as proof that a deploy was queued.
 
 ### CalVer GHCR Release with Digest-Promote + Smoke-Test
 
