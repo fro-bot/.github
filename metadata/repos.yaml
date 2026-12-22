@@ -481,3 +481,15 @@ repos:
     private: false
     node_id: R_kgDOVWOLCw
     database_id: 1432587019
+  - owner: marcusrbrown
+    name: sio-tools
+    added: 2026-12-22
+    onboarding_status: pending
+    last_survey_at: null
+    last_survey_status: null
+    has_fro_bot_workflow: false
+    has_renovate: false
+    discovery_channel: collab
+    next_survey_eligible_at: null
+    private: false
+    node_id: R_kgDOWbgWxw
