@@ -29,7 +29,7 @@ node_id: R_kgDOWbgWxw
 
 # marcusrbrown/sio-tools
 
-**sio-tools** reads PlayStation 1 and 2 controllers, either through a Dragon USB adapter on macOS or directly over the console's serial bus (SIO) with a Heltec WiFi LoRa 32 V3 board. As of 2026-12-22 the default branch holds only a short README. All code, CI and automation sit in the open pull request [#1](https://github.com/marcusrbrown/sio-tools/pull/1).
+**sio-tools** reads PlayStation 1 and 2 controllers, either through a Dragon USB adapter on macOS or directly over the console's serial bus (SIO) with a Heltec WiFi LoRa 32 V3 board. All code, CI and automation reached the default branch on 2026-12-22 through pull request [#1](https://github.com/marcusrbrown/sio-tools/pull/1).
 
 ## Overview
 
@@ -37,25 +37,25 @@ node_id: R_kgDOWbgWxw
 | --- | --- |
 | Visibility | Public, not archived, not a fork |
 | Default branch | `main` |
-| `main` HEAD | `b0c4506` (2026-12-19, `feat: add README.md as the initial commit`), the only commit |
-| Open work | PR #1, `feat/dragon-controller` at `473e952`, 10 commits, not a draft |
+| `main` HEAD | `fbcff3e` (2026-12-22, `feat: read PlayStation controllers on macOS and Heltec V3 (#1)`), the second commit |
+| Open work | No open pull requests. PR #1 merged as one commit |
 | Repository created | 2026-12-21 |
-| License on `main` | None. PR #1 adds an MIT `LICENSE` |
+| License on `main` | MIT (`LICENSE`) |
 | Releases, homepage, topics | None |
-| Fro Bot workflow on `main` | Missing; PR #1 adds one |
-| Renovate on `main` | Missing; PR #1 adds it |
+| Fro Bot workflow on `main` | Present (`.github/workflows/fro-bot.yaml`) |
+| Renovate on `main` | Present (`.github/renovate.json5` and `renovate.yaml`) |
 
-**Scope difference:** the README on `main` describes a tool for controllers *and memory cards* over USB. The PR #1 README says neither setup accesses memory cards. Treat memory card support as an original aim, not a feature.
+**Scope difference:** the initial README (`b0c4506`) described a tool for controllers *and memory cards* over USB. The current README says neither setup accesses memory cards. Treat memory card support as an original aim, not a feature.
 
 ## State of `main`
 
-The tree is one file, `README.md`. There is no source, manifest, `LICENSE` or `.github/` directory, so nothing builds and no workflow is defined.
+`main` at `fbcff3e` has the same tree as the PR #1 branch at `473e952`: the CLI source, the firmware, tests, docs, an MIT `LICENSE` and `.github/`.
 
-**Fro Bot workflow missing on `main`.** PR #1 already contains `.github/workflows/fro-bot.yaml`, so a separate draft PR would duplicate it. Propose one only if PR #1 closes unmerged or drops that file.
+**2026-12-22, PR #1 merged:** at 04:17 UTC `main` went from a README-only tree to the full project. The merge added the code, hardware-free CI, the MIT license, Renovate and the Fro Bot workflow. No follow-up draft PR for Fro Bot is needed.
 
-## Proposed in PR #1 (not merged)
+## What PR #1 added
 
-Everything in this section describes the branch at `473e952`. It may change before merge.
+This section was written from the branch at `473e952`, which merged unchanged.
 
 ### Two independent readers
 
@@ -106,7 +106,7 @@ Four workflows, with actions and reusable workflows pinned by SHA. See [[github-
 - **`fro-bot.yaml`** runs `fro-bot/agent` v0.167.1 with `isolate-agent: 'true'`. The `fro-bot` job handles issues, same-repository pull requests and `@fro-bot` comments from owners, members and collaborators; it skips fork pull requests. The `oversight` job runs daily at 03:30 UTC and on manual dispatch, and maintains a single report issue. The prompts forbid pushes and new PRs. Neither job passes session store inputs, matching the branch commit `ci: run Fro Bot without external session storage`.
 - **`renovate.yaml`** and **`update-repo-settings.yaml`** call the `bfra-me/.github` v4.51.0 reusable workflows ([[bfra-me--github]]).
 
-The branch also has `docs/logic-analyzer.md` and three bench notes under `docs/solutions/`: the Dragon HID to SIO motor mapping, tracing `NO PAD` to the CMD or ACK connection, and detecting incomplete logic analyzer captures.
+The repository also has `docs/logic-analyzer.md` and three bench notes under `docs/solutions/`: the Dragon HID to SIO motor mapping, tracing `NO PAD` to the CMD or ACK connection, and detecting incomplete logic analyzer captures.
 
 ## Survey scope (2026-12-22)
 

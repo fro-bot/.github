@@ -12218,3 +12218,11 @@ Surveyed marcusrbrown/sio-tools and updated the control-plane wiki.
 First survey of marcusrbrown/sio-tools. Created [[marcusrbrown--sio-tools]]. `main` at `b0c4506` holds only a two-line README: no code, license, workflows, Fro Bot or Renovate. The implementation is in open PR #1 (`feat/dragon-controller` at `473e952`, 10 commits), so the page keeps the state of `main` apart from what the PR proposes: a C11 macOS CLI for a Dragon USB adapter, Arduino firmware for a Heltec V3, an MIT license and four workflows. The page also notes that the README on `main` mentions memory cards while the PR README says they are not accessed. The Fro Bot workflow is missing on `main`, but PR #1 already adds `fro-bot.yaml`, so a separate draft PR is needed only if that PR closes unmerged or drops the file. No topic, entity or comparison page changed, because nothing in the PR has merged. Reads were limited to repository metadata, branch, PR, commit and tree listings, the READMEs and the workflow files. The corrections context was empty.
 
 Sources: https://github.com/marcusrbrown/sio-tools
+
+## [2026-12-22 04:22] ingest | repo:marcusrbrown/sio-tools
+
+Surveyed marcusrbrown/sio-tools and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/sio-tools, minutes after the first. PR #1 merged at 04:17 UTC on 2026-12-22, while the first survey was being written, so that entry's account of `main` is out of date. `main` moved `b0c4506` → `fbcff3e` in one commit, and its tree is identical to the PR branch at `473e952` that the first survey read. This is material: `main` now has the macOS CLI, the Heltec firmware, hardware-free CI, the MIT license, Renovate and the Fro Bot workflow. In [[marcusrbrown--sio-tools]] I changed the merge-status statements in place and added one dated note. The `sources` entries and the dated survey scope section are unchanged. Fro Bot is present, so no follow-up draft is needed. No topic, entity or comparison page changed. Reads were limited to repository metadata, branch, PR, commit and tree listings, and the root README. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/sio-tools
