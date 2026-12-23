@@ -471,7 +471,14 @@ describe('the committed trace-classes.json', () => {
     }
   })
 
-  it('points the agent-side classes at fro-bot/agent and leaves the other two unknown', () => {
+  it('sets the token-outlier limit above long reading sessions, so it flags a session resumed with a huge history', () => {
+    const parsed = JSON.parse(text) as {classes: {key: string; query: string}[]}
+    expect(parsed.classes.find(entry => entry.key === 'token-outlier')?.query).toBe(
+      '{ span.gen_ai.usage.input_tokens > 300000 }',
+    )
+  })
+
+  it('points the agent-side classes at fro-bot/agent and leaves missing-path unknown', () => {
     const parsed = JSON.parse(text) as {classes: {key: string; fix_home: string}[]}
     const homes = Object.fromEntries(parsed.classes.map(entry => [entry.key, entry.fix_home]))
     expect(homes).toEqual({
@@ -482,7 +489,7 @@ describe('the committed trace-classes.json', () => {
       'phase-failed-on-success': 'fro-bot/agent',
       'repeated-identical-call': 'fro-bot/agent',
       'missing-path': 'unknown',
-      'token-outlier': 'unknown',
+      'token-outlier': 'fro-bot/agent',
     })
   })
 })
