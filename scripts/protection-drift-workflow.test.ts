@@ -80,7 +80,7 @@ describe('protection-drift.yaml', () => {
   it('checks out the default branch, sets up, and runs the report with the workflow token', () => {
     expect(job.steps.map(step => step.name)).toEqual(['⤵ Checkout Branch', '📦 Setup', '🚨 Report protection drift'])
     expect(job.steps[0]?.uses?.startsWith('actions/checkout@')).toBe(true)
-    expect(job.steps[0]?.with).toBeUndefined()
+    expect(job.steps[0]?.with).toEqual({'persist-credentials': false})
     expect(job.steps[1]?.uses).toBe('./.github/actions/setup')
     expect(job.steps[2]?.run).toBe('bun scripts/protection-drift.ts')
     expect(job.steps[2]?.env).toEqual({GITHUB_TOKEN: `${expressionStart} github.token }}`})

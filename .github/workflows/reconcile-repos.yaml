@@ -50,6 +50,8 @@ jobs:
 
       - name: ⤵ Checkout Branch
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
 
       - name: 📦 Setup
         uses: ./.github/actions/setup
@@ -58,8 +60,8 @@ jobs:
       # branch, but the workflow's checkout pulls scripts from the default branch (`main`).
       # Overlay the authoritative `metadata/` tree from `data` so reconcile plans against
       # live state instead of whatever `main` last reflected.
-      # git authenticates via the credentials actions/checkout persisted on origin, so no
-      # explicit token env is needed here. The fetch is guarded: when `data` does not yet
+      # The fetch reads the public `data` branch anonymously, because the checkout persists no
+      # credentials. The fetch is guarded: when `data` does not yet
       # exist (first run, fresh clone, fork, accidental deletion) reconcile bootstraps it,
       # so a missing branch skips the overlay (`if-absent: skip`) instead of failing the step.
       - name: ⤵ Overlay metadata from data branch

@@ -277,7 +277,7 @@ describe('merge-data.yaml promotion job', () => {
   it('checks the wiki gate out at the pinned commit, not at the moving data branch', () => {
     const checkout = steps.find(step => step.name === '⤵ Fetch data branch for privacy check')
     expect(checkout?.uses?.startsWith('actions/checkout@')).toBe(true)
-    expect(checkout?.with).toEqual({ref: PIN, path: 'data-branch-check'})
+    expect(checkout?.with).toEqual({'persist-credentials': false, ref: PIN, path: 'data-branch-check'})
   })
 
   it('points origin/data at the pin after the fetch, so the leak gate scans exactly the pinned commit', () => {
