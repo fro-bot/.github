@@ -40,11 +40,13 @@ CHANGES_REQUESTED) found:
 ## Guidance
 
 - Start from the approval event. `.github/workflows/program-approved.yaml` runs on `issues: labeled`,
-  checks the label, sender, author and domain, and dispatches one start from a fixed template naming the domain and proposal URL. It holds
-  no secret and reads only the proposal's key line.
-- Recheck the approval where the write happens. Before creating anything, the start run confirms
-  the proposal is open and "the newest `labeled` event for it was made by `marcusrbrown`, with no
-  later `unlabeled` event" (`.agents/skills/cross-repo-program/SKILL.md`); otherwise it stops.
+  checks the label, sender, author and domain, and dispatches one start from a fixed template naming the domain and proposal URL.
+  It uses only the job's `GITHUB_TOKEN` (`actions: write`, `contents: read`, `issues: read`) and
+  takes only the domain key from the proposal body.
+- Recheck the approval where the write happens. Before creating anything, the start run confirms the
+  proposal is open and still carries `program-approved`, and that the newest `labeled` event for that
+  label was made by `marcusrbrown` with no later `unlabeled` event for it
+  (`.agents/skills/cross-repo-program/SKILL.md`); otherwise it stops.
 - Find your own leftovers. The tracker body holds the proposal URL, and the Project URL is recorded
   in it right after creation. A retry resumes exactly one open match and creates only what is
   missing. Anything ambiguous (several open matches, an unreadable Project, a failed search, only

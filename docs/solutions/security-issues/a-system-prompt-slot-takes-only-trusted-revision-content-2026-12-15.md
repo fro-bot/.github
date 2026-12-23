@@ -39,8 +39,8 @@ unmerged persona system-level authority. The fix reads it from the default branc
 ## Guidance
 
 - List every interpolation in the system append and confirm each is static or read from a trusted
-  revision. On main, the `fro-bot` job reads the persona and `AGENTS.md` with
-  `git show "refs/remotes/origin/$DEFAULT_BRANCH:persona/fro-bot-persona.md"`.
+  revision. On main, the `fro-bot` job reads the persona and `AGENTS.md` with one `git show` each from
+  `refs/remotes/origin/$DEFAULT_BRANCH`.
 - The PR target is not a trusted revision. Use the default branch, not `base.sha`.
 - Fail when the trusted source cannot be read. The step has no fallback to the checkout.
 - If content must come from the reviewed tree, leave it in `prompt`, where the task can treat it
@@ -59,9 +59,11 @@ access can start a dispatch. The second review withdrew the request: pinning the
 constrains nothing the workflow cannot already do. On main both jobs read the persona from the
 run's checkout (`cat persona/fro-bot-persona.md`) and `AGENTS.md` from the default branch.
 
-- Ask who controls the run before pinning one input. On `pull_request` the head controls files but
-  not the workflow, so pin. On a dispatch the selected ref controls both, so a second pinned
-  checkout guards no boundary.
+- Know what a pin protects before adding one. On `pull_request` the merge commit supplies both the
+  workflow file and the default checkout. Reading the persona from the default branch stops a
+  persona-only change from rewriting the reviewer's instructions; it does not stop a change to the
+  workflow itself. On a dispatch the selected ref already controls the workflow, so pinning the
+  persona alone guards no boundary.
 - Precedence covers writes too. The second review found that Observe's system-level persistence
   rule still told the agent to update the wiki when a custom `working-dir` prompt forbade writes.
   The fix (`cdfdd9f1`) added to the append: "If the task restricts writes, those restrictions win:

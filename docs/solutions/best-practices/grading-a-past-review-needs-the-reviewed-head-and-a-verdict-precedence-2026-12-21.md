@@ -48,9 +48,9 @@ CHANGES_REQUESTED) found two gaps that apply to any after-the-fact grader:
   verdict either way is unscored."
 - When several score levels match, say which wins. Main: a review that matches more than one level
   "gets the lowest it matches".
-- Give "unscored" a place in the status. The second review found a fully read review without a
-  verdict fit none of the Quality statuses; the fix counts it under `Unscored` with
-  `Status: complete` and keeps `partial` for an incomplete read.
+- Give "unscored" a place in the status. A fully read review without a verdict counts under
+  `Unscored` and still allows `Status: complete`. A sampled review that could not be read makes the
+  status `partial`; a listing that did not run to the end makes it `failed`.
 
 ## Why This Matters
 
