@@ -2,8 +2,23 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-14
+updated: 2026-12-22
 sources:
+  - url: https://github.com/fro-bot/dashboard/blob/fc4a431b08cd115696506f24e7fb9201f27a7802/.github/workflows/release.yaml
+    sha: fc4a431b08cd115696506f24e7fb9201f27a7802
+    accessed: 2026-12-22
+  - url: https://github.com/fro-bot/.github/blob/65f1a00d5417dd746264a2cbcfc047109491c166/.github/renovate.json5
+    sha: 65f1a00d5417dd746264a2cbcfc047109491c166
+    accessed: 2026-12-21
+  - url: https://github.com/bfra-me/works/blob/c88c7b53480b790906f2862d32361763cc89fb0c/.github/workflows/renovate-changeset.yaml
+    sha: c88c7b53480b790906f2862d32361763cc89fb0c
+    accessed: 2026-12-18
+  - url: https://github.com/marcusrbrown/panthea/blob/2c202ae90abf02239f78d90eef41502fc65a8cd8/.github/workflows/fro-bot.yaml
+    sha: 2c202ae90abf02239f78d90eef41502fc65a8cd8
+    accessed: 2026-12-17
+  - url: https://github.com/marcusrbrown/sparkle/blob/84c629c526cfa923daca588bfc77c19092a092ec/.github/workflows/fro-bot.yaml
+    sha: 84c629c526cfa923daca588bfc77c19092a092ec
+    accessed: 2026-12-16
   - url: https://github.com/marcusrbrown/dev-like/blob/ed78b90b0fc9b4f2be601f8ef76830917c440468/.github/workflows/release.yaml
     sha: ed78b90b0fc9b4f2be601f8ef76830917c440468
     accessed: 2026-12-14
@@ -498,6 +513,12 @@ related:
 
 # GitHub Actions CI
 
+## A changeset bot that checks out the PR head belongs on `pull_request` (2026-12-18)
+
+[[bfra-me--works]] moved `renovate-changeset.yaml` from `pull_request_target` to `pull_request` in #5696 (2026-12-04). The job mints a GitHub App token, checks out `github.head_ref` with it, runs the local `pnpm-install` action and then `pnpx @scaleway/changesets-renovate`, and pushes the changeset commit. Under `pull_request_target` that is PR-head code running with the app's secrets, and the only gate was `github.actor` being `bfra-me[bot]` or `renovate[bot]`. Under `pull_request` a fork head gets no secrets anyway, and the new `if:` also adds `github.event.pull_request.head.repo.fork != true`. On `merge_group` and `workflow_dispatch` the `pull_request` payload is null, and `null != true` is true, so those paths are still admitted. That keeps the boolean-preserving behaviour described in [Boolean-preserving fork guards](#boolean-preserving-fork-guards-and-pre-agent-gates-2026-10-08). Renovate and bot branches live in the same repository, so they still get the token on `pull_request`. The general rule: a job that checks out and runs the PR head should use `pull_request`, and save `pull_request_target` for jobs that never execute head code. I read the workflow file and its diff only. I did not read the PR body or watch a run.
+
+Sources: [renovate-changeset.yaml @c88c7b53](https://github.com/bfra-me/works/blob/c88c7b53480b790906f2862d32361763cc89fb0c/.github/workflows/renovate-changeset.yaml).
+
 ## A `workflow_run` success gate also admits pull request runs (2026-12-12)
 
 A release workflow triggered by `workflow_run` on CI fires for every CI run, including `pull_request` runs. A check of `workflow_run.conclusion == 'success'` alone therefore lets a passing PR run start a release. A fork PR whose head branch is named `main` passes a branch-name check too. [[marcusrbrown--opencode-copilot-delegate]] at `1e3fc23c` closes this in three layers. #627 requires `github.event.workflow_run.event == 'push'` and `workflow_run.head_repository.full_name == github.repository`. #670 adds `github.ref == 'refs/heads/main'` and runs the job in a `release` environment, whose branch policy the workflow comment says also allows only `main`. The concurrency group moved from workflow scope to job scope, so a skipped, ineligible run never enters the group and cannot replace a pending release. The general rule is to check the triggering run's event and head repository, not only its conclusion. Compare [An OR fallback can erase an event-specific author gate](#an-or-fallback-can-erase-an-event-specific-author-gate-2026-10-23) for the same family of predicate gaps. I read the workflow, not the environment's settings, and observed no release run.
@@ -513,6 +534,8 @@ Sources: [release.yaml @1e3fc23c](https://github.com/marcusrbrown/opencode-copil
 On 2026-12-03 the six `web-apps` repositories merged one shape for the agent step's `model` expression: each tier condition carries its own fallback, `cond && (vars.FRO_BOT_MODEL_REVIEW || vars.FRO_BOT_MODEL) || !cond && (vars.FRO_BOT_MODEL_ACT || vars.FRO_BOT_MODEL) || vars.FRO_BOT_MODEL`. The two conditions are exact complements, and the trailing `FRO_BOT_MODEL` only stops an empty result from rendering as `false`. See [[marcusrbrown--gpt]] at `fro-bot.yaml` (merged in gpt#3058) and the same change in [[marcusrbrown--vbs]], [[marcusrbrown--sparkle]], [[marcusrbrown--marcusrbrown-github-io]], [[marcusrbrown--marcusrbrown-com]] and [[marcusrbrown--tokentoilet]].
 
 Three `harness-tools` repositories still use the older shape, `(cond && TIER) || (cond2 && TIER2) || vars.FRO_BOT_MODEL`: [[fro-bot--space-bus]] (`da4908eb`), [[marcusrbrown--mothership]] (`ef98486f`) and [[marcusrbrown--opencode-copilot-delegate]] (`fb3e3686`). The conditions there do not overlap either, so an unset tier variable still falls through to `FRO_BOT_MODEL` and not to the other tier. The behaviour matches; the difference is that the brief's wording asks for the fallback inside each tier's own condition. If a third tier is ever added, or two conditions overlap, the older shape can leak the choice to another tier, and the in-condition fallback cannot. I read the workflow files at those commits; I did not run them.
+
+_2026-12-16:_ This contradicts the section above for [[marcusrbrown--sparkle]]. At `84c629c5`, its `model` expression has **three** tiers, not two complementary conditions. #2305 added them: review (`pull_request`, `pull_request_review_comment`, `issue_comment` on a PR, `workflow_dispatch` in review mode), act (`schedule`, `workflow_dispatch` in any other mode) and light (`issues`, `discussion_comment`, `issue_comment` on an issue). Each tier writes its fallback inside its own condition: `(cond && (vars.FRO_BOT_MODEL_<TIER> || vars.FRO_BOT_MODEL)) || … || vars.FRO_BOT_MODEL`. This is the third-tier case the paragraph above warns about, built in the shape that keeps an unset tier from leaking. Events outside all three conditions fall through to `FRO_BOT_MODEL`. #2305 landed on 2026-12-03 (`2970b1f`) and was the first tiered expression in sparkle's file, so the 12-04 section was wrong about sparkle from the start. I read the workflow diff only and did not observe a run.
 
 Sources: [gpt `fro-bot.yaml`](https://github.com/marcusrbrown/gpt/blob/main/.github/workflows/fro-bot.yaml), [space-bus@da4908eb](https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a40ebd5c6d347/.github/workflows/fro-bot.yaml#L422-L427), [mothership@ef98486f](https://github.com/marcusrbrown/mothership/blob/ef98486fc8c395d32fa2b437d4f193fbef1bc7b2/.github/workflows/fro-bot.yaml#L351-L356), [opencode-copilot-delegate@fb3e3686](https://github.com/marcusrbrown/opencode-copilot-delegate/blob/fb3e3686351a8f03685ae434b9c268d6d19e4b5a/.github/workflows/fro-bot.yaml#L851-L856), [fro-bot/.github#4471](https://github.com/fro-bot/.github/issues/4471).
 
@@ -1493,6 +1516,7 @@ Repos use `dorny/paths-filter` to scope CI runs to relevant file changes, reduci
 - Benefit: one app's deploy failure doesn't block the others; each workflow is independently triggerable
 - Validated at scale: as of 2026-05-27, infra has 3 per-app deploy workflows (`deploy-keeweb.yaml`, `deploy-cliproxy.yaml`, `deploy-gateway.yaml`) gated by a thin `deploy.yaml` orchestrator. The Discord gateway (`apps/gateway`, added #264) is the third app onboarded to this pattern
 - **Cross-repo build→deploy dispatch (observed 2026-06-26):** [[fro-bot--dashboard]]'s `release.yaml` extends this beyond a single repo — after publishing a CalVer GHCR image it best-effort `gh workflow run`s [[marcusrbrown--infra]]'s `deploy-dashboard.yaml` (passing `version` + `digest`) using a short-lived token from a dedicated infra-scoped GitHub App. The deploy job is `continue-on-error` for its whole scope, so a dispatch/secret gap warns without reddening a published release, and it only reaches infra's operator-approval gate (never bypasses it).
+  - _2026-12-22 update:_ the coupling broke silently once. infra removed the direct trigger from `deploy-dashboard.yaml`, so the dashboard's 2026.12.2 release got HTTP 422 on dispatch and queued no deploy, while the best-effort job stayed green with only a warning. The release now starts infra's router, `deploy.yaml`, with `app=dashboard` ([fro-bot/dashboard#1028](https://github.com/fro-bot/dashboard/pull/1028)). A workflow that another repository dispatches is an interface: check for outside callers before removing its `workflow_dispatch`, and do not read a green best-effort dispatch job as proof that a deploy was queued.
 
 ### CalVer GHCR Release with Digest-Promote + Smoke-Test
 
@@ -1594,6 +1618,8 @@ does not establish live-run success or a complete credential-isolation proof.
 Source: [workflow directory at the surveyed SHA](https://github.com/marcusrbrown/panthea/tree/33bdaa227bc2bf95ed5141d0488674b92406c0dd/.github/workflows).
 
 _Update (2026-11-30, `363c910`):_ [[marcusrbrown--panthea]] joined the `isolate-agent` rollout (#288) and the trace-collector rollout (#302, `/marcusrbrown/v1/traces`), and the agent is now at **v0.158.0**. Unlike sparkle and metacogs, panthea had no caller-side git credential step to remove. The 2026-11-11 trust boundary above still stands: checkout does not persist credentials, `bun install` runs before the PAT step, and `trusted-head-sha` is passed. Those were the only `fro-bot.yaml` changes since `33bdaa2`. I did not read run results.
+
+_Update (2026-12-17, `2c202ae`):_ [[marcusrbrown--panthea]] now passes `systematic-config: ${{ vars.FRO_BOT_SYSTEMATIC_CONFIG }}` to the agent step (#320, by `marcusrbrown`), the same input sparkle added in #2314. The agent pin is **v0.165.0** (`c344418`). Renovate PR #329 is titled v0.164.1, but its diff pins the v0.165.0 SHA, so read the pinned SHA, not the PR title, when you record a version. `isolate-agent` and the trace endpoint are unchanged. I read the workflow file and compare patch only, not run results.
 
 The systematic repo's Fro Bot workflow includes TypeScript/Bun/Biome-specific PR review prompts (type safety, ESM conventions, zero-class convention, plugin API breaking changes, system prompt injection security). Its autoheal covers 4 categories: errored PRs, security, health & maintenance, developer experience.
 
@@ -1964,6 +1990,12 @@ Two aggravating factors observed together, and they compound:
 Practical checks: (1) audit override *floors* against current advisories on a schedule, not just the resolved tree — a satisfied floor and a safe floor are different questions; (2) prefer scoping the key when a package's latest major is far ahead of the patched line (`nanoid@3: '>=3.3.18'`, following the `ajv@8:` precedent — an unscoped `nanoid: '>=3.3.18'` admits `6.0.1` and breaks the `postcss`/`vite` chain); (3) if a patch-disable rule exists, qualify it with `matchDatasources` so it cannot silently own the fix path for a different ecosystem.
 
 Corollary observed the same day, and it generalizes past this repo: the four security PRs that established this pattern in `bfra-me/*` were **green and unmerged for 78–79 days**. Stale floors here, a 103-day-old upstream patch, and four idle verified security PRs are one condition sampled four ways — **remediation is being authored faster than it is being landed**. Detection that never merges is an elaborate way of writing things down. Related in kind to [[marcusrbrown--marcusrbrown-com]]'s "merge gates sorted by authorship, not quality" (2026-09-01): both describe a fleet whose bottleneck is the merge path, not the diagnosis.
+
+### A Floor Failure on `main` Also Fails Every Renovate Artifact Update (2026-12-21)
+
+A follow-on to the section above, from the `fro-bot/.github` control plane at `65f1a00`. Its `.github/renovate.json5` sets `postUpgradeTasks` to run `bun run bootstrap` and then `bun run fix` in branch mode, and `package.json` defines `fix` as `bun run lint --fix`, where `lint` chains `check:md-links`, `check:override-floors`, `check:solutions-examples` and ESLint. So when an override floor is insufficient on `main` (in December 2026, `vite` 8.3.4 against GHSA-p4f5-76q4-ffq7), the gate fails twice on each Renovate PR: once as the `Lint` check run, and once inside Renovate's own post-upgrade step, which shows up as a failing `renovate/artifacts` legacy status. Renovate PRs [#4574](https://github.com/fro-bot/.github/pull/4574) and [#4575](https://github.com/fro-bot/.github/pull/4575) carried both failures while the floor fix [#4572](https://github.com/fro-bot/.github/pull/4572) waited for review.
+
+The practical reading: a red `renovate/artifacts` status on every open Renovate PR at once usually points at `main`, not at the individual updates. Pushing to the Renovate branch does not help, because Renovate rewrites it. Merge the floor fix first; the artifact status can then need a Renovate rebase before it clears.
 
 ### A Title-Matched Rolling Issue Is a Public Write Surface (2026-09-03)
 
@@ -2888,7 +2920,7 @@ The generalization matters more than the instance:
 
 - **A trigger allowlist is per-branch, not per-job.** When several event types share one `if:` expression joined by `||`, the weakest branch defines the job's actual reachability. Auditing "does this workflow check `author_association`?" returns yes and tells you nothing. Ask instead: _for each trigger this job answers, who can fire it?_
 - **`issues: [opened]` is the most open trigger a repo has.** Comments at least require someone to find an existing thread; opening an issue is the front door. Anywhere a comment trigger earns an association gate, the `issues` trigger needs the same gate or a stronger reason not to.
-- **Splitting a workflow does not automatically split its trust boundary.** This repo split `fro-bot.yaml` into two jobs on 2026-09-08 (`fro-bot-remediate` / `fro-bot-observe`) — but along the **delivery-mode** axis (branch-pr vs working-dir), which is orthogonal to reachability. Both new jobs are schedule/dispatch-only; the attacker-reachable job was left untouched, still holding the PAT. Compare [[marcusrbrown--infra]]'s 2026-09-06 split, which cut on the **capability** axis instead: `fro-bot-content` (content-triggered, `contents: read` + `pull-requests: read`, no environment, no privileged credential) versus `fro-bot-storage` (schedule/main-dispatch only, environment-gated, `id-token: write`, egress-blocked). Same file, same two-job outcome, completely different property purchased.
+- **Splitting a workflow does not automatically split its trust boundary.** This repo split `fro-bot.yaml` into two jobs on 2026-09-08 (`fro-bot-remediate` / `fro-bot-observe`) — but along the **delivery-mode** axis (branch-pr vs working-dir), which is orthogonal to reachability. Both new jobs are schedule/dispatch-only; the attacker-reachable job was left untouched, still holding the PAT. Compare [[marcusrbrown--infra]]'s 2026-09-06 split, which cut on the **capability** axis instead: `fro-bot-content` (content-triggered, `contents: read` + `pull-requests: read`, no environment, no privileged credential) versus `fro-bot-storage` (schedule/main-dispatch only, environment-gated, `id-token: write`, egress-blocked). Same file, same two-job outcome, completely different property purchased. _2026-12-21:_ [[marcusrbrown--infra]] has since merged its two jobs into one `fro-bot` job (#2372, 2026-12-17) so a mention can continue a PR-review session from the S3 store. The job serializes runs on one session-store concurrency group and declares no Environment or `id-token`. It passes static S3 keys to the agent step only, with `isolate-agent`, and uses `block` egress for schedule/dispatch and `audit` for reactive events. The capability split described above no longer exists in infra. Session continuity cost it the job boundary.
 - **The remediation shape is known and cheap:** either add the association gate to the `issues` branch, or move the content-triggered path onto the default `GITHUB_TOKEN` with a narrow `permissions:` block and keep `FRO_BOT_PAT` on the schedule/dispatch jobs — the token-scope-not-token-absence pattern from `docs/solutions/workflow-issues/required-github-token-for-agent-steps-2026-06-22.md`. The agent still authenticates; it just cannot reach across repos on an untrusted trigger.
 
 ### The Delivery Break Has a Fix, and It Costs a Credential Decision (2026-09-09)

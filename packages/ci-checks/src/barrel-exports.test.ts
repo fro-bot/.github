@@ -99,6 +99,13 @@ describe('firstAtOrAfter', () => {
     expect(firstAtOrAfter([1, 3, 5, 7], 0, 2, 4)).toBe(2)
     expect(firstAtOrAfter([1, 3, 5, 7], 9, 0, 2)).toBe(2)
   })
+
+  it('keeps the midpoint an index when the bounds sum past 2 ** 31', () => {
+    const index = 2 ** 30
+    const sorted: number[] = []
+    sorted[index] = 1
+    expect(firstAtOrAfter(sorted, 5, index, index + 1)).toBe(index + 1)
+  })
 })
 
 describe('stripBarrelExports', () => {

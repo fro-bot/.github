@@ -132,7 +132,7 @@ jobs:
       # owner sidesteps PAT policy entirely while still permitting public-read GraphQL.
       - name: Mint App token for privacy gate
         id: gate-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.APPLICATION_ID }}
           private-key: ${{ secrets.APPLICATION_PRIVATE_KEY }}
@@ -319,7 +319,7 @@ jobs:
       - name: Run Fro Bot survey ingest
         id: survey-agent
         if: ${{ steps.onboarded.outputs.onboarded == 'true' }}
-        uses: fro-bot/agent@df8363124ec5ce98e373899e96d5ddcef7e56b52 # v0.167.0
+        uses: fro-bot/agent@81d89896106803309370bbee7b3cdd7116fc8acc # v0.169.0
         timeout-minutes: 23
         with:
           isolate-agent: 'true'
@@ -387,7 +387,7 @@ jobs:
       - name: Run Fro Bot survey ingest (retry 1)
         id: survey-agent-retry-1
         if: ${{ success() && steps.survey-agent.conclusion == 'success' && steps.wiki-changes.outputs.changed == 'false' }}
-        uses: fro-bot/agent@df8363124ec5ce98e373899e96d5ddcef7e56b52 # v0.167.0
+        uses: fro-bot/agent@81d89896106803309370bbee7b3cdd7116fc8acc # v0.169.0
         timeout-minutes: 23
         with:
           isolate-agent: 'true'
@@ -455,7 +455,7 @@ jobs:
       - name: Run Fro Bot survey ingest (retry 2)
         id: survey-agent-retry-2
         if: ${{ success() && steps.survey-agent-retry-1.conclusion == 'success' && steps.wiki-changes-retry-1.outputs.changed == 'false' }}
-        uses: fro-bot/agent@df8363124ec5ce98e373899e96d5ddcef7e56b52 # v0.167.0
+        uses: fro-bot/agent@81d89896106803309370bbee7b3cdd7116fc8acc # v0.169.0
         timeout-minutes: 23
         with:
           isolate-agent: 'true'
@@ -675,7 +675,7 @@ jobs:
 
       - name: 🔑 Mint App token for data writes
         id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.APPLICATION_ID }}
           private-key: ${{ secrets.APPLICATION_PRIVATE_KEY }}
@@ -700,7 +700,7 @@ jobs:
       - name: 🔑 Mint App token for recheck
         id: recheck-token
         if: ${{ always() && needs.survey-resolve.outputs.resolve-outcome == 'success' }}
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.APPLICATION_ID }}
           private-key: ${{ secrets.APPLICATION_PRIVATE_KEY }}
@@ -907,7 +907,7 @@ jobs:
       # actions: write.
       - name: 🔑 Mint App token for the survey re-dispatch
         id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.APPLICATION_ID }}
           private-key: ${{ secrets.APPLICATION_PRIVATE_KEY }}

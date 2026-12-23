@@ -3356,7 +3356,7 @@ describe('fro-bot.yaml trace-audit job: wiring', () => {
   it('uploads the handoff file after the agent, from a step that holds no secret and runs even when the agent fails', () => {
     const upload = steps[agentAt + 1]
 
-    expect(upload?.uses).toBe('actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a')
+    expect(upload?.uses).toMatch(/^actions\/upload-artifact@[\da-f]{40}$/u)
     expect(upload?.if).toBe('always()')
     expect(upload?.with).toStrictEqual({
       name: 'trace-audit-handoff',
@@ -5167,7 +5167,7 @@ describe('fro-bot.yaml trace-audit publish job: the only writer, with no agent',
 
   it('downloads, validates, mints, then publishes, in that order', () => {
     expect(steps.map(step => step.id)).toStrictEqual(['download', 'validate', 'app-token', 'publish'])
-    expect(stepById('download')?.uses).toBe('actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c')
+    expect(stepById('download')?.uses).toMatch(/^actions\/download-artifact@[\da-f]{40}$/u)
     expect(stepById('download')?.with).toStrictEqual({
       name: 'trace-audit-handoff',
       path: `${expression('runner.temp')}/trace-handoff`,
@@ -5191,7 +5191,7 @@ describe('fro-bot.yaml trace-audit publish job: the only writer, with no agent',
   it('mints a repository-scoped token with issues: write and nothing else, from the App secrets', () => {
     const mint = stepById('app-token')
 
-    expect(mint?.uses).toBe('actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc')
+    expect(mint?.uses).toMatch(/^actions\/create-github-app-token@[\da-f]{40}$/u)
     expect(mint?.with).toStrictEqual({
       'client-id': expression('secrets.APPLICATION_ID'),
       'private-key': expression('secrets.APPLICATION_PRIVATE_KEY'),

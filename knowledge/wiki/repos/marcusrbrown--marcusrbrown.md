@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/marcusrbrown
 created: 2026-04-18
-updated: 2026-12-06
+updated: 2026-12-21
 node_id: MDEwOlJlcG9zaXRvcnkzMTk5Mjg2NjE=
 sources:
   - url: https://github.com/marcusrbrown/marcusrbrown
@@ -86,7 +86,7 @@ related:
 
 Marcus R. Brown's GitHub profile README repository. A TypeScript-powered automation system that generates and maintains his public GitHub profile, including sponsor tracking, badge automation, A/B content testing, and scheduled profile updates via [[github-actions-ci]].
 
-Current pins (verified 2026-12-06 at `683a79a`): `fro-bot/agent` **v0.162.0**, pnpm **11.29.0**, Prettier **3.10.2**, `vite` override **7.3.8**; both reusable callers are on `bfra-me/.github` v4.46.0.
+Current pins (verified 2026-12-21 at `7eed451`): `fro-bot/agent` **v0.167.1**, pnpm **11.29.1**, Prettier **3.10.3**, `vite` override **7.3.8**; both reusable callers are on `bfra-me/.github` v4.51.0.
 
 ## Bounded source snapshot — 2026-11-05
 
@@ -288,7 +288,7 @@ agent-requested verification, and workflow-executed PR checks.
 - **Default branch:** `main`
 - **Language:** TypeScript
 - **Created:** 2020-12-09
-- **Last push:** 2026-12-06 (`683a79a`)
+- **Last push:** 2026-12-21 (`7eed451`)
 - **Repo id / `node_id`:** `319928661` / `MDEwOlJlcG9zaXRvcnkzMTk5Mjg2NjE=`
 - **License:** MIT
 - **Topics:** `github`, `readme-profile`, `profile-readme`, `awesome-readme`, `typescript`, `markdown`
@@ -406,7 +406,7 @@ This pin is a single point of failure for dependency automation, and it failed o
 ## Developer Tooling
 
 - **Package manager:** pnpm 11.9.0 (enforced via `preinstall` script, `only-allow pnpm`; crossed 10→11 major 2026-06-27). A root `pnpm-workspace.yaml` now carries `allowBuilds`/`onlyBuiltDependencies` (`esbuild`, `simple-git-hooks`, `unrs-resolver`), `shamefullyHoist: true`, `savePrefix: ''`, and a GHSA-annotated security-override ledger (`jiti <2.8.0`, `vite 7.3.6`, `postcss >=8.5.10`, `picomatch`, `fast-uri >=3.1.2`).
-- **Node.js:** 24.18.0 (pinned in `.mise.toml`)
+- **Node.js:** 24.24.0 (pinned in `.mise.toml`)
 - **TypeScript:** Extends `@bfra.me/tsconfig`. Path alias `@/` maps to project root.
 - **ESLint:** Extends `@bfra.me/eslint-config` (0.50.1). Ignores `.ai/`, `.cache/`, copilot instructions.
 - **Prettier:** `@bfra.me/prettier-config/120-proof` (120-char line width), v3.9.4 (crossed 3.8→3.9 minor 2026-06-30).

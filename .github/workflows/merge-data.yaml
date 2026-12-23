@@ -45,6 +45,7 @@ jobs:
       - name: ⤵ Checkout Branch
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          persist-credentials: false
           ref: main
           fetch-depth: 0 # full history for the three-dot diff
 
@@ -91,7 +92,7 @@ jobs:
       # merge-data-pr.ts: contents (compare, plus pulls.updateBranch on the head repo), pull-requests (create/update the promotion PR), issues (conflict journal and labels).
       - id: get-workflow-app-token
         name: Get Workflow Access Token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.APPLICATION_ID }}
           private-key: ${{ secrets.APPLICATION_PRIVATE_KEY }}
@@ -103,6 +104,7 @@ jobs:
       - name: ⤵ Checkout Branch
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          persist-credentials: false
           ref: main # load-bearing for the privacy gate's grandfather comparison; do not remove
           fetch-depth: 0 # full history needed for three-dot diff in promotion privacy check
 
@@ -136,6 +138,7 @@ jobs:
       - name: ⤵ Fetch data branch for privacy check
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          persist-credentials: false
           ref: ${{ steps.pin.outputs.sha }}
           path: data-branch-check
 
@@ -163,8 +166,8 @@ jobs:
       # Promotion privacy gate: blocks merge if a private repo name appears in the data→main diff.
       # Design: three-dot diff (origin/main...origin/data) against private node_ids from data's
       #   repos.yaml — requires full history (fetch-depth: 0 above) and origin/data ref (fetched
-      #   below). The fetch runs under the default checkout GITHUB_TOKEN (sufficient to reach
-      #   origin/data); the broad-scope FRO_BOT_POLL_PAT is confined to the node step that resolves
+      #   below). The fetch reads the public `data` branch anonymously, because the checkout persists no
+      #   credentials; the broad-scope FRO_BOT_POLL_PAT is confined to the node step that resolves
       #   private names. Splitting the steps keeps FRO_BOT_POLL_PAT out of every git subprocess —
       #   the env-stripping in runPromotionCli enforces the same property for the diff git call.
       #   `update-ref` then makes `origin/data` the pinned commit, so the unchanged `--promotion` gate scans

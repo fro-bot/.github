@@ -152,7 +152,7 @@ jobs:
 
       - name: 🤖 Draft solution docs
         id: agent
-        uses: fro-bot/agent@df8363124ec5ce98e373899e96d5ddcef7e56b52 # v0.167.0
+        uses: fro-bot/agent@81d89896106803309370bbee7b3cdd7116fc8acc # v0.169.0
         timeout-minutes: 45
         env:
           TASK_PROMPT: |
@@ -373,7 +373,7 @@ jobs:
 
       - id: get-workflow-app-token
         name: 🔑 Mint write token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.APPLICATION_ID }}
           private-key: ${{ secrets.APPLICATION_PRIVATE_KEY }}

@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/sparkle
 created: 2026-04-28
-updated: 2026-11-29
+updated: 2026-12-16
 sources:
   - url: https://github.com/marcusrbrown/sparkle
     sha: 1a6b44ef092a5c0fac52497250bf1e65edfa55d2
@@ -367,12 +367,12 @@ _Public `main` HEAD `76b80d8a7a4a86d9888b1ed49e9abaadcd19feec`; reads limited to
 - **Purpose:** Experimental playground for modern TypeScript monorepo patterns, cross-platform UI, and design system tooling
 - **Default branch:** `main`
 - **Created:** 2020-11-26
-- **Last push:** 2026-09-13
+- **Last push:** 2026-12-16
 - **Homepage:** https://sparkle.mrbro.dev (Astro Starlight docs site on GitHub Pages; the GitHub `homepage` API field still reads `null` at the 2026-09-13 survey — unchanged across eleven surveys — but Pages is live and the autoheal daemon browser-verifies it nightly)
 - **License:** MIT
 - **Topics:** `typescript`, `playground`, `next-js`, `react`, `vite`
-- **Package manager:** pnpm 11.26.0
-- **Node.js:** 24.21.0 (pinned via `.node-version`)
+- **Package manager:** pnpm 11.29.1
+- **Node.js:** 24.24.0 (pinned via `.node-version`)
 - **Stars:** 2, **Forks:** 0, **Watchers:** 2 (steady)
 - **Open issues:** 8 (non-PR), **Open PRs:** 2, **Has GitHub Pages:** yes
 - **`node_id`:** `MDEwOlJlcG9zaXRvcnkzMTYxMDA5ODY=`
