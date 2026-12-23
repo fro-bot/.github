@@ -5,6 +5,9 @@
  * its own `token` input.
  *
  * The list is found, not written down: a new agent step fails here until it opts in.
+ *
+ * The last test holds every other workflow checkout to the same rule: no job here pushes with git, and git reads
+ * of this public repository need no login.
  */
 
 import {readdirSync, readFileSync} from 'node:fs'
@@ -92,4 +95,23 @@ describe('isolate-agent: every agent step is isolated and every checkout in its 
       expect(String(found.agent.with?.['github-token'])).not.toBe('')
     },
   )
+})
+
+describe('checkout credentials: every workflow', () => {
+  it('sets persist-credentials: false on every checkout', () => {
+    const checkouts = readdirSync(WORKFLOWS_DIR)
+      .filter(name => name.endsWith('.yaml'))
+      .flatMap(file => {
+        const workflow = parse(readFileSync(resolve(WORKFLOWS_DIR, file), 'utf8')) as Workflow
+        return Object.entries(workflow.jobs ?? {}).flatMap(([job, body]) =>
+          (body.steps ?? [])
+            .filter(step => step.uses?.startsWith(CHECKOUT_PREFIX) === true)
+            .map(step => ({key: `${file}/${job}/${step.name ?? '(no name)'}`, step})),
+        )
+      })
+    const persisting = checkouts.filter(({step}) => step.with?.['persist-credentials'] !== false).map(({key}) => key)
+
+    expect(checkouts.length).toBeGreaterThan(0) // guards against a vacuous pass
+    expect(persisting).toStrictEqual([])
+  })
 })

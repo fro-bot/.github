@@ -166,8 +166,8 @@ jobs:
       # Promotion privacy gate: blocks merge if a private repo name appears in the data→main diff.
       # Design: three-dot diff (origin/main...origin/data) against private node_ids from data's
       #   repos.yaml — requires full history (fetch-depth: 0 above) and origin/data ref (fetched
-      #   below). The fetch runs under the default checkout GITHUB_TOKEN (sufficient to reach
-      #   origin/data); the broad-scope FRO_BOT_POLL_PAT is confined to the node step that resolves
+      #   below). The fetch reads the public `data` branch anonymously, because the checkout persists no
+      #   credentials; the broad-scope FRO_BOT_POLL_PAT is confined to the node step that resolves
       #   private names. Splitting the steps keeps FRO_BOT_POLL_PAT out of every git subprocess —
       #   the env-stripping in runPromotionCli enforces the same property for the diff git call.
       #   `update-ref` then makes `origin/data` the pinned commit, so the unchanged `--promotion` gate scans
