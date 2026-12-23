@@ -377,6 +377,10 @@ env:
     at a time — complete one mutation (commit, push, PR), return to a clean
     working tree, then continue to the next fix.
 
+    Do not wait for CI on a PR you opened or updated: never poll its checks. Say
+    they are pending and move on. The next daily run reads the result and fixes a
+    red PR under category 1.
+
     Never commit to knowledge/wiki/**, knowledge/index.md, knowledge/log.md,
     knowledge/corrections.yaml, or metadata/*.yaml and metadata/*.yml from this run, and never open
     a PR touching those paths — Check Wiki Authority rejects them against main
@@ -1942,6 +1946,8 @@ jobs:
           opencode-config: ${{ steps.knowledge-mcp.outputs.opencode-config }}
           systematic-config: ${{ vars.FRO_BOT_SYSTEMATIC_CONFIG }}
           output-mode: branch-pr
+          # Each fix runs the full validation, about 6 minutes; the job's 60-minute limit stays the backstop.
+          timeout: '2700000'
           isolate-agent: 'true'
           trace-endpoint: https://traces.fro.bot/fro-bot/v1/traces
           trace-headers: 'Authorization: Bearer ${{ secrets.FRO_BOT_TRACE_TOKEN }}'

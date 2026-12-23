@@ -107,10 +107,13 @@ describe('fro-bot.yaml daily-pass job split', () => {
     expect(agentStep?.with?.['output-mode']).toBe('working-dir')
   })
 
-  it('fro-bot-observe gives the agent 45 minutes, inside the 60-minute job limit', () => {
-    const agentStep = observeJob?.steps?.find(step => step.id === 'fro-bot-agent')
+  it.each([
+    ['fro-bot-remediate', remediateJob],
+    ['fro-bot-observe', observeJob],
+  ])('%s gives the agent 45 minutes, inside the 60-minute job limit', (_name, job) => {
+    const agentStep = job?.steps?.find(step => step.id === 'fro-bot-agent')
     expect(agentStep?.with?.timeout).toBe('2700000')
-    expect(observeJob?.['timeout-minutes']).toBe(60)
+    expect(job?.['timeout-minutes']).toBe(60)
   })
 
   it('the content-trigger job does not set an output-mode (unaffected by the split)', () => {
@@ -555,6 +558,13 @@ describe('fro-bot.yaml prompt content: delivery-mode instructions land in the ri
     expect(remediateIntro.toLowerCase()).toContain('branch-pr mode')
     expect(remediateIntro).toContain('checking out a')
     expect(remediateCategories).toContain('push to that PR branch')
+  })
+
+  it('the remediate prompt forbids waiting for CI on the PRs it opens or updates', () => {
+    // A polling loop on its own PRs ran until the agent timeout and failed a run whose work was done.
+    const remediateIntro = (env.REMEDIATE_INTRO ?? '').replaceAll(/\s+/g, ' ')
+    expect(remediateIntro).toContain('Do not wait for CI on a PR you opened or updated')
+    expect(remediateIntro).toContain('never poll its checks')
   })
 
   it('the remediate prompt batches override-floor fixes into one PR gated on a passing check-override-floors', () => {
