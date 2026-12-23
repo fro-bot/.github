@@ -12262,3 +12262,15 @@ Sources: https://github.com/fro-bot/.github/pull/4589, https://github.com/fro-bo
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@15d195ae286aeb01fd4575746e570011af316c54
+
+## [2026-12-23 12:24] ingest | repo:marcusrbrown/mothership
+
+Surveyed marcusrbrown/mothership and updated the control-plane wiki.
+
+Surveyed marcusrbrown/mothership and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/mothership. `main` moved `83b7d37` → `27975c0`, one commit: the `fro-bot/agent` bump in #246. Its title says v0.165.0, but the workflow pins v0.168.0, and the pinned SHA matches that tag. No material change: default branch `main`, public, not archived, Bun/TypeScript + Rust/Tauri, MIT, the same eight workflows, Fro Bot and Renovate present, and no tags or releases.
+
+In [[marcusrbrown--mothership]] I updated the current-pins line in place (agent v0.164.0 → v0.168.0) and corrected three stale tech-stack cells that earlier surveys had left behind (Vite 7.3.8, space-bus 0.15.0, MCP SDK 1.32.0), then bumped `updated`. I added no dated note and no `sources` entry. In [[github-actions-ci]] I added a dated correction: mothership no longer uses the older model-tier shape, since #248. Fro Bot is present, so no follow-up draft is needed. Reads were limited to repository metadata, the tree listing, commit comparisons, the README, both manifests, the Renovate config, the workflow files (`release.yaml` only in part), and tag and release counts. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/mothership
