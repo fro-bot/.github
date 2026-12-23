@@ -187,10 +187,10 @@ repos:
     added: 2026-04-18
     onboarding_status: onboarded
     last_survey_at: 2026-12-23
-    last_survey_status: failure
+    last_survey_status: success
     has_fro_bot_workflow: true
     has_renovate: true
-    next_survey_eligible_at: 2026-12-24
+    next_survey_eligible_at: 2027-01-24
     discovery_channel: collab
     private: false
     node_id: R_kgDOJ3rINw
