@@ -45,6 +45,7 @@ jobs:
       - name: ⤵ Checkout Branch
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          persist-credentials: false
           ref: main
           fetch-depth: 0 # full history for the three-dot diff
 
@@ -103,6 +104,7 @@ jobs:
       - name: ⤵ Checkout Branch
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          persist-credentials: false
           ref: main # load-bearing for the privacy gate's grandfather comparison; do not remove
           fetch-depth: 0 # full history needed for three-dot diff in promotion privacy check
 
@@ -136,6 +138,7 @@ jobs:
       - name: ⤵ Fetch data branch for privacy check
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          persist-credentials: false
           ref: ${{ steps.pin.outputs.sha }}
           path: data-branch-check
 
