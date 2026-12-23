@@ -12274,3 +12274,15 @@ Repeat survey of marcusrbrown/mothership. `main` moved `83b7d37` → `27975c0`, 
 In [[marcusrbrown--mothership]] I updated the current-pins line in place (agent v0.164.0 → v0.168.0) and corrected three stale tech-stack cells that earlier surveys had left behind (Vite 7.3.8, space-bus 0.15.0, MCP SDK 1.32.0), then bumped `updated`. I added no dated note and no `sources` entry. In [[github-actions-ci]] I added a dated correction: mothership no longer uses the older model-tier shape, since #248. Fro Bot is present, so no follow-up draft is needed. Reads were limited to repository metadata, the tree listing, commit comparisons, the README, both manifests, the Renovate config, the workflow files (`release.yaml` only in part), and tag and release counts. The corrections context was empty.
 
 Sources: https://github.com/marcusrbrown/mothership
+
+## [2026-12-23 12:30] ingest | repo:marcusrbrown/tokentoilet
+
+Surveyed marcusrbrown/tokentoilet and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/tokentoilet. `main` moved `b4179ae` → `6716b1a` (2026-12-22, #1867), 31 commits, 28 of them `mrbro-bot[bot]` dependency bumps. No material change: default branch `main`, public, not archived, TypeScript/pnpm, no license, the same five workflows and CI jobs, Fro Bot and Renovate both present, so no follow-up draft is needed.
+
+The one workflow change of substance is #1872: agent sessions in S3 behind a job-level queue, a 45-minute job cap, and PR-head guards that compare the head repository's name and so refuse a deleted fork. In [[marcusrbrown--tokentoilet]] I updated the current-state line and the shared-ecosystem table (agent v0.164.0 → v0.168.0, `bfra-me/.github` v4.47.0 → v4.51.0, pnpm 11.29.0 → 11.29.1, Next.js 16.5.0 → 16.5.3). I also corrected undated statements that HEAD contradicts, most of them left over from earlier surveys: the Fro Bot integration list (including "no delivery half" and the perpetual report issue), the CI job list, and the claim that `web3-conventions.test.ts` is not on `main`. Bumped `updated`; no dated note and no `sources` entry. In [[github-actions-ci]] I added a dated note that the fail-open fork guard is fixed.
+
+Reads: repository metadata, root and `.github` listings, the compare commit list and file patches, `package.json`, `ci.yaml`, `fro-bot.yaml`, the README's Wagmi and license lines, and the Renovate preset line. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/tokentoilet

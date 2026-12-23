@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/tokentoilet
 created: 2026-04-18
-updated: 2026-12-07
+updated: 2026-12-23
 node_id: R_kgDOJ3rINw
 sources:
   - url: https://github.com/marcusrbrown/tokentoilet
@@ -78,7 +78,7 @@ A [[web3-defi]] application for disposing of unwanted ERC-20 and ERC-721 tokens,
 
 ## Overview
 
-**Current state (`b4179ae`, 2026-12-07):** `fro-bot.yaml` pins agent **v0.164.0** and sets `isolate-agent: 'true'`. The `Enable authenticated git push for autoheal fixes` step and the `omo-providers` input are gone. Schedule, dispatch-autoheal and a dispatched custom prompt outside `review` mode select `branch-pr` (#1791); other events select `working-dir`, and checkout keeps `persist-credentials: false`, now on every `ci.yaml` and `copilot-setup-steps.yml` checkout too (#1792). PRs opened by the `fro-bot` user are now reviewed from the base checkout via `git diff` (#1796), the model is chosen per tier (review, triage, implementation variables, falling back to `FRO_BOT_MODEL`; #1800), and the agent receives `systematic-config` and a `traces.fro.bot` trace endpoint (#1793, #1815). Pins: `bfra-me/.github` **v4.47.0**, Renovate preset **#5.2.17**, pnpm **11.29.0**, Next.js **16.5.0**, React **19.3.1**. The tree has the same top-level entries as `2c51ee3`. The README and both prompts still say Wagmi v2, and there is still no `LICENSE` file.
+**Current state (`6716b1a`, 2026-12-23):** `fro-bot.yaml` pins agent **v0.168.0** and sets `isolate-agent: 'true'`. The `Enable authenticated git push for autoheal fixes` step and the `omo-providers` input are gone. Schedule, dispatch-autoheal and a dispatched custom prompt outside `review` mode select `branch-pr` (#1791); other events select `working-dir`, and checkout keeps `persist-credentials: false`, now on every `ci.yaml` and `copilot-setup-steps.yml` checkout too (#1792). PRs opened by the `fro-bot` user are now reviewed from the base checkout via `git diff` (#1796), the model is chosen per tier (review, triage, implementation variables, falling back to `FRO_BOT_MODEL`; #1800), and the agent receives `systematic-config` and a `traces.fro.bot` trace endpoint (#1793, #1815). Agent sessions are kept in S3 (`s3-backup: 'true'`) behind one job-level `fro-bot-action-session-store` queue, the job is capped at 45 minutes, and both PR-head guards now require the head repository to be this one (#1872). Pins: `bfra-me/.github` **v4.51.0**, Renovate preset **#5.2.17**, pnpm **11.29.1**, Next.js **16.5.3**, React **19.3.1**. The tree has the same top-level entries as `2c51ee3`. The README and both prompts still say Wagmi v2, and there is still no `LICENSE` file.
 
 ### Evidence reconfirmed (2026-10-22)
 
@@ -397,7 +397,7 @@ Other pins at HEAD: `postcss` 8.5.28, `prettier` 3.9.6, `tsx` 4.23.13, `jsdom` 2
 
 **2026-09-07 correction:** root `RFCs/` and `.ai/` no longer exist. The RFC corpus moved to `docs/archive/RFCs/`, and `.ai/` plus root `.cursorrules` were removed outright. `docs/` now carries `archive/` (RFCs, legacy planning, FEATURES/RULES/plan/prd), `brainstorms/`, `plans/`, `solutions/`, `design-system/`, `development/`, `deployment/`, and `performance/`.
 
-Root-level gate files: `process-env.test.ts` (the enforced `process.env` centralization test). `web3-conventions.test.ts` — the hook-abstraction gate — is **not** on `main`; it exists only in unmerged PR #1298.
+Root-level gate files: `process-env.test.ts` (the enforced `process.env` centralization test). `web3-conventions.test.ts` is also on `main`.
 
 ### Custom Hooks
 
@@ -448,15 +448,16 @@ Local composite `.github/actions/setup`: `pnpm/action-setup@ea17c68` (v6.1.0) �
 
 ### CI Jobs (ci.yaml)
 
-Four jobs, with build depending on lint + test:
+Six jobs, with build depending on lint + test:
 
 1. **Lint** — TypeScript type check (`tsc --noEmit`) + ESLint
 2. **Test** — Vitest (coverage on push to `main`, basic run on PRs)
 3. **Build** — Next.js production build (depends on lint + test)
 4. **Build Storybook** — Storybook static build (depends on lint)
-5. **Security Audit** — `actions/dependency-review-action` (PR only)
+5. **Security Audit** — `actions/dependency-review-action`, a blocking `pnpm audit --prod --audit-level moderate`, and an advisory full-tree audit (PR only)
+6. **E2E Tests** — Playwright on Chromium, after `validate:e2e-boundary` (independent of build)
 
-Environment: `SKIP_ENV_VALIDATION=true` for CI builds.
+Environment: `SKIP_ENV_VALIDATION=true` for CI builds, cleared for the E2E job.
 
 ### Deployment
 
@@ -469,22 +470,22 @@ Vercel handles deployment via its GitHub integration:
 
 ## Fro Bot Integration
 
-**Fro Bot workflow is present** (`fro-bot.yaml`) — 561 lines / 26,308 bytes as of 2026-09-07. Pinned to `fro-bot/agent@v0.109.4` (SHA `b799b64d102584774af338ddd26a4803d73ae192`; v0.100.0 → v0.109.4 this cycle, ~10 minors) with:
+**Fro Bot workflow is present** (`fro-bot.yaml`) — 734 lines / 36,836 bytes. Pinned to `fro-bot/agent@v0.168.0` (SHA `f327a8d1b21661dfd3522d7ac482894a1824887e`) with:
 
 - **PR Review:** Structured review with Web3 security focus, mandatory verdict (PASS/CONDITIONAL/REJECT), sections for blocking issues, Web3 security assessment, missing tests, risk assessment. Explicitly instructs the agent **not** to invoke `ce:review` or any multi-agent Systematic review workflow — "too slow and too costly for per-PR CI"; a single-pass rubric review is mandated.
-- **Daily Autohealing (schedule, `30 3` UTC):** **Seven**-category sweep (was five) — errored PRs, security, code quality/hygiene, developer experience, quality gates, **cross-project intelligence (inbound only)**, **upstream modernization watch (Sunday UTC only)**. Prefixed by `EXECUTION MODEL`, `DEDUPLICATION`, `SCOPE CAP`, `DEPENDENCY OWNERSHIP`, and a `TRUSTED AUTHORS` allowlist (`renovate[bot]`, `dependabot[bot]`, `mrbro-bot[bot]`, `fro-bot`). Maintains a single perpetual issue titled `Daily Autohealing Report` (#1013), prepending dated sections.
+- **Daily Autohealing (schedule, `30 3` UTC):** **Seven**-category sweep (was five) — errored PRs, security, code quality/hygiene, developer experience, quality gates, **cross-project intelligence (inbound only)**, **upstream modernization watch (Sunday UTC only)**. Prefixed by `EXECUTION MODEL`, `DEDUPLICATION`, `SCOPE CAP`, `DEPENDENCY OWNERSHIP`, and a `TRUSTED AUTHORS` allowlist (`renovate[bot]`, `dependabot[bot]`, `mrbro-bot[bot]`, `fro-bot`). Maintains one dated `Daily Autohealing Report — YYYY-MM-DD (UTC)` issue per day and closes the older ones once the new body is verified.
 - **Cadence gating:** a `Detect Sunday UTC for category 7 cadence` step writes `IS_SUNDAY_UTC` to `$GITHUB_ENV` on `schedule`/`workflow_dispatch`, passed through as `IS_SUNDAY_UTC: ${{ env.IS_SUNDAY_UTC || 'false' }}` (fail-closed default).
-- **Fork guard for comment triggers:** a `Refuse fork PR heads from comment triggers` step resolves `issue_comment`-triggered PRs via the API and exits non-zero on `fork == true`. See the 2026-09-07 note on its fail-open `"unknown"` fallback.
-- **Dispatch:** Custom prompt input; empty input falls through to the schedule prompt.
-- **Concurrency:** Per-issue/PR/discussion (schedule collapses to `scheduled-maintenance`), non-canceling.
+- **Fork guard for comment triggers:** a `Refuse fork PR heads from comment triggers` step resolves `issue_comment`-triggered PRs via the API and exits non-zero unless `head.repo.full_name` equals this repository. A missing head repository is refused, which closes the fail-open `"unknown"` path in the 2026-09-07 note (#1872).
+- **Dispatch:** `mode` (`review` or `autoheal`, default `autoheal`) plus a custom prompt input; an empty prompt in `autoheal` mode falls through to the schedule prompt.
+- **Concurrency:** Per-issue/PR/discussion (schedule collapses to `scheduled-maintenance`), then one job-level `fro-bot-action-session-store` group for the whole repository. Both are non-canceling with `queue: max`.
 - **Permissions:** workflow default `contents: read`; job-level `contents: write`, `issues: write`, `pull-requests: write`, `discussions: write`.
-- **Auth:** `FRO_BOT_PAT` for GitHub (scope documented inline as contents/issues/pull-requests/discussions write, repo-scoped, no org/admin/secrets), `OPENCODE_AUTH_JSON` + `OPENCODE_CONFIG` + `OMO_PROVIDERS` for agent runtime, model from `vars.FRO_BOT_MODEL`, `timeout: 0`.
+- **Auth:** `FRO_BOT_PAT` for GitHub (scope documented inline as contents/issues/pull-requests/discussions write, repo-scoped, no org/admin/secrets), `OPENCODE_AUTH_JSON` + `OPENCODE_CONFIG` for agent runtime, a static S3 key pair for the session store, model from the per-tier variables with `vars.FRO_BOT_MODEL` as fallback, `timeout-minutes: 45` on the job.
 - **Checkout:** Full history (`fetch-depth: 0`), PR head ref resolution for comment-triggered runs, `persist-credentials: false`.
 - **Setup:** Uses `.github/actions/setup` (local composite action).
 
 The workflow conditionals filter out fork PRs, bot-authored PRs/issues, and non-collaborator comment triggers. **Effect as of 2026-09-07: 98 of the last 100 runs concluded `skipped`** — the guards are correct and the trigger surface is almost entirely bot-generated.
 
-**There is no delivery half.** The job's last step is `Run Fro Bot`; there is no diff-detection, commit, push, or PR-creation step after it. Under the harness's working-dir delivery mode the caller workflow owns those actions, so the daemon's write-mandating categories cannot execute. This is the single most consequential fact about the repo's automation right now — see the 2026-09-07 findings above.
+**The agent owns delivery.** The job's last step is still `Run Fro Bot`, but `output-mode` resolves to `branch-pr` for schedule, dispatch-autoheal and dispatched prompts outside `review` mode, so those runs may push a branch and open a PR. Other events get `working-dir`, and no later step delivers their file changes.
 
 ## Developer Tooling
 
@@ -537,8 +538,8 @@ This repo participates in the same developer tooling ecosystem as [[marcusrbrown
 | Renovate preset      | `marcusrbrown/renovate-config#5.2.17`  | `#4.5.8`        | `#4.5.8` |
 | ESLint config        | `@bfra.me/eslint-config`               | N/A (YAML repo) | Same     |
 | Prettier config      | `@bfra.me/prettier-config/120-proof`   | N/A             | Same     |
-| Package manager      | pnpm 11.29.0                           | N/A (YAML repo) | pnpm     |
-| Fro Bot workflow     | Present (v0.164.0; autoheal `branch-pr`) | **Missing**     | Present  |
+| Package manager      | pnpm 11.29.1                           | N/A (YAML repo) | pnpm     |
+| Fro Bot workflow     | Present (v0.168.0; autoheal `branch-pr`) | **Missing**     | Present  |
 | Copilot setup steps  | Present                                | Not present     | Present  |
 | AGENTS.md            | Present                                | Not present     | Present  |
 

@@ -2821,6 +2821,8 @@ This is the [choose your failure direction deliberately](#an-agents-self-identit
 
 _2026-12-14:_ [[marcusrbrown--dev-like]] added a step with the same name (`main` at `ed78b90b`) in the fail-closed shape. It maps a null fork flag to `unknown`, skips the run cleanly on `true`, and exits 1 on anything other than `false`. Only after that does it output the head SHA, and only when the head repository is this one. That SHA feeds both the checkout ref and the agent's `trusted-head-sha`. I read the workflow, not a run.
 
+_2026-12-23:_ [[marcusrbrown--tokentoilet]] closed the gap described above in #1872 (`7e158224`). The step now reads `.head.repo.full_name // ""` and exits 1 unless it equals `github.repository`, so a null head repository is refused. The job-level condition compares the same field instead of negating `fork`. Comparing identity also avoids the jq `//` trap in [Boolean-preserving fork guards](#boolean-preserving-fork-guards-and-pre-agent-gates-2026-10-08), because the value is a string and not a boolean. I read the workflow, not a run. Source: [tokentoilet@6716b1ae](https://github.com/marcusrbrown/tokentoilet/blob/6716b1aed7978ab809d89d6d95822020036cd0cd/.github/workflows/fro-bot.yaml).
+
 ### The Control Plane Fails Its Own Delivery Lint (2026-09-08)
 
 Direct confirmation, from `fro-bot/.github` itself, of the fleet lint proposed one day earlier in [A Delivery Contract With Only One Half Implemented](#a-delivery-contract-with-only-one-half-implemented-2026-09-07). That entry recommended asserting, for every repo whose agent prompt mandates commit/push/PR, that the workflow contains a delivery step after the agent step. **Run the lint against the repository that authors the prompt and it fails there too.**
