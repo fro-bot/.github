@@ -2,8 +2,16 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-22
+updated: 2026-12-23
 sources:
+  - url: https://github.com/fro-bot/.github/pull/4589
+    sha: 05518c9a53907e0e4ea2201d0bd23ce716613ed8
+    accessed: 2026-12-23
+  - url: https://github.com/fro-bot/.github/pull/4590
+    sha: 5d3e2bd79acc28f1ac18cbe930a9908fd081aaf7
+    accessed: 2026-12-23
+  - url: https://github.com/stryker-mutator/stryker-js/releases/tag/v10.2.0
+    accessed: 2026-12-23
   - url: https://github.com/fro-bot/dashboard/blob/fc4a431b08cd115696506f24e7fb9201f27a7802/.github/workflows/release.yaml
     sha: fc4a431b08cd115696506f24e7fb9201f27a7802
     accessed: 2026-12-22
@@ -4781,3 +4789,34 @@ internals and repository protection settings were outside the survey. This does
 not prove release bypasses validation internally, only that the workflow itself
 does not encode a dependency on CI success. Both workflow files use SHA-pinned
 external actions. Neither calls a Fro Bot agent.
+
+### A workflow test that repeats an action's commit SHA breaks on the next bump (2026-12-23)
+
+Until 2026-12-22, `scripts/fro-bot-workflow.test.ts` in `fro-bot/.github` compared
+`uses:` values with full commit SHAs. The SHA then lived in two places, and Renovate
+updates only the workflow, so any bump of one of those actions failed the test although
+the workflow was correct. [#4589](https://github.com/fro-bot/.github/pull/4589) replaced
+the literals for `upload-artifact`, `download-artifact` and `create-github-app-token`
+with a match on the action name plus `@[\da-f]{40}`.
+
+The pattern keeps the property the test is there for: the expected action is used, and a
+tag or branch ref still fails. A looser check that only looks for `owner/action@`, which
+[#4591](https://github.com/fro-bot/.github/pull/4591) had used for one of the three,
+accepts a floating tag. This is the test-side form of
+[SHA-Pinning Rules That Only Reject Known-Bad Refs](#sha-pinning-rules-that-only-reject-known-bad-refs-2026-08-31).
+
+### A mutation gate at 100% can fail on a mutator release (2026-12-23)
+
+Stryker [10.2.0](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.2.0) added
+a `BitwiseOperator` mutator, which rewrites `>>>` to `>>` among other swaps. In
+`fro-bot/.github` the bump to that version failed `Check Mutation Guards` with no source
+change: [run 51160222481](https://github.com/fro-bot/.github/actions/runs/51160222481)
+reports a surviving `BitwiseOperator` mutant on the `(low + high) >>> 1` midpoint in
+`packages/ci-checks/src/barrel-exports.ts`. A gate that allows no survivors is therefore
+sensitive to the tool's version as well as to the code and its tests.
+
+The two shifts give the same result until the sum of the bounds reaches 2^31, where `>>`
+turns negative, so tests on small arrays cannot tell them apart.
+[#4590](https://github.com/fro-bot/.github/pull/4590) added a case with bounds of 2^30 and
+2^30 + 1. It assigns one element of an otherwise empty array, so the large index costs
+almost no memory. The bump passed after that test merged.
