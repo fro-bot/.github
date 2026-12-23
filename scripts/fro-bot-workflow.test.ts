@@ -4552,10 +4552,14 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
         expect(quality).toContain('a review that matches more than one level gets the lowest it matches')
       })
 
-      it('reads a finding in an inline comment as well as in the body', () => {
+      it('counts only a reported problem as a finding, in the body or in an inline comment', () => {
         expect(quality).toContain(
-          "A finding is any claim in the body or in an inline comment, and an inline comment's own file and line count as its citation",
+          'A finding is a defect, a risk or a missing test that the body or an inline comment reports as a problem',
         )
+        expect(quality).toContain(
+          'A summary, a risk rating, a note of what was checked and a description of unchanged code are not findings',
+        )
+        expect(quality).toContain("An inline comment's own file and line count as its citation")
       })
 
       it('counts a diff over 60,000 characters unscored, never scored', () => {
@@ -4580,29 +4584,32 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     })
 
     describe('the rubric', () => {
-      it('has the three levels, level 1 requiring that the cited code supports the finding', () => {
+      it('has the three levels, and gives 0 only when the diff or the findings contradict the review', () => {
         expect(rubric).toContain('Score each review 0, 0.5 or 1 against this rubric')
         expect(rubric).toContain(
-          "1: every finding cites a file or line in the pull request's current diff, the cited code supports the finding, and the verdict follows from the findings",
+          "1: every finding names a file, a line or a change in the pull request's current diff, the diff supports it, and the verdict follows from the findings",
         )
         expect(rubric).toContain(
-          '0.5: a finding is uncited, or its cited code does not clearly support it, or the verdict and findings disagree in degree',
+          '0.5: a finding names no location, or checking it needs evidence outside the diff, or the verdict and findings disagree in degree',
         )
-        expect(rubric).toContain(
-          "0: a finding is about code not in the pull request's current diff, or the verdict contradicts the findings",
-        )
-        expect(rubric).toContain('A review with no findings is scored on the verdict alone')
+        expect(rubric).toContain('0: the diff contradicts a finding, or the verdict contradicts the findings')
       })
 
-      it('checks every citation against the diff itself, not against the review', () => {
+      it('does not treat evidence outside the diff as a contradiction', () => {
         expect(rubric).toContain(
-          "Check each cited file and line against the diff yourself: the review's own claims are not evidence for themselves",
+          'Unchanged code and the behaviour of an outside tool, runtime or service are evidence outside the diff, and a claim about them is not a contradiction',
         )
       })
 
-      it('needs the diff itself to show a claimed outside behaviour', () => {
+      it('scores a passing review with no findings on the reason it gives', () => {
         expect(rubric).toContain(
-          'A claim about how an outside tool, runtime or service behaves is supported only when the diff itself shows that behaviour; otherwise it counts as a finding whose cited code does not clearly support it',
+          'A passing review with no findings scores 1 when it gives a specific reason that the diff supports, 0.5 when it gives none that the diff can check, and 0 when the diff contradicts the reason',
+        )
+      })
+
+      it('checks every finding against the diff itself, not against the review', () => {
+        expect(rubric).toContain(
+          "Check each finding against the diff yourself: the review's own claims are not evidence for themselves",
         )
       })
 
