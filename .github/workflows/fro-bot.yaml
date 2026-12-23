@@ -212,7 +212,8 @@ env:
 
     Do NOT comment on formatting, lint, or style nits handled by CI.
 
-    Output:
+    Start the response file with the `verdict:` frontmatter that the response protocol
+    requires. Without it, no review is posted. Below it, output:
     ## Verdict: PASS / CONDITIONAL / REJECT
     ### Blocking issues
     ### Non-blocking concerns

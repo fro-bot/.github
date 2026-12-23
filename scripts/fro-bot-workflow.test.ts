@@ -567,6 +567,14 @@ describe('fro-bot.yaml prompt content: delivery-mode instructions land in the ri
     expect(remediateIntro).toContain('never poll its checks')
   })
 
+  it('the review prompt asks for the verdict frontmatter above the headings', () => {
+    // The agent posts no review when the response file has no `verdict:` frontmatter.
+    const review = (env.PR_REVIEW_PROMPT ?? '').replaceAll(/\s+/g, ' ')
+    const frontmatter = review.indexOf('Start the response file with the `verdict:` frontmatter')
+    expect(frontmatter).toBeGreaterThan(-1)
+    expect(review.indexOf('## Verdict: PASS / CONDITIONAL / REJECT')).toBeGreaterThan(frontmatter)
+  })
+
   it('the remediate prompt batches override-floor fixes into one PR gated on a passing check-override-floors', () => {
     // check-override-floors audits every advisory at once, so per-package PRs stay red and cannot merge.
     const security = (env.REMEDIATE_CATEGORIES ?? '').replaceAll(/\s+/g, ' ')
