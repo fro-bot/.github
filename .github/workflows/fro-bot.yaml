@@ -810,17 +810,18 @@ env:
     review it is the verdict its body states, such as a "Verdict:" line of PASS, CONDITIONAL or FAIL. A review with
     no verdict either way is unscored.
     Score. Score each review 0, 0.5 or 1 against this rubric, and nothing else; a review that matches more than one
-    level gets the lowest it matches. 1: every finding cites a file or line
-    in the pull request's current diff, the cited code supports the finding, and the verdict follows from the
-    findings. 0.5: a finding is uncited, or its cited code does not clearly support it, or the verdict and findings
-    disagree in degree. 0: a finding is about code not in the pull request's current diff, or the verdict contradicts
-    the findings. A review with no findings is scored on the verdict alone. A finding is any claim in the body or in
-    an inline comment, and an inline comment's own file and line count as its citation. Check each cited file and
-    line against the diff yourself: the review's own claims are not evidence for themselves. A claim about how an
-    outside tool, runtime or service behaves is supported only when the diff itself shows that behaviour; otherwise
-    it counts as a finding whose cited code does not clearly support it. The score is against the
-    current diff, not the patch at review time: a base that moved under an unchanged head can drop a hunk a finding
-    cited, and that finding then scores lower.
+    level gets the lowest it matches. A finding is a defect, a risk or a missing test that the body or an inline
+    comment reports as a problem. A summary, a risk rating, a note of what was checked and a description of unchanged
+    code are not findings. An inline comment's own file and line count as its citation. 1: every finding names a file,
+    a line or a change in the pull request's current diff, the diff supports it, and the verdict follows from the
+    findings. 0.5: a finding names no location, or checking it needs evidence outside the diff, or the verdict and
+    findings disagree in degree. 0: the diff contradicts a finding, or the verdict contradicts the findings.
+    Unchanged code and the behaviour of an outside tool, runtime or service are evidence outside the diff, and a claim
+    about them is not a contradiction. A passing review with no findings scores 1 when it gives a specific reason
+    that the diff supports, 0.5 when it gives none that the diff can check, and 0 when the diff contradicts the
+    reason. Check each finding against the diff yourself: the review's own claims are not evidence for themselves.
+    The score is against the current diff, not the patch at review time: a base that moved under an unchanged head
+    can drop a hunk a finding cited, and that finding then scores lower.
     Append "### Quality" after "### Dispatches". Its first line is its own status line, and every status line ends
     with "; scores are against the current diff": "Status: complete" when the listing was read to the end and every
     sampled review was scored or counted unscored for the size of its diff, for a head pushed after the review or
