@@ -12286,3 +12286,15 @@ The one workflow change of substance is #1872: agent sessions in S3 behind a job
 Reads: repository metadata, root and `.github` listings, the compare commit list and file patches, `package.json`, `ci.yaml`, `fro-bot.yaml`, the README's Wagmi and license lines, and the Renovate preset line. The corrections context was empty.
 
 Sources: https://github.com/marcusrbrown/tokentoilet
+
+## [2026-12-24 12:35] ingest | repo:marcusrbrown/marcusrbrown.github.io
+
+Surveyed marcusrbrown/marcusrbrown.github.io and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/marcusrbrown.github.io. `main` moved `7dca07d` → `8b4febf` (7 commits, all `mrbro-bot[bot]` dependency updates; five files changed: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `fro-bot.yaml` and `renovate.yaml`). No material change: default branch `main`, public, not archived, React/TypeScript/Vite on Node >=24 with pnpm, GitHub Pages deploy, the same eight workflows, MIT declared in the manifest with no root license file, Fro Bot and Renovate both present, so no follow-up draft is needed.
+
+In [[marcusrbrown--marcusrbrown-github-io]] I updated four pins in place and bumped `updated`: the inspected revision, pnpm 11.29.0 → 11.29.1, Playwright 1.65.2 → 1.66.1, and the Fro Bot agent v0.164.0 → v0.170.0 (the pinned SHA matches that tag). The Renovate caller moved `bfra-me/.github` v4.46.0 → v4.52.0, which the page does not state. No dated note, no `sources` entry, and no topic, entity or comparison page changed.
+
+Reads: repository metadata, the tree listing, the compare commit list and file patches, the root and visual-suite READMEs, `package.json`, `pnpm-workspace.yaml` and the workflow files (`fro-bot.yaml`, `e2e-tests.yaml` and `performance.yaml` only in part). The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/marcusrbrown.github.io
