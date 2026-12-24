@@ -81,10 +81,10 @@
     },
     {
       "key": "token-outlier",
-      "meaning": "A single model call whose input exceeds 200,000 tokens.",
+      "meaning": "A single model call whose input exceeds 300,000 tokens, usually a pull request session resumed with its whole history.",
       "source": "tempo",
-      "query": "{ span.gen_ai.usage.input_tokens > 200000 }",
-      "fix_home": "unknown",
+      "query": "{ span.gen_ai.usage.input_tokens > 300000 }",
+      "fix_home": "fro-bot/agent",
       "count": "span-count"
     }
   ],
