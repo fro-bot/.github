@@ -12298,3 +12298,17 @@ In [[marcusrbrown--marcusrbrown-github-io]] I updated four pins in place and bum
 Reads: repository metadata, the tree listing, the compare commit list and file patches, the root and visual-suite READMEs, `package.json`, `pnpm-workspace.yaml` and the workflow files (`fro-bot.yaml`, `e2e-tests.yaml` and `performance.yaml` only in part). The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/marcusrbrown.github.io
+
+## [2026-12-24 12:37] ingest | repo:marcusrbrown/.dotfiles
+
+Surveyed marcusrbrown/.dotfiles and updated the control-plane wiki.
+
+Surveyed marcusrbrown/.dotfiles and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/.dotfiles. `main` moved `39fcd25` → `30d16e5` (108 commits, 19 files), mostly dependency bumps. No material change: default branch `main`, public, not archived, TypeScript, the API still reports no license, the same four workflows and CI jobs. Fro Bot and Renovate are both present, so no follow-up draft is needed.
+
+In [[marcusrbrown--dotfiles]] I updated current-state pins in place (agent v0.164.0 → v0.170.0, `MISE_VERSION` 2026.12.16, `@opencode/cli` 2.6.6, `mise-action` v5.7.0, devcontainer base 2.2.7, Systematic 3.46.0) and the last push date, and added one line for Node 26.15.1 and Bun 1.5.0. I also corrected undated statements that HEAD contradicts, left over from earlier surveys: the mise task list, the Claude settings filename, the location of `AGENTS.md`, and the claim that the harness build is the sole OpenCode binary. I added no dated note and no `sources` entry. In [[github-actions-ci]] I added a dated note on the comment-trigger fork check from #3503.
+
+Reads: repository metadata, the tree listing, the compare commit and file lists, the `fro-bot` and `main` workflows, and the patches of the other two workflows, `.dotfiles/package.json` and `.config/mise/config.toml`. Neither README changed. I also printed patches outside the survey's read limits: the OpenCode, Systematic and cortexkit configs, the devcontainer files and the OpenCode v2 runbook. No finding rests on them alone; the base image and Systematic versions come from commit titles. Plugin and model routing sections were therefore not updated. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/.dotfiles

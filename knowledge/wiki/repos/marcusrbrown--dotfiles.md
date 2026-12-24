@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/.dotfiles
 created: 2026-04-18
-updated: 2026-12-09
+updated: 2026-12-24
 node_id: MDEwOlJlcG9zaXRvcnkxODY5MTU0
 sources:
   - url: https://github.com/marcusrbrown/.dotfiles
@@ -102,17 +102,18 @@ related:
 
 Marcus R. Brown's [[dotfiles]] repository. Uses a **bare git repository** pattern (`GIT_DIR=~/.dotfiles`, `GIT_WORK_TREE=$HOME`) to track shell and development environment configuration directly in `$HOME` without symlinks.
 
-As of `7db92f41d8ddbd83fe4557805ababc5993c8c397`, the `fro-bot.yaml` checkout sets
+As of `30d16e5ec87304c786df9fe0caff95a1a093c19e`, the `fro-bot.yaml` checkout sets
 `persist-credentials: false` for every trigger. The trigger-scoped expression is gone. The agent
 still receives `FRO_BOT_PAT` as its `github-token` input and now sets `isolate-agent: true`. Its
-pin is `fro-bot/agent` `v0.164.0` (`c5a5fb1`), and it also passes `systematic-config` (from the
+pin is `fro-bot/agent` `v0.170.0` (`dbff000`), and it also passes `systematic-config` (from the
 `FRO_BOT_SYSTEMATIC_CONFIG` variable) and a `trace-endpoint` at `traces.fro.bot`. The independent
-`MISE_VERSION` in `main.yaml` is `2026.12.6`. Whether scheduled runs still push was not checked.
+`MISE_VERSION` in `main.yaml` is `2026.12.16`. Whether scheduled runs still push was not checked.
 
-As of `39fcd25412924d40aa6fbb91de6028461567a828`, the machine's OpenCode is the v2 CLI
-(`npm:@opencode/cli` `2.5.0` in mise), and the `@fro.bot/harness` v1 build is retired.
+As of `30d16e5ec87304c786df9fe0caff95a1a093c19e`, the machine's OpenCode is the v2 CLI
+(`npm:@opencode/cli` `2.6.6` in mise), and the `@fro.bot/harness` v1 build is retired.
 `oh-my-opencode-slim` is gone; routing uses Systematic's native orchestration. The CI Script
 Tests matrix runs only the settings-sync and ignore-audit suites. See the 2026-12-09 note below.
+mise pins Node `26.15.1` and Bun `1.5.0`; the tool tables below are older snapshots.
 
 ## 2026-12-09 survey — OpenCode v2 cutover and a narrower script gate
 
@@ -408,7 +409,7 @@ What accumulated in those 967 days is the point: `DOTNET_CLI_TELEMETRY_OPTOUT` l
 - **Purpose:** Synchronize shell configuration and dev environment across machines
 - **Default branch:** `main`
 - **Created:** 2011-06-09
-- **Last push:** 2026-12-09 (was 2026-11-22)
+- **Last push:** 2026-12-24 (was 2026-12-09)
 - **`node_id`:** `MDEwOlJlcG9zaXRvcnkxODY5MTU0` (repo id `1869154`)
 - **License:** _Still undetectable (2026-09-25, SHA `5a890ee`):_ the repo API still returns `license: null`, which makes this the **seventh consecutive survey** without one. _Prior reading (2026-09-10, SHA `fe0144c`):_ the GitHub License API continues to return `null` (`license: null`, `/license` endpoint 404) and no `LICENSE`/`UNLICENSE` file appears in the tree. This is now the **sixth consecutive survey** with no machine-detectable license (first flagged SHA `4df0c2d`, 2026-06-16). Prior surveys through SHA `70c211bc` (2026-06-06) recorded **The Unlicense (public domain)**. Treat license status as **unspecified**.
 - **Topics:** `dotfiles`, `configuration`, `settings`, `preferences`, `zsh`, `sheldon`, `mise`, `starship`
@@ -463,7 +464,7 @@ _Superseded (recorded through 2026-08-26, now known to be documentation of dead 
 | `.config/bash/`         | **Two files only** (since #2506): `exports` (shared env + helper functions) and `aliases` |
 | `.config/zsh/`          | Zsh config and local plugin configs                                                    |
 | `.config/sheldon/`      | Zsh plugin manager: `plugins.toml` (zsh), `plugins.bash.toml` (bash)                   |
-| `.config/mise/`         | Tool version management: `config.toml`, `tasks/` (`distill`, `format`, `install`, `mise`, `opencode`, `print`) |
+| `.config/mise/`         | Tool version management: `config.toml`, `tasks/` (`claude`, `format`, `format-check`, `ignore`, `install`, `mise`, `print`, `typecheck`) |
 | `.config/git/`          | Global git config, ignore, attributes                                                  |
 | `.config/cortexkit/`    | **New (2026-08-28):** upstream-owned cortexkit plugin config — `magic-context.jsonc`, `aft.jsonc` |
 | `.config/starship.toml` | Cross-shell prompt (Catppuccin Mocha palette)                                          |
@@ -715,10 +716,10 @@ Telemetry disabled where possible:
 
 The repo includes configuration for multiple AI coding agents:
 
-- **Claude Code** (`.claude/`): Custom agents (dotfiles-reviewer), commands, rules, `settings.json`
+- **Claude Code** (`.claude/`): Custom agents (dotfiles-reviewer), commands, rules, `settings.template.json`
 - **OpenCode** (`.config/opencode/`): Has its own `AGENTS.md`, plus `commands/`, `scripts/` (`ignore-audit.ts` with its Bun test, and `tsconfig.json`), `skills/` (6: codemap, content-research-writer, copilot-cloud-agent, deepwork, file-organizer, simplify), `opencode.json`, `cli.json`, `systematic.jsonc` and `orchestrator-routing.md` (as of `39fcd25`, 2026-12-09)
 - **cortexkit plugins** (`.config/cortexkit/`, new @ 2026-08-28): `magic-context.jsonc`, `aft.jsonc` — see the plugin-ecosystem section
-- **AGENTS.md** at repo root: Comprehensive project knowledge base for AI agents; refreshed at `90742fb` via `/init-deep`. **Materially corrected @ 2026-09-03/09-04** (#2498/#2506) — the structure tree, the shell-config table, the CONVENTIONS load-chain block, and the ANTI-PATTERNS list all described the dormant Bash subsystem and the double-read `.gitignore`. Tracked-file count 196 → 203
+- **AGENTS.md** in `.dotfiles/`: Comprehensive project knowledge base for AI agents; refreshed at `90742fb` via `/init-deep`. **Materially corrected @ 2026-09-03/09-04** (#2498/#2506) — the structure tree, the shell-config table, the CONVENTIONS load-chain block, and the ANTI-PATTERNS list all described the dormant Bash subsystem and the double-read `.gitignore`. Tracked-file count 196 → 203
 
 #### OpenCode Plugin Ecosystem (as of SHA `fe0144c`, 2026-09-10)
 
@@ -1060,7 +1061,7 @@ Per-agent model assignments in the now-replaced `oh-my-openagent.json`:
 
 Published pre-built image: `ghcr.io/marcusrbrown/dotfiles-devcontainer:latest`
 
-Base image: `mcr.microsoft.com/devcontainers/base:2.1.9` (bumped from 2.1.7 @ 2026-07-10; unchanged @ 2026-09-10). Remote features: `common-utils:2.5.9`, `github-cli:1.1.2` (was 1.1.1), `node:2.1.0`, `lukewiwa/shellcheck:0.2.3`, `schlich/starship:0`.
+Base image: `mcr.microsoft.com/devcontainers/base:2.2.7` (was 2.1.9 @ 2026-09-10). Remote features: `common-utils:2.5.9`, `github-cli:1.1.2` (was 1.1.1), `node:2.1.0`, `lukewiwa/shellcheck:0.2.3`, `schlich/starship:0`.
 
 #### The `remoteEnv` `GIT_DIR` leak (SHA `fe0144c`, 2026-09-10) — the interval's hardest failure
 
@@ -1113,7 +1114,7 @@ Host requirements: 4 CPUs. Workspace mounted as Docker volume for performance.
 _2026-09-25:_ the Script Tests matrix legs now also run `cache-plateau.test.ts`, `settings-sync.test.ts` (under `.claude/scripts`), `ignore-audit.test.ts`, and the live `ignore-audit.ts` allowlist audit. The ubuntu leg only runs `bun install --frozen-lockfile` in `.dotfiles/`, `tsc --noEmit` on both script projects, and `prettier --check .devcontainer .dotfiles .github`. The `Script Tests` aggregator name is unchanged.
 
 1. **Devcontainer CI** — Builds devcontainer image, pushes to GHCR on push/release, uses `cacheFrom` for PR builds. Runs `devcontainer-info` as smoke test.
-2. **Install mise** — Checks out repo, installs mise via `jdx/mise-action@v4.3.0`; `MISE_VERSION` pinned to **`2026.9.4`** as of SHA `fe0144c` (was `2026.8.14`). Renovate tracks the action, the `MISE_VERSION` env var, and (new this window) the same marker inside the two devcontainer feature install scripts.
+2. **Install mise** — Checks out repo, installs mise via `jdx/mise-action@v5.7.0`; `MISE_VERSION` pinned to **`2026.9.4`** as of SHA `fe0144c` (was `2026.8.14`). Renovate tracks the action, the `MISE_VERSION` env var, and (new this window) the same marker inside the two devcontainer feature install scripts.
 
    **`cache: false` — a cache that defeated the verification it wrapped (#2503, 2026-09-04).** The job's whole purpose is to prove every tool in `.config/mise/config.toml` installs cleanly; **a cache hit skips the install being verified**, so the job could pass without ever exercising the thing under test. The second failure mode was worse and is the transferable one: keyed on mise version × config hash × ref, the cache accumulated **nine ~993 MB entries — 8.9 GB of the repo's 10 GB budget** — and LRU-evicted every other cache in the repository, including the **~40 KB agent session caches that carry continuity between Fro Bot runs**. A 993 MB entry and a 40 KB entry compete on equal terms in an LRU eviction over a shared quota; the large one always wins and the small, high-value one always loses. The rationale is committed as a comment above the step so the next person to "optimize" the job reads the reason first. Cataloged in [[github-actions-ci]].
 3. **Script Tests (matrix) — durable, second survey (SHA `fe0144c`, 2026-09-10: Bun bumped `1.4.0` → **`1.4.2`** in lockstep with the mise pin; structure otherwise byte-stable).** Introduced at SHA `3479589` (`ci: run the script tests on macOS as well as Linux`, #2432) as a `script-tests-matrix` job running on `[ubuntu-latest, macos-latest]` (`fail-fast: false`). Each leg: sets up Bun via `oven-sh/setup-bun@v2.2.0`, verifies `lsof` is present, then runs `bun test opencode-doctor.test.ts` and `bun test ollama-distill.test.ts` under `.config/opencode/scripts`. Tests needing a real OpenCode server binary self-skip when none resolves — no runner is installed in CI. A separate **`Script Tests` aggregator job** (`needs: [script-tests-matrix]`, `if: always()`) collapses the per-leg matrix names into one stable status context so branch protection has a single required check to bind to (a required matrix leg name would never report and would block every PR). This is the **first CI-enforced unit-test surface** for the repo's Bun/TypeScript operational scripts (`opencode-doctor`, `ollama-distill`), and the first cross-platform (macOS) CI leg. The scripts dir gained a `lib/` subdirectory and `tsconfig.json` to support the test harness.
@@ -1199,9 +1200,9 @@ Extends `fro-bot/.github:common-settings.yaml`. Confirms membership in the Fro B
 ## Cross-References
 
 - Shares [[mise]] tooling and Renovate config patterns with [[marcusrbrown--ha-config]]. The mise 2026.9.0 pyenv-resolution change recorded here is an upstream behavior shift with fleet reach — see [[mise]]
-- Consumes [[marcusrbrown--systematic]] as `@fro.bot/systematic@3.16.5` via OpenCode plugin slot (was 3.15.0; steady v3 minor train, `workflow_guard` held); cross-confirmed downstream at [[fro-bot--systematic]]
+- Consumes [[marcusrbrown--systematic]] as `@fro.bot/systematic@3.46.0` via OpenCode plugin slot; cross-confirmed downstream at [[fro-bot--systematic]]
 - **First consumer-side sighting of [[pi-coding-agent]]:** `.config/cortexkit/magic-context.jsonc` and `aft.jsonc` now carry sibling `"opencode"` / `"pi"` model blocks. The multi-harness split documented source-side at [[marcusrbrown--systematic]] has reached a third-party plugin's config schema
-- Consumes [[fro-bot--agent]] both as the `fro-bot/agent@v0.109.4` workflow action (was v0.105.0) and as the `@fro.bot/harness@1.18.29-harness.88b6b5fb` CLI build pinned in mise (harness base `1.18.29`); stock `opencode-ai` still absent, so the harness build remains the sole OpenCode binary. Its `applyCaching()` family gate is the subject of finding 7 above
+- Consumes [[fro-bot--agent]] as the `fro-bot/agent@v0.170.0` workflow action. The `@fro.bot/harness` CLI build it also used to pin in mise is retired in favor of `@opencode/cli`. Its `applyCaching()` family gate is the subject of finding 7 above
 - [[marcusrbrown--opencode-copilot-delegate]] consumed as a headless OpenCode plugin (`opencode-copilot-delegate@0.12.1`, held for a second survey); coexists with the `copilot-cli` / `copilot-cloud-agent` skills
 - Anthropic auth: on upstream `@cortexkit/opencode-anthropic-auth@1.22.0` (was 1.19.1 @ 2026-08-26); Marcus's fork [[marcusrbrown--cortexkit-anthropic-auth]] remains unconsumed here across six surveys — and that fork's own workflow is now `disabled_inactivity`, so the fork is doubly dormant. Companion `@cortexkit/opencode-openai-auth@0.7.1` (was 0.6.3) backs the OpenAI routing
 - Shares the `impeccable` design-lint skill with [[fro-bot--dashboard]] (dotfiles wires it into OMO-slim `designer`/`fixer` agents; dashboard, as of its 2026-07-23 survey, now vendors the same skill in-repo at `.agents/skills/impeccable/` plus an Impeccable OpenCode plugin at `.opencode/impeccable/`, alongside its CI Design Check). Both repos also independently closed an agent **delivery break** — dashboard at the workflow layer (output-mode + credential scoping), dotfiles at the prompt layer

@@ -2,7 +2,7 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-23
+updated: 2026-12-24
 sources:
   - url: https://github.com/fro-bot/.github/pull/4589
     sha: 05518c9a53907e0e4ea2201d0bd23ce716613ed8
@@ -2822,6 +2822,8 @@ This is the [choose your failure direction deliberately](#an-agents-self-identit
 _2026-12-14:_ [[marcusrbrown--dev-like]] added a step with the same name (`main` at `ed78b90b`) in the fail-closed shape. It maps a null fork flag to `unknown`, skips the run cleanly on `true`, and exits 1 on anything other than `false`. Only after that does it output the head SHA, and only when the head repository is this one. That SHA feeds both the checkout ref and the agent's `trusted-head-sha`. I read the workflow, not a run.
 
 _2026-12-23:_ [[marcusrbrown--tokentoilet]] closed the gap described above in #1872 (`7e158224`). The step now reads `.head.repo.full_name // ""` and exits 1 unless it equals `github.repository`, so a null head repository is refused. The job-level condition compares the same field instead of negating `fork`. Comparing identity also avoids the jq `//` trap in [Boolean-preserving fork guards](#boolean-preserving-fork-guards-and-pre-agent-gates-2026-10-08), because the value is a string and not a boolean. I read the workflow, not a run. Source: [tokentoilet@6716b1ae](https://github.com/marcusrbrown/tokentoilet/blob/6716b1aed7978ab809d89d6d95822020036cd0cd/.github/workflows/fro-bot.yaml).
+
+_2026-12-24:_ [[marcusrbrown--dotfiles]] added the same identity check in #3503 (`57ad687f`). Before that, its `issue_comment` runs checked out `refs/pull/N/head` with no fork check, because the job-level condition cannot see a pull request on that event. The step reads the head repository and head SHA in one API call, refuses a repository that is not this one (including an empty name), and outputs the SHA. The checkout uses that SHA and no longer the moving `refs/pull/N/head` ref, so a push after the check does not change what is checked out. I read the workflow, not a run. Source: [dotfiles@30d16e5e](https://github.com/marcusrbrown/.dotfiles/blob/30d16e5ec87304c786df9fe0caff95a1a093c19e/.github/workflows/fro-bot.yaml).
 
 ### The Control Plane Fails Its Own Delivery Lint (2026-09-08)
 
