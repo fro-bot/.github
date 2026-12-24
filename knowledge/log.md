@@ -12250,3 +12250,39 @@ Material: `release.yaml` now dispatches infra's `deploy.yaml` router with `app=d
 Reads: repository metadata, the tree listing, the compare commit and file lists with patches for the manifest, workflows and contract README, the root README, `package.json`, the setup action, the `main`, `release`, `release-pending`, `fro-bot` and `renovate` workflows, the descriptions of #1022 and #1028, and Release run results. Contract 1.16.0 comes from the #1026 commit title, not from source. The corrections context was empty.
 
 Sources: https://github.com/fro-bot/dashboard
+
+## [2026-12-23 06:10] manual-edit | topic:github-actions-ci
+
+Staged two learnings from the 2026-12-23 remediation handoff, after checking each against repository state. In [[github-actions-ci]] I added one section on workflow tests that hard-code an action's commit SHA (from the diffs of #4589 and #4591) and one on Stryker 10.2.0's `BitwiseOperator` mutator failing a zero-survivor mutation gate (from the 10.2.0 release notes, the failing run 51160222481 and the diff of #4590). I added three `sources` entries and bumped `updated`. No existing text changed.
+
+Sources: https://github.com/fro-bot/.github/pull/4589, https://github.com/fro-bot/.github/pull/4590, https://github.com/fro-bot/.github/pull/4591, https://github.com/stryker-mutator/stryker-js/releases/tag/v10.2.0
+
+## [2026-12-23 06:13] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@15d195ae286aeb01fd4575746e570011af316c54
+
+## [2026-12-23 12:24] ingest | repo:marcusrbrown/mothership
+
+Surveyed marcusrbrown/mothership and updated the control-plane wiki.
+
+Surveyed marcusrbrown/mothership and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/mothership. `main` moved `83b7d37` → `27975c0`, one commit: the `fro-bot/agent` bump in #246. Its title says v0.165.0, but the workflow pins v0.168.0, and the pinned SHA matches that tag. No material change: default branch `main`, public, not archived, Bun/TypeScript + Rust/Tauri, MIT, the same eight workflows, Fro Bot and Renovate present, and no tags or releases.
+
+In [[marcusrbrown--mothership]] I updated the current-pins line in place (agent v0.164.0 → v0.168.0) and corrected three stale tech-stack cells that earlier surveys had left behind (Vite 7.3.8, space-bus 0.15.0, MCP SDK 1.32.0), then bumped `updated`. I added no dated note and no `sources` entry. In [[github-actions-ci]] I added a dated correction: mothership no longer uses the older model-tier shape, since #248. Fro Bot is present, so no follow-up draft is needed. Reads were limited to repository metadata, the tree listing, commit comparisons, the README, both manifests, the Renovate config, the workflow files (`release.yaml` only in part), and tag and release counts. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/mothership
+
+## [2026-12-23 12:30] ingest | repo:marcusrbrown/tokentoilet
+
+Surveyed marcusrbrown/tokentoilet and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/tokentoilet. `main` moved `b4179ae` → `6716b1a` (2026-12-22, #1867), 31 commits, 28 of them `mrbro-bot[bot]` dependency bumps. No material change: default branch `main`, public, not archived, TypeScript/pnpm, no license, the same five workflows and CI jobs, Fro Bot and Renovate both present, so no follow-up draft is needed.
+
+The one workflow change of substance is #1872: agent sessions in S3 behind a job-level queue, a 45-minute job cap, and PR-head guards that compare the head repository's name and so refuse a deleted fork. In [[marcusrbrown--tokentoilet]] I updated the current-state line and the shared-ecosystem table (agent v0.164.0 → v0.168.0, `bfra-me/.github` v4.47.0 → v4.51.0, pnpm 11.29.0 → 11.29.1, Next.js 16.5.0 → 16.5.3). I also corrected undated statements that HEAD contradicts, most of them left over from earlier surveys: the Fro Bot integration list (including "no delivery half" and the perpetual report issue), the CI job list, and the claim that `web3-conventions.test.ts` is not on `main`. Bumped `updated`; no dated note and no `sources` entry. In [[github-actions-ci]] I added a dated note that the fail-open fork guard is fixed.
+
+Reads: repository metadata, root and `.github` listings, the compare commit list and file patches, `package.json`, `ci.yaml`, `fro-bot.yaml`, the README's Wagmi and license lines, and the Renovate preset line. The corrections context was empty.
+
+Sources: https://github.com/marcusrbrown/tokentoilet

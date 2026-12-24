@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/mothership
 created: 2026-07-06
-updated: 2026-12-13
+updated: 2026-12-23
 node_id: R_kgDOTOX0_A
 sources:
   - url: https://github.com/marcusrbrown/mothership
@@ -79,8 +79,8 @@ The tables and detailed survey below retain their **2026-09-08 snapshot**.
 The following bounded observations are the newer evidence; historical issue,
 release, alert, and workflow-run counts were not rechecked.
 
-Current pins (2026-12-07, `main` at `2e15d69`): `fro-bot/agent` **v0.164.0**
-(SHA `c5a5fb1`) with `isolate-agent: 'true'`, Vite `7.3.8`, `@tauri-apps/cli`
+Current pins (2026-12-23, `main` at `27975c0`): `fro-bot/agent` **v0.168.0**
+(SHA `f327a8d`) with `isolate-agent: 'true'`, Vite `7.3.8`, `@tauri-apps/cli`
 `2.12.6`, `@types/react` / `@types/react-dom` `19.3.0`. `fro-bot.yaml` now
 declares `output-mode` (`branch-pr` for schedule and dispatch, `auto` otherwise);
 see the 2026-12-07 note below.
@@ -455,12 +455,12 @@ The `AGENTS.md` Invariants section is the canonical contract; the Fro Bot review
 | ----------------- | --------------------------------------------------------------------------------- |
 | Desktop shell     | Tauri v2 (`@tauri-apps/api` ^2, `@tauri-apps/cli` 2.12.6, `@tauri-apps/plugin-opener` ^2 — renamed from `tauri-plugin-opener` since 2026-07-06) |
 | Frontend          | React 19.1 + React DOM 19.1, TypeScript ~5.8.3                                     |
-| Build             | Vite ^7.0.4 + `@vitejs/plugin-react`                                              |
+| Build             | Vite 7.3.8 + `@vitejs/plugin-react`                                              |
 | Layout engine     | dockview ^7.0.2 + dockview-react (imperative panel API behind a typed command layer) |
 | Prompt bar        | Tiptap ^3 (`core`, `react`, `starter-kit`, `extension-mention`, `pm`, `suggestion`) — `@`-mentions |
 | Terminal          | `@xterm/xterm` ^6 + `@xterm/addon-fit` + `@xterm/addon-webgl`                     |
-| Bus/server client | `@fro.bot/space-bus` 0.14.0 (pinned; contract + core library surface — was 0.7.0 at 2026-07-06, +7 minors in ~2 weeks; `workspace/tauri-fs.ts` now also consumes `@fro.bot/space-bus/attach` `resolveManagedServer`) |
-| MCP               | `@modelcontextprotocol/sdk` 1.29.0 (`ide_*` server + bridge)                      |
+| Bus/server client | `@fro.bot/space-bus` 0.15.0 (pinned; contract + core library surface — was 0.7.0 at 2026-07-06, then 0.14.0 at 2026-07-21; `workspace/tauri-fs.ts` now also consumes `@fro.bot/space-bus/attach` `resolveManagedServer`) |
+| MCP               | `@modelcontextprotocol/sdk` 1.32.0 (`ide_*` server + bridge)                      |
 | Boundary parsing  | zod ^4.4.3                                                                        |
 | Rust core         | tauri 2, `tauri-plugin-opener` 2, serde/serde_json 1, `portable-pty` 0.9, uuid 1 (v4) |
 | Test              | `bun test` (TS decision fns), `cargo test` (Rust decision fns); `vite.config.test.ts` present alongside `vite.config.ts` |
