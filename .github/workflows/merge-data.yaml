@@ -2,6 +2,8 @@
 name: Merge Data Branch
 
 on:
+  push:
+    branches: [main] # Retries a promotion that yielded, failed a check or fell behind as soon as `main` moves
   repository_dispatch:
     types:
       - promote-data
@@ -17,8 +19,8 @@ on:
 
 # One group for every trigger and no cancellation: a run that is waiting on checks or about to merge is
 # never cut off. GitHub keeps one running and one pending run per group, so a later trigger replaces a run
-# that is already pending (a dispatch during an active Sunday run can replace the pending weekly run; the
-# next Sunday recovers). The run that starts reads the live state.
+# that is already pending (a push or a dispatch during an active Sunday run can replace the pending weekly
+# run; the next Sunday recovers). The run that starts reads the live state.
 concurrency:
   group: merge-data
   cancel-in-progress: false

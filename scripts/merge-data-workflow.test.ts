@@ -87,8 +87,9 @@ function indexOfStep(predicate: (step: Step) => boolean, list: readonly Step[] =
 }
 
 describe('merge-data.yaml triggers, concurrency and permissions', () => {
-  it('triggers on the explicit promotion dispatch, the weekly and daily schedules and manual dispatch', () => {
-    expect(parsed.on.push).toBeUndefined()
+  it('triggers on every push to main, the promotion dispatch, the weekly and daily schedules and manual dispatch', () => {
+    // A promotion that yielded, failed a check or fell behind is retried when main moves, not a day later.
+    expect(parsed.on.push).toEqual({branches: ['main']})
     expect(parsed.on.repository_dispatch?.types).toEqual(['promote-data'])
     expect(parsed.on.schedule).toEqual([{cron: '0 22 * * 0'}, {cron: '0 22 * * 1-6'}])
     expect(parsed.on).toHaveProperty('workflow_dispatch')
