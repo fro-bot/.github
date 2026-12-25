@@ -2,8 +2,16 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-22
+updated: 2026-12-24
 sources:
+  - url: https://github.com/fro-bot/.github/pull/4589
+    sha: 05518c9a53907e0e4ea2201d0bd23ce716613ed8
+    accessed: 2026-12-23
+  - url: https://github.com/fro-bot/.github/pull/4590
+    sha: 5d3e2bd79acc28f1ac18cbe930a9908fd081aaf7
+    accessed: 2026-12-23
+  - url: https://github.com/stryker-mutator/stryker-js/releases/tag/v10.2.0
+    accessed: 2026-12-23
   - url: https://github.com/fro-bot/dashboard/blob/fc4a431b08cd115696506f24e7fb9201f27a7802/.github/workflows/release.yaml
     sha: fc4a431b08cd115696506f24e7fb9201f27a7802
     accessed: 2026-12-22
@@ -536,6 +544,8 @@ On 2026-12-03 the six `web-apps` repositories merged one shape for the agent ste
 Three `harness-tools` repositories still use the older shape, `(cond && TIER) || (cond2 && TIER2) || vars.FRO_BOT_MODEL`: [[fro-bot--space-bus]] (`da4908eb`), [[marcusrbrown--mothership]] (`ef98486f`) and [[marcusrbrown--opencode-copilot-delegate]] (`fb3e3686`). The conditions there do not overlap either, so an unset tier variable still falls through to `FRO_BOT_MODEL` and not to the other tier. The behaviour matches; the difference is that the brief's wording asks for the fallback inside each tier's own condition. If a third tier is ever added, or two conditions overlap, the older shape can leak the choice to another tier, and the in-condition fallback cannot. I read the workflow files at those commits; I did not run them.
 
 _2026-12-16:_ This contradicts the section above for [[marcusrbrown--sparkle]]. At `84c629c5`, its `model` expression has **three** tiers, not two complementary conditions. #2305 added them: review (`pull_request`, `pull_request_review_comment`, `issue_comment` on a PR, `workflow_dispatch` in review mode), act (`schedule`, `workflow_dispatch` in any other mode) and light (`issues`, `discussion_comment`, `issue_comment` on an issue). Each tier writes its fallback inside its own condition: `(cond && (vars.FRO_BOT_MODEL_<TIER> || vars.FRO_BOT_MODEL)) || … || vars.FRO_BOT_MODEL`. This is the third-tier case the paragraph above warns about, built in the shape that keeps an unset tier from leaking. Events outside all three conditions fall through to `FRO_BOT_MODEL`. #2305 landed on 2026-12-03 (`2970b1f`) and was the first tiered expression in sparkle's file, so the 12-04 section was wrong about sparkle from the start. I read the workflow diff only and did not observe a run.
+
+_2026-12-23:_ [[marcusrbrown--mothership]] no longer uses the older shape described above. Its #248 (`83b7d378`, 2026-12-13) moved the `FRO_BOT_MODEL` fallback inside each tier's own condition and gave all other events an explicit third tier. I read the workflow file only and did not recheck the other two `harness-tools` repositories. Source: [mothership@27975c00](https://github.com/marcusrbrown/mothership/blob/27975c00a4d6335fd6fb90dfcf07aae47d827069/.github/workflows/fro-bot.yaml).
 
 Sources: [gpt `fro-bot.yaml`](https://github.com/marcusrbrown/gpt/blob/main/.github/workflows/fro-bot.yaml), [space-bus@da4908eb](https://github.com/fro-bot/space-bus/blob/da4908eb896b153d3fe362d6790a40ebd5c6d347/.github/workflows/fro-bot.yaml#L422-L427), [mothership@ef98486f](https://github.com/marcusrbrown/mothership/blob/ef98486fc8c395d32fa2b437d4f193fbef1bc7b2/.github/workflows/fro-bot.yaml#L351-L356), [opencode-copilot-delegate@fb3e3686](https://github.com/marcusrbrown/opencode-copilot-delegate/blob/fb3e3686351a8f03685ae434b9c268d6d19e4b5a/.github/workflows/fro-bot.yaml#L851-L856), [fro-bot/.github#4471](https://github.com/fro-bot/.github/issues/4471).
 
@@ -2811,6 +2821,10 @@ This is the [choose your failure direction deliberately](#an-agents-self-identit
 
 _2026-12-14:_ [[marcusrbrown--dev-like]] added a step with the same name (`main` at `ed78b90b`) in the fail-closed shape. It maps a null fork flag to `unknown`, skips the run cleanly on `true`, and exits 1 on anything other than `false`. Only after that does it output the head SHA, and only when the head repository is this one. That SHA feeds both the checkout ref and the agent's `trusted-head-sha`. I read the workflow, not a run.
 
+_2026-12-23:_ [[marcusrbrown--tokentoilet]] closed the gap described above in #1872 (`7e158224`). The step now reads `.head.repo.full_name // ""` and exits 1 unless it equals `github.repository`, so a null head repository is refused. The job-level condition compares the same field instead of negating `fork`. Comparing identity also avoids the jq `//` trap in [Boolean-preserving fork guards](#boolean-preserving-fork-guards-and-pre-agent-gates-2026-10-08), because the value is a string and not a boolean. I read the workflow, not a run. Source: [tokentoilet@6716b1ae](https://github.com/marcusrbrown/tokentoilet/blob/6716b1aed7978ab809d89d6d95822020036cd0cd/.github/workflows/fro-bot.yaml).
+
+_2026-12-24:_ [[marcusrbrown--dotfiles]] added the same identity check in #3503 (`57ad687f`). Before that, its `issue_comment` runs checked out `refs/pull/N/head` with no fork check, because the job-level condition cannot see a pull request on that event. The step reads the head repository and head SHA in one API call, refuses a repository that is not this one (including an empty name), and outputs the SHA. The checkout uses that SHA and no longer the moving `refs/pull/N/head` ref, so a push after the check does not change what is checked out. I read the workflow, not a run. Source: [dotfiles@30d16e5e](https://github.com/marcusrbrown/.dotfiles/blob/30d16e5ec87304c786df9fe0caff95a1a093c19e/.github/workflows/fro-bot.yaml).
+
 ### The Control Plane Fails Its Own Delivery Lint (2026-09-08)
 
 Direct confirmation, from `fro-bot/.github` itself, of the fleet lint proposed one day earlier in [A Delivery Contract With Only One Half Implemented](#a-delivery-contract-with-only-one-half-implemented-2026-09-07). That entry recommended asserting, for every repo whose agent prompt mandates commit/push/PR, that the workflow contains a delivery step after the agent step. **Run the lint against the repository that authors the prompt and it fails there too.**
@@ -4781,3 +4795,34 @@ internals and repository protection settings were outside the survey. This does
 not prove release bypasses validation internally, only that the workflow itself
 does not encode a dependency on CI success. Both workflow files use SHA-pinned
 external actions. Neither calls a Fro Bot agent.
+
+### A workflow test that repeats an action's commit SHA breaks on the next bump (2026-12-23)
+
+Until 2026-12-22, `scripts/fro-bot-workflow.test.ts` in `fro-bot/.github` compared
+`uses:` values with full commit SHAs. The SHA then lived in two places, and Renovate
+updates only the workflow, so any bump of one of those actions failed the test although
+the workflow was correct. [#4589](https://github.com/fro-bot/.github/pull/4589) replaced
+the literals for `upload-artifact`, `download-artifact` and `create-github-app-token`
+with a match on the action name plus `@[\da-f]{40}`.
+
+The pattern keeps the property the test is there for: the expected action is used, and a
+tag or branch ref still fails. A looser check that only looks for `owner/action@`, which
+[#4591](https://github.com/fro-bot/.github/pull/4591) had used for one of the three,
+accepts a floating tag. This is the test-side form of
+[SHA-Pinning Rules That Only Reject Known-Bad Refs](#sha-pinning-rules-that-only-reject-known-bad-refs-2026-08-31).
+
+### A mutation gate at 100% can fail on a mutator release (2026-12-23)
+
+Stryker [10.2.0](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.2.0) added
+a `BitwiseOperator` mutator, which rewrites `>>>` to `>>` among other swaps. In
+`fro-bot/.github` the bump to that version failed `Check Mutation Guards` with no source
+change: [run 51160222481](https://github.com/fro-bot/.github/actions/runs/51160222481)
+reports a surviving `BitwiseOperator` mutant on the `(low + high) >>> 1` midpoint in
+`packages/ci-checks/src/barrel-exports.ts`. A gate that allows no survivors is therefore
+sensitive to the tool's version as well as to the code and its tests.
+
+The two shifts give the same result until the sum of the bounds reaches 2^31, where `>>`
+turns negative, so tests on small arrays cannot tell them apart.
+[#4590](https://github.com/fro-bot/.github/pull/4590) added a case with bounds of 2^30 and
+2^30 + 1. It assigns one element of an otherwise empty array, so the large index costs
+almost no memory. The bump passed after that test merged.
