@@ -193,6 +193,10 @@ jobs:
         id: npm-gate
         run: |
           version=$(npm --version)
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::npm '$version' is not a release version, so it cannot be checked against 11.10.0"
+            exit 1
+          fi
           oldest=$(printf '%s\n' 11.10.0 "$version" | sort -V | head -n 1)
           if [ "$oldest" != "11.10.0" ]; then
             echo "::error::npm $version is older than 11.10.0, which trusted publishing and min-release-age require"

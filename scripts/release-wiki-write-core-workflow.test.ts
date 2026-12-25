@@ -21,6 +21,7 @@ import {
 import {tmpdir} from 'node:os'
 import {dirname, join, resolve} from 'node:path'
 import process from 'node:process'
+import {runStepWithStubs} from '@fro-bot/test-kit/workflow-step'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 import {parse} from 'yaml'
 
@@ -290,6 +291,23 @@ describe('release-wiki-write-core.yaml publish job contents', () => {
     expect(runOf(stepById(publishJob, 'npm-gate'))).toContain('11.10.0')
     expect(runOf(stepById(publishJob, 'validate'))).toContain('git merge-base --is-ancestor')
     expect(runOf(stepById(publishJob, 'validate'))).toContain('git rev-list --count')
+  })
+
+  it.each([
+    ['11.10.0', true],
+    ['11.11.1', true],
+    ['12.0.0', true],
+    ['11.9.9', false],
+    ['11.10.0-rc.1', false],
+    ['12.0.0-pre.1', false],
+    ['', false],
+  ])('the npm gate on npm %j passes: %s', (version, passes) => {
+    // `sort -V` ranks a prerelease above its release, so the comparison alone would accept 11.10.0-rc.1.
+    const gate = runOf(stepById(publishJob, 'npm-gate'))
+    const result = runStepWithStubs(`set -e\nnpm() { printf '%s\\n' "$STUB_NPM_VERSION"; }\n${gate}`, {
+      env: {STUB_NPM_VERSION: version},
+    })
+    expect(result.status === 0).toBe(passes)
   })
 
   it('runs the release tool from the scratch prefix, not from the checkout', () => {
