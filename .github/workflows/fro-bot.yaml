@@ -1600,7 +1600,7 @@ jobs:
 
       - name: Run Fro Bot
         id: fro-bot-agent
-        uses: fro-bot/agent@dbff0001c64674a9801c95de2ded6bcfd8497736 # v0.170.0
+        uses: fro-bot/agent@93d1e91252fe1dfbb7c72ac1620cb3005a2d257b # v0.171.0
         env:
           # Session-store keys: this step only. isolate-agent keeps them from the agent process.
           AWS_ACCESS_KEY_ID: ${{ secrets.FRO_BOT_S3_ACCESS_KEY_ID }}
@@ -1926,7 +1926,7 @@ jobs:
 
       - name: Run Fro Bot
         id: fro-bot-agent
-        uses: fro-bot/agent@dbff0001c64674a9801c95de2ded6bcfd8497736 # v0.170.0
+        uses: fro-bot/agent@93d1e91252fe1dfbb7c72ac1620cb3005a2d257b # v0.171.0
         env:
           OPENCODE_PROMPT_ARTIFACT: 'true'
           PERSONA: ${{ steps.persona.outputs.content }}
@@ -2116,7 +2116,7 @@ jobs:
 
       - name: Run Fro Bot
         id: fro-bot-agent
-        uses: fro-bot/agent@dbff0001c64674a9801c95de2ded6bcfd8497736 # v0.170.0
+        uses: fro-bot/agent@93d1e91252fe1dfbb7c72ac1620cb3005a2d257b # v0.171.0
         env:
           OPENCODE_PROMPT_ARTIFACT: 'true'
           # Same expression as Remediate and Observe: all daily-pass jobs share one run id.
@@ -2383,7 +2383,7 @@ jobs:
 
       - name: Run Fro Bot
         id: fro-bot-agent
-        uses: fro-bot/agent@dbff0001c64674a9801c95de2ded6bcfd8497736 # v0.170.0
+        uses: fro-bot/agent@93d1e91252fe1dfbb7c72ac1620cb3005a2d257b # v0.171.0
         env:
           OPENCODE_PROMPT_ARTIFACT: 'true'
           PERSONA: ${{ steps.persona.outputs.content }}
