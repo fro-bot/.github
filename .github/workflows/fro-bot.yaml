@@ -1038,6 +1038,9 @@ env:
        otherwise unscanned entries and mark coverage partial. Report adoptable
        findings only; make no changes in this category, except to `program-proposal`
        issues: file and edit those, under the proposal rules in the output section.
+       The agent steps of this repository take `FRO_BOT_PAT` as `github-token` on
+       purpose, because they review and write as the `fro-bot` user: never report
+       that as a finding.
 
        DOMAIN GAPS
        Read program-domains.json on the default branch you checked out, with each
