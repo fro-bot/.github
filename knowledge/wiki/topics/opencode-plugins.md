@@ -2,8 +2,11 @@
 type: topic
 title: OpenCode Plugin Development
 created: 2026-04-23
-updated: 2026-12-22
+updated: 2026-12-25
 sources:
+  - url: https://github.com/fro-bot/agent/blob/baa0888414b498b2ea687718524d2df315960a92/packages/opencode-plugin/README.md
+    sha: baa0888414b498b2ea687718524d2df315960a92
+    accessed: 2026-12-25
   - url: https://github.com/marcusrbrown/systematic
     sha: 39f75be4384a4485d66acfd767bc72f5bf95169c
     accessed: 2026-12-22
@@ -155,6 +158,14 @@ tags: [opencode, plugin, sdk, subprocess, async, delegation, workflow, skills, a
 ---
 
 # OpenCode Plugin Development
+
+## 2026-12-25: a hook sees only the changes made by plugins listed before it
+
+At `baa08884`, the `@fro.bot/opencode-plugin` README in [[fro-bot--agent]] tells users to list that plugin last in `plugins`. OpenCode runs hooks in list order, and the plugin's tracing recorder takes its snapshot of a request when its own `context` hook fires. A plugin listed later can still drop tools or trim system text, so the trace can show content the model never received. With tracing on, the plugin checks the host's plugin list on every model request and warns on stderr when a package or local plugin with a server part follows it. For plugin authors: anything that records or measures a request reports the state at its own position in the list, not what was sent, and should say so.
+
+The deploy README at the same commit adds a V2 credential limit. The workspace now supplies provider keys through `provider.<id>.options.apiKey: "{file:…}"` instead of the credential store. Those keys reach model providers only. Web search providers such as `exa` and `tavily` read the credential store, so a key supplied by file does not connect them. These are README statements, not tested against a running host.
+
+Sources: [plugin README @baa08884](https://github.com/fro-bot/agent/blob/baa0888414b498b2ea687718524d2df315960a92/packages/opencode-plugin/README.md), [deploy README @baa08884](https://github.com/fro-bot/agent/blob/baa0888414b498b2ea687718524d2df315960a92/deploy/README.md).
 
 ## 2026-12-12: floor and current pins for each host line
 

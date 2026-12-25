@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-24
+updated: 2026-12-25
 sources:
+  - url: https://github.com/fro-bot/agent/blob/baa0888414b498b2ea687718524d2df315960a92/.github/workflows/opencode-plugin-release.yaml
+    sha: baa0888414b498b2ea687718524d2df315960a92
+    accessed: 2026-12-25
   - url: https://github.com/fro-bot/.github/pull/4589
     sha: 05518c9a53907e0e4ea2201d0bd23ce716613ed8
     accessed: 2026-12-23
@@ -675,6 +678,8 @@ Sources: [CI](https://github.com/fro-bot/agent/blob/e9a6bde10dac023db36e608273d8
 [self-hosted workflow](https://github.com/fro-bot/agent/blob/e9a6bde10dac023db36e608273d8bc4d55709691/.github/workflows/fro-bot.yaml),
 and [plugin release workflow](https://github.com/fro-bot/agent/blob/e9a6bde10dac023db36e608273d8bc4d55709691/.github/workflows/opencode-plugin-release.yaml).
 See [[opencode-plugins]] for the conditional real-host test boundary.
+
+**Update (2026-12-25, `baa08884`).** The plugin lane no longer publishes prereleases: only stable versions pass, always to `latest`. It now guards against two ways a rerun can go wrong. If the version is already on npm, the publish job compares npm's shasum with the packed tarball and stops on a mismatch, so a GitHub release cannot attach a different build. Before a new publish it refuses a rerun attempt, and it refuses a version below npm's current `latest`, failing closed when `latest` cannot be read. A separate `contents: write` job, which checks out no repository code, tags the commit that was built and passes `--latest=false`, so a second package in the repository does not take the "latest" pointer from the main product. I read the [workflow](https://github.com/fro-bot/agent/blob/baa0888414b498b2ea687718524d2df315960a92/.github/workflows/opencode-plugin-release.yaml) and observed no run.
 
 ## Retire a delivery diagnosis when the declared channel changes (2026-11-07)
 
@@ -4004,6 +4009,8 @@ installs on every downstream runner. Three repairs, cheapest first:
 - Have Renovate rebase and re-commit on refresh so the branch commit message tracks the update. This is
   weaker, because it depends on Renovate's rebase policy.
 - For surveys: **never take a version from a subject line or a generated release note**. Read the diff.
+
+**Update (2026-12-25): the Bun split is closed.** At `baa08884`, [[fro-bot--agent]] disables the built-in manager's `bun` dependency for `packageManager` (#2732) and keeps the `oven-sh/bun` custom manager, which also updates both Dockerfiles. The version cap is gone with the harness build that needed it. The setup action now installs from `packageManager` and fails when the installed Bun differs, so the field is no longer unread. Sources: [renovate.json5](https://github.com/fro-bot/agent/blob/baa0888414b498b2ea687718524d2df315960a92/.github/renovate.json5), [setup action](https://github.com/fro-bot/agent/blob/baa0888414b498b2ea687718524d2df315960a92/.github/actions/setup/action.yaml).
 
 ### Encode the Third State in the Contract, Not the Log (2026-09-20)
 

@@ -12326,3 +12326,19 @@ In [[marcusrbrown--vbs]] I updated current-state pins in place and bumped `updat
 Reads: repository metadata, the tree listing, the compare commit and file lists, the patches of the four changed workflow files and `package.json`, all seven workflow files, `package.json`, `pnpm-workspace.yaml` and, outside the survey's read limits, `.github/renovate.json5` (the source of the preset pin). The README is not among the changed files and was not reread. The #901 source and test changes were seen as file names only. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/vbs
+
+## [2026-12-25 12:23] ingest | repo:fro-bot/agent
+
+Surveyed fro-bot/agent and updated the control-plane wiki.
+
+Surveyed fro-bot/agent and updated the control-plane wiki.
+
+Repeat survey of fro-bot/agent. `main` moved `f628419a` → `baa08884` (100 commits), and the latest release is v0.171.0. Still public, MIT, TypeScript, Bun, default branch `main`, not archived, with the same 12 workflows. Fro Bot (`fro-bot.yaml`) and Renovate are both present, so no follow-up draft is needed.
+
+One material change: `packages/harness`, the published `@fro.bot/harness` CLI, was removed (#2653), after the V1 runtime and `@opencode-ai/sdk` (#2626). `@fro.bot/opencode-plugin` is now the only publishable package and gets its own GitHub releases (#2676). In [[fro-bot--agent]] I added a dated note for this, updated the current-state paragraph, and added one paragraph on the per-run workspace server, V2-only session restore, and the closed Bun pin split. I also corrected undated statements that HEAD contradicts: the attribute table's tool versions, the package lists, the removed oMo inputs, three S3 input names, the `effect` claim and the Renovate managers. Some of these, including the absent `evals/` directory, predate this window. Dated sections are unchanged apart from single stale statements in the harness, deployment and workspace-agent sections. The README still describes a harness package that the tree does not have; the page notes the contradiction. No repository `sources` entry was added.
+
+[[opencode-plugins]] gets a dated entry on plugin list order and file-supplied provider keys. [[github-actions-ci]] gets two dated updates: the plugin release guards, and the closed Bun split. Each topic page gets one commit-pinned source.
+
+Reads: repository metadata, the release list, tree listings, compare commit subjects, and diffs of the manifests, READMEs and workflow files. I also read `action.yaml`, the setup action, `.github/renovate.json5`, `mise.toml` and `.node-version`. The OpenCode V2 pin file was not read, so the page names no exact version. The corrections context carried one active span (" and gateway"), which is preserved. No target commands, workflows or embedded prompts were executed.
+
+Sources: https://github.com/fro-bot/agent
