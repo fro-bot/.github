@@ -12312,3 +12312,17 @@ In [[marcusrbrown--dotfiles]] I updated current-state pins in place (agent v0.16
 Reads: repository metadata, the tree listing, the compare commit and file lists, the `fro-bot` and `main` workflows, and the patches of the other two workflows, `.dotfiles/package.json` and `.config/mise/config.toml`. Neither README changed. I also printed patches outside the survey's read limits: the OpenCode, Systematic and cortexkit configs, the devcontainer files and the OpenCode v2 runbook. No finding rests on them alone; the base image and Systematic versions come from commit titles. Plugin and model routing sections were therefore not updated. The corrections context was empty.
 
 Sources: https://github.com/marcusrbrown/.dotfiles
+
+## [2026-12-25 12:20] ingest | repo:marcusrbrown/vbs
+
+Surveyed marcusrbrown/vbs and updated the control-plane wiki.
+
+Surveyed marcusrbrown/vbs and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/vbs. `main` moved `4a38d07` → `9db59b7` (13 commits: 12 `mrbro-bot[bot]` dependency updates and one Fro Bot component fix, #901; eight files changed). No material change: default branch `main`, public, not archived, TypeScript on pnpm, MIT declared in the manifest while the API reports no license, the same seven workflows, Fro Bot and Renovate both present, so no follow-up draft is needed.
+
+In [[marcusrbrown--vbs]] I updated current-state pins in place and bumped `updated`: agent v0.164.0 → v0.170.0 (the pinned SHA matches that tag), `bfra-me/.github` callers v4.47.0 → v4.52.0, pnpm 11.29.0 → 11.29.1 and Prettier 3.10.2 → 3.10.3. I also corrected undated statements that HEAD contradicts, left over from earlier surveys: the autoheal category count (eleven, not eight) and its boundaries, the separate maintenance and autoheal report issues (the prompt now asks for one dated daily report), and the Renovate preset pin (`#5.2.17`). No dated note, no `sources` entry, and no topic, entity or comparison page changed.
+
+Reads: repository metadata, the tree listing, the compare commit and file lists, the patches of the four changed workflow files and `package.json`, all seven workflow files, `package.json`, `pnpm-workspace.yaml` and, outside the survey's read limits, `.github/renovate.json5` (the source of the preset pin). The README is not among the changed files and was not reread. The #901 source and test changes were seen as file names only. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/vbs
