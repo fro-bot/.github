@@ -567,10 +567,10 @@ describe('fro-bot.yaml prompt content: delivery-mode instructions land in the ri
     expect(remediateIntro).toContain('never poll its checks')
   })
 
-  it('the observe prompt treats the fro-bot token on the agent steps as settled', () => {
+  it('the observe prompt treats the fro-bot token as settled for exactly the agent jobs that take it', () => {
     const categories = (env.OBSERVE_CATEGORIES ?? '').replaceAll(/\s+/g, ' ')
     expect(categories).toContain(
-      'The agent steps of this repository take `FRO_BOT_PAT` as `github-token` on purpose, because they review and write as the `fro-bot` user: never report that as a finding',
+      'The agent steps of the `fro-bot`, `fro-bot-remediate` and `fro-bot-observe` jobs in this repository take `FRO_BOT_PAT` as `github-token` on purpose, because they review and write as the `fro-bot` user: never report that as a finding. The same token in any other agent job is a finding',
     )
   })
 
