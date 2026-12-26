@@ -2,7 +2,7 @@
 type: repo
 title: fro-bot/agent
 created: 2026-05-07
-updated: 2026-12-11
+updated: 2026-12-25
 node_id: R_kgDOQyTMEw
 sources:
   - url: https://github.com/fro-bot/agent
@@ -154,9 +154,13 @@ related:
 
 GitHub Action harness for [OpenCode](https://opencode.ai/) with **persistent session state** across CI runs. This is the core runtime and gateway that powers Fro Bot's PR review, issue triage, scheduled maintenance, and wiki-update capabilities across all managed repositories.
 
-Current state (2026-12-11, `main` at `f628419a`, latest release v0.164.1): public, MIT, TypeScript, default branch `main`, not archived. Root `packageManager` is `bun@1.4.5` across six workspace manifests. There are 12 workflows: the 11 recorded on 2026-11-12 plus `connect.yaml` (#2317), a daily Systematic `ce:connect` sweep called cross-owner from `marcusrbrown/systematic`. `fro-bot.yaml` and `renovate.yaml` are present. The README withholds `github-token` and restricts MCP to static local servers on every trigger except `schedule`, `workflow_dispatch` and the mention events listed in the opt-in `credential-events` input, documents `opencode/big-pickle` as the default `model`, and adds optional `trace-endpoint`/`trace-headers` inputs.
+Current state (2026-12-25, `main` at `baa08884`, latest release v0.171.0): public, MIT, TypeScript, default branch `main`, not archived. Root `packageManager` is `bun@1.5.0` across five workspace manifests. There are 12 workflows: the 11 recorded on 2026-11-12 plus `connect.yaml` (#2317), a daily Systematic `ce:connect` sweep called cross-owner from `marcusrbrown/systematic`. `fro-bot.yaml` and `renovate.yaml` are present. The README withholds `github-token` and restricts MCP to static local servers on every trigger except `schedule`, `workflow_dispatch` and the mention events listed in the opt-in `credential-events` input, documents `opencode/big-pickle` as the default `model`, and adds optional `trace-endpoint`/`trace-headers` inputs.
 
 Also current as of 2026-12-11: the README adds the inputs `credential-events`, `expect-delivery` (a post-run delivery check, PAT only) and `system-prompt-append`, plus usage outputs (`model`, `tokens-*`, `cost-usd`). It now says the agent can read every value in `opencode-config`, except a remote MCP server's `headers` under `isolate-agent`, which the key proxy holds. `deploy/README.md` is at operator contract 1.16.0 and names the reuse guard as a `subagent` resume with a `sessionID`, matching the plugin README. `fro-bot.yaml` no longer mints an owner-wide App token for direct schedule/dispatch runs: checkout uses `FRO_BOT_PAT` except for release-tag narration. `issues` events now also need `OWNER`/`MEMBER`/`COLLABORATOR` association and either `opened` or an `@fro-bot` body. The model is picked per kind of work from `FRO_BOT_MODEL_REVIEW`/`_ACT`/`_LIGHT`, falling back to `FRO_BOT_MODEL`.
+
+Also current as of 2026-12-25: neither `packages/harness` nor `evals/` is in the tree, and `action.yaml` has no oMo or OMO Slim input, so the harness, eval-corpus and OMO Slim sections below are history. The shared setup action installs the Bun version named in `packageManager` and fails on a mismatch, and Renovate's built-in manager for that field is disabled (#2732), so the Bun pin split described below is closed. Session restore reads V2 cache and S3 saves only; a V1 `opencode.db` already on disk is still imported. The workspace starts one OpenCode server per run (`POST /opencode/start` on :9100) with an empty database, removes it when the run stops, and supplies provider keys as files instead of storing them in that database. Its `/readyz` no longer involves an OpenCode process: the plugin, permission and credential gates now run at each start.
+
+**Harness package retired (2026-12-25 survey).** #2653 (2026-12-13) removed `packages/harness`, the published `@fro.bot/harness` CLI, and #2626 (2026-12-12) removed the V1 runtime and `@opencode-ai/sdk`. `@fro.bot/opencode-plugin` is now the only publishable workspace package. Since #2676 its release workflow also creates a GitHub release tagged `opencode-plugin-v<version>`, never marked latest, and accepts stable versions only. The README still lists a "patched OpenCode harness" surface and a harness package under `packages/`, which contradicts the tree. This survey did not check whether the harness versions already on npm are still available.
 
 **Limited re-check (2026-09-26, 06:08 UTC).** The five most recent `main` workflow runs
 observed through `gh run list` all reference `72f11fa`, including a Renovate run
@@ -610,14 +614,14 @@ Sources: root/workspace `package.json`, `README.md`,
 | Last push              | 2026-09-25T03:00Z (survey 2026-09-25, HEAD `9918ee0`, `feat(workspace): require the gateway's bearer on the control API (#1665)`). Prior: 2026-09-20T02:48Z, HEAD `c7622aa` |
 | Latest release         | **v0.114.0** (published 2026-09-21T16:26:18Z). **Correction 2026-09-22, from the [[marcusrbrown--marcusrbrown]] survey:** the 2026-09-20 reading — "v0.114.0 pending as PR #1626, and the entire background-subagent arc (#1624/#1627/#1629) sits on `main` **unreleased** — no consumer pin carries it yet" — is **superseded**. #1626 shipped the day after that survey, and [[marcusrbrown--marcusrbrown]] merged the pin at 2026-09-21T16:32:05Z (#1228), **5 m 47 s after publish** — the fastest consumer adoption measured in the fleet, ahead of [[marcusrbrown--marcusrbrown-com]]'s previously-recorded 20 minutes. The background-subagent arc plus the `invocation-outcome` / `cache-save-result` three-valued contract are therefore live on at least one consumer as of 2026-09-21. Prior: v0.113.2 (2026-09-16T09:15Z), v0.108.1 (2026-09-05) — 5 minors + patches in 11 days. **Update 2026-09-25:** latest is **v0.115.1** (2026-09-24T22:51:10Z), after v0.114.1 (2026-09-22T21:47Z, deps + #1651 per-client operator rate limits) and v0.115.0 (2026-09-23T22:39Z, #1656 checkout provenance). v0.115.1 carries #1658 (workspace clone fix). The workspace uid isolation (#1661) and control-API bearer (#1665) are on `main` but **unreleased**, pending v0.116.0 (#1664) |
 | Language               | TypeScript (strict, ESM-only)                                      |
-| Node.js                | **24.21.0** (`.node-version`, both deploy Dockerfiles digest-pinned to `node:24.21.0-alpine`); `node24` action runtime |
-| Package manager        | **Bun `1.4.2` in `packageManager` — and `1.3.14` on every surface that actually installs** (runner default, `.github/actions/setup` default, `HARNESS_BUN_VERSION`, both Dockerfile `ARG BUN_VERSION`). See "The Bun Pin Two Managers Own". Bun cutover otherwise holds; `pnpm-lock.yaml`/`pnpm-workspace.yaml` remain removed |
+| Node.js                | **24.24.0** (`.node-version`); `node24` action runtime |
+| Package manager        | **Bun `1.5.0`** in `packageManager`, which `.github/actions/setup` installs and verifies |
 | Runtime                | `node24` (GitHub Action `runs.using`)                              |
-| Bundler                | tsdown **0.23.0** (Rolldown-based, dual entry points)             |
-| Test framework         | Vitest 4.1.11 (drives `evals/` and `scripts/` suites; open **#1631** — a worker that dies of heap exhaustion still exits 0) |
-| Lint                   | ESLint 10.9.1 (`@bfra.me/eslint-config` **0.52.2**), Prettier **3.9.8** (was 3.9.6 at `c7622aa`; #1646). ESLint v10.11.0 still waits in #1617 |
+| Bundler                | tsdown **0.23.11** (Rolldown-based, dual entry points)            |
+| Test framework         | Vitest 5.1.2 (`bun run test:scripts` runs the `scripts/` suite)   |
+| Lint                   | ESLint 10.17.0 (`@bfra.me/eslint-config` 0.54.1), Prettier 3.10.3 |
 | TypeScript             | 6.0.3                                                              |
-| OpenCode default       | **Harness build `1.18.30+harness.7c479429`** — the *binary self-report* identity; the matching GitHub Release / npm version is `1.18.30-harness.7c479429` (see "Harness Version Namespaces"). SDK at 1.18.30; harness `base_version: 1.18.30`; **15 integration refs**, was 13 — `anomalyco/opencode#48267` + `#48268`, the two provider-transform carries whose motivating issues (#1578 OpenAI cache anchor, #1579 OpenAI model versions without a dotted minor) are still open here |
+| OpenCode default       | Stock OpenCode V2 at the pinned release, digest-verified; V1 and harness versions are rejected |
 | Release                | semantic-release on `release` branch, `next` → `release` PR model  |
 | License                | MIT                                                                |
 | Visibility             | Public                                                             |
@@ -630,13 +634,13 @@ Sources: root/workspace `package.json`, `README.md`,
 
 ### Workspace Layout
 
-Bun workspace monorepo (`workspaces: [apps/*, packages/*]`). The workspace has **five members** (`packages/harness` added at v0.53.0, #752; `apps/workspace-agent` at v0.45.0):
+Bun workspace monorepo (`workspaces: [apps/*, packages/*]`). The workspace has **five members** (`apps/workspace-agent` added at v0.45.0; `packages/harness` removed by #2653):
 
 - **`apps/action`** (`@fro-bot/action`) — The GitHub Action entry points. Private, no publish. Depends on `@fro-bot/runtime`.
-- **`apps/workspace-agent`** (`@fro-bot/workspace-agent`) — Shipped v0.45.0 (#674). Small Hono HTTP service that runs *inside* the workspace container; the gateway calls it over the internal `sandbox-net` so the gateway never mounts `/var/run/docker.sock`. Depends on `hono` 4.12.23 + `@hono/node-server` 1.19.14. Builds to `dist/main.mjs`. See "Workspace Agent" below.
+- **`apps/workspace-agent`** (`@fro-bot/workspace-agent`) — Shipped v0.45.0 (#674). Small Hono HTTP service that runs *inside* the workspace container; the gateway calls it over the internal `sandbox-net` so the gateway never mounts `/var/run/docker.sock`. Depends on `hono` 5.0.5 + `@hono/node-server` 2.1.13. Builds to `dist/main.mjs`. See "Workspace Agent" below.
 - **`packages/runtime`** (`@fro-bot/runtime`) — Shared runtime library. Private, exports source-level TS (no pre-built dist; consumed via workspace protocol). Hand-rolled `Result<T, E>` from `@bfra.me/es` is the error convention here. **As of v0.45+ the shared layer (`src/shared/constants.ts`, the pinned-version constants) lives here at `packages/runtime/src/shared/constants.ts`** — the `apps/action` Layer 0 now re-exports from the runtime rather than owning the canonical constants. **Consolidation confirmed (survey 2026-07-07):** `packages/runtime/src/` now carries five top-level dirs — `agent/` (execution, prompt, prompt-thread, output-mode, reference-files, remote-client, server, setup-adapter, retry, `error-format/`), `coordination/` (`lock`, `heartbeat`, `run-state`, `self-test`, `adapter-guards`), `object-store/` (`s3-adapter`, `content-sync`, `key-builder`, `validation`, `types`), `session/`, `shared/`. The S3 object-store code long noted as "migrated somewhere" is now concretely `packages/runtime/src/object-store/`, and durable locks / run-state / heartbeat leases live in `coordination/` — the primitives the gateway wraps in `runtime-effect.ts`.
-- **`packages/gateway`** (`@fro-bot/gateway`) — New 2026-05-22. Long-running Discord-first daemon. Wraps `@fro-bot/runtime` with `effect` 3.21.2 as the composition layer. Depends on `discord.js` 14.26.4, plus `hono` 4.12.23 + `@hono/node-server` for its HTTP surfaces. Builds to `packages/gateway/dist/` via `tsdown`.
-- **`packages/harness`** (`@fro.bot/harness`) — **New 2026-06-04 (shipped v0.53.0, #752).** Published, public, OIDC-trust-published CLI package: a *patched OpenCode binary* built via [cortexkit/orw](https://github.com/cortexkit/orw)'s LLM-merge integration method — now "the default OpenCode for Fro Bot," replacing the stock OpenCode download in action setup. The only published-to-npm member (the others are private). Builds to `dist/cli.mjs`; root `build`/`test`/`lint` scripts now include it (`pnpm --filter @fro.bot/harness ...`). See "Harness (`@fro.bot/harness`)" below.
+- **`packages/gateway`** (`@fro-bot/gateway`) — New 2026-05-22. Long-running Discord-first daemon. Wraps `@fro-bot/runtime` with `effect` 3.22.6 as the composition layer. Depends on `discord.js` 14.28.1, plus `hono` 5.0.5 + `@hono/node-server` for its HTTP surfaces. Builds to `packages/gateway/dist/` via `tsdown`.
+- **`packages/opencode-plugin`** (`@fro.bot/opencode-plugin`) — OpenCode V2 plugin with session-history tools, a subagent resume guard and tracing. The only publishable member. See [[opencode-plugins]].
 
 **Note (2026-06-03):** Both a root `src/` tree (`features/`, `harness/`, `services/`, `shared/`, `index.ts`, `main.ts`, `post.ts`) and `apps/action/src/` exist. The action.yaml still points at root `dist/main.js` / `dist/post.js`, so root `src/` remains the action's compiled source of truth while `apps/action` carries the workspace-published package manifest. The migration of the action into `apps/action` is in progress, not complete.
 
@@ -669,9 +673,9 @@ Entry points (`src/main.ts`, `src/post.ts`) are thin delegates to `src/harness/r
 
 **Event routing** — `src/features/triggers/router.ts` normalizes 7 GitHub event types into a `NormalizedEvent` discriminated union (8 variants). Access gating enforces `OWNER`/`MEMBER`/`COLLABORATOR` association; bots and fork PRs are filtered.
 
-**Agent execution** — `src/features/agent/execution.ts` runs OpenCode via `@opencode-ai/sdk`. Prompts are built via XML-tagged architecture in `src/features/agent/prompt.ts`. Context is hydrated via GraphQL (`src/features/context/`) per RFC-015.
+**Agent execution** — `src/features/agent/execution.ts` runs the pinned stock OpenCode V2. Prompts are built via XML-tagged architecture in `src/features/agent/prompt.ts`. Context is hydrated via GraphQL (`src/features/context/`) per RFC-015.
 
-**Setup / auto-install** — `src/services/setup/` handles zero-config installation of Bun, OpenCode, and (opt-in) oMo / OMO Slim on first run. `ci-config.ts` assembles `OPENCODE_CONFIG_CONTENT` with injected `@fro.bot/systematic` plugin configuration via `systematic-config.ts`.
+**Setup / auto-install** — `src/services/setup/` handles zero-config installation of Bun and OpenCode on first run. `ci-config.ts` assembles `OPENCODE_CONFIG_CONTENT` with injected `@fro.bot/systematic` plugin configuration via `systematic-config.ts`.
 
 **OMO Slim (new v0.49.0, #722)** — `oh-my-opencode-slim` is an *optional* lighter-weight orchestration plugin, opt-in via `enable-omo-slim` and **mutually exclusive with `enable-omo`**. Pinned at `DEFAULT_OMO_SLIM_VERSION = '1.1.1'` (stable line only — the `2.0.0-beta` channel is deliberately not the default). A fifth Renovate custom regex manager tracks it on the npm datasource. `omo-slim-preset` (default `openai`) selects the provider preset. The constant comment notes the version pin tracks the stable line, not the beta — a guardrail against an automated bump dragging the daemon onto a pre-release.
 
@@ -690,27 +694,21 @@ Entry points (`src/main.ts`, `src/post.ts`) are thin delegates to `src/harness/r
 | `prompt`             | —            | Custom prompt for the agent                         |
 | `output-mode`        | `auto`       | Delivery mode: `auto`, `working-dir`, `branch-pr`   |
 | `agent`              | (unset)      | Primary agent name (unset runs the host's default agent, Systematic's `orchestrator`; was `sisyphus` @ v0.42.x) |
-| `enable-omo`         | `false`      | Opt-in to Oh My OpenAgent for extended providers/agents (oMo is not auto-installed) |
-| `enable-omo-slim`    | `false`      | **New v0.49.0 (#722).** Opt-in to OMO Slim (`oh-my-opencode-slim`) orchestration. **Mutually exclusive with `enable-omo`.** |
-| `omo-slim-preset`    | `openai`     | **New v0.49.0.** OMO Slim provider preset (only when `enable-omo-slim`)            |
-| `omo-providers`      | (empty)      | Default oMo providers (empty = free OpenCode models) |
 | `model`              | `opencode/big-pickle` | Model to run (`provider/model` format); `auth-json` alone does not change it |
 | `timeout`            | `1800000`    | Execution timeout in ms (0 = no limit)              |
 | `session-retention`  | `50`         | Sessions to retain before pruning                   |
 | `skip-cache`         | `false`      | Skip session cache restore and save                  |
 | `s3-backup`          | `false`      | Enable S3 write-through canonical backend           |
-| `s3-key-prefix`      | `fro-bot-state` | Prefix for all S3 keys                            |
+| `s3-prefix`          | `fro-bot-state` | Prefix for all S3 keys                            |
 | `s3-expected-bucket-owner` | —      | AWS account ID guard against bucket-name squatting  |
 | `s3-allow-insecure-endpoint` | `false` | Allow HTTP S3 endpoints (local MinIO dev only)   |
-| `s3-kms-key-id`      | —            | KMS key for SSE-KMS encryption                      |
-| `s3-sse`             | (computed)   | SSE mode `aws:kms` (AWS) or `AES256` (custom endpoint) |
+| `s3-sse-kms-key-id`  | —            | KMS key for SSE-KMS encryption                      |
+| `s3-sse-encryption`  | (computed)   | SSE mode `aws:kms` (AWS) or `AES256` (custom endpoint) |
 | `aws-region`         | —            | AWS region for S3 bucket                             |
 | `dedup-window`       | `600000`     | Skip if agent ran for same entity within window (ms; best-effort suppression) |
-| `opencode-version`   | (pinned)     | Override OpenCode CLI install version               |
-| `omo-version`        | (pinned)     | Override oMo install version                         |
+| `opencode-version`   | (pinned)     | Accepts only the pinned OpenCode V2 release or `latest` |
 | `systematic-version` | (pinned)     | Override Systematic plugin version                  |
 | `opencode-config`    | —            | Custom OpenCode config JSON (deep-merged)           |
-| `omo-config`         | —            | Custom oMo config JSON (deep-merged)                |
 | `systematic-config`  | —            | Custom Systematic plugin config JSON (deep-merged)  |
 
 ### Outputs
@@ -738,7 +736,7 @@ Entry points (`src/main.ts`, `src/post.ts`) are thin delegates to `src/harness/r
 
 ### Effect / Result Boundary
 
-The gateway is the **only** package using `effect`. The action runner (cold-start sensitive) and the runtime stay on hand-rolled `Result<T, E>`. Subagents adding a runtime call must add the wrapper to `runtime-effect.ts` first, never import `@fro-bot/runtime` directly outside the adapter.
+The gateway and `@fro.bot/opencode-plugin` are the only packages using `effect` (3.x and 4.x). The action runner (cold-start sensitive) and the runtime stay on hand-rolled `Result<T, E>`. Subagents adding a runtime call must add the wrapper to `runtime-effect.ts` first, never import `@fro-bot/runtime` directly outside the adapter.
 
 Wrapped runtime functions: `acquireLock`, `releaseLock`, `renewLease`, `forceReleaseLock`, `createRun`, `transitionRun`, `findStaleRuns`, `validateProviderSemantics`, plus S3 sync helpers. This implies the runtime now owns durable lock, run-state, and S3 primitives that were previously scattered (or planned) — these were likely the migration target for `services/object-store/`.
 
@@ -793,7 +791,7 @@ A small Hono HTTP service that runs **inside** the workspace container. The gate
 | Aspect              | Detail                                                                                       |
 | ------------------- | -------------------------------------------------------------------------------------------- |
 | Entry point         | `apps/workspace-agent/src/main.ts` → `dist/main.mjs`; container entrypoint runs it on **port 9100** (internal only, no `ports:` mapping) |
-| Stack               | `hono` 4.12.23 + `@hono/node-server` 1.19.14                                                  |
+| Stack               | `hono` 5.0.5 + `@hono/node-server` 2.1.13                                                  |
 | Endpoints           | `GET /healthz` (liveness), `POST /clone` (clone repo into `/workspace/repos/{owner}/{repo}`)  |
 | OpenCode provisioning | `opencode-server.ts` / `opencode-proxy.ts` — v0.50.0 (#728) provisions OpenCode model, provider config, and auth into the workspace executor; v0.50.0 (#725) builds the executor image |
 | Source files        | `clone.ts`, `sanitize.ts`, `config.ts`, `server.ts`, `opencode-server.ts`, `opencode-proxy.ts`, `types.ts` (each with `*.test.ts`) |
@@ -813,7 +811,7 @@ The `/clone` endpoint treats caller input as hostile — a clean reference for h
 
 ## Harness (`@fro.bot/harness`, new 2026-06-04 / v0.53.0)
 
-`packages/harness` ships a **patched OpenCode binary** as the default OpenCode for Fro Bot. It embeds [cortexkit/orw](https://github.com/cortexkit/orw)'s integration method: on each deliberately-pinned upstream OpenCode release, it bases an integration branch on the release tag, fetches a configured set of integration refs (stalled/closed upstream PRs, branch URLs), and runs an LLM merge (`opencode run`) to carry those refs onto the release tag — resolving base drift that `git am`/cherry-pick cannot handle. This is the project's answer to depending on stalled-but-needed upstream fixes without forking.
+Until #2653 removed it, `packages/harness` shipped a **patched OpenCode binary** as the default OpenCode for Fro Bot. It embeds [cortexkit/orw](https://github.com/cortexkit/orw)'s integration method: on each deliberately-pinned upstream OpenCode release, it bases an integration branch on the release tag, fetches a configured set of integration refs (stalled/closed upstream PRs, branch URLs), and runs an LLM merge (`opencode run`) to carry those refs onto the release tag — resolving base drift that `git am`/cherry-pick cannot handle. This is the project's answer to depending on stalled-but-needed upstream fixes without forking.
 
 | Aspect              | Detail                                                                                       |
 | ------------------- | -------------------------------------------------------------------------------------------- |
@@ -866,7 +864,7 @@ Docker Compose v2 stack for running the gateway + workspace executor outside CI:
 | Service     | Role                                                                              |
 | ----------- | --------------------------------------------------------------------------------- |
 | `gateway`   | Discord gateway daemon — slash commands and mentions (`gateway.Dockerfile`)       |
-| `workspace` | Workspace executor running `apps/workspace-agent` on port 9100 (`workspace.Dockerfile`, `workspace-entrypoint.sh`). **No longer a placeholder** as of v0.45.0–v0.50.0; OpenCode model/provider/auth provisioned (#728); **runs the harness OpenCode build by default** as of v0.63.0 (#889). |
+| `workspace` | Workspace executor running `apps/workspace-agent` on port 9100 (`workspace.Dockerfile`, `workspace-entrypoint.sh`). **No longer a placeholder** as of v0.45.0–v0.50.0; OpenCode model/provider/auth provisioned (#728); runs the pinned stock OpenCode V2 release, one server per run. |
 | `mitmproxy` | Egress proxy enforcing an allowlist of permitted outbound hosts                   |
 
 **Egress regression #741 resolved (2026-06-04, #747 → v0.52.1).** The v0.51.0 502-on-all-outbound failure (fail-closed mitmproxy meeting a `sandbox-net` with no permitted egress route) was fixed by restoring workspace egress and adding a **configurable proxy allowlist**. Follow-on hardening is open as #746 (close DNS-rebinding TOCTOU + topology-guard bypass gaps) and #745 (add a live mitmproxy egress smoke test to complement the static topology guard).
@@ -1429,7 +1427,7 @@ dependency sets, and `@fro.bot/harness`'s zero-runtime-dependency posture are al
 
 Extends `github>fro-bot/.github` (the `.github` repo's Renovate config). `dist/**` ignored from all scans.
 
-Five custom regex managers tracking pinned versions in `packages/runtime/src/shared/constants.ts` (the constants moved out of the action's `src/shared/` into the runtime package at v0.45+):
+Seven custom regex managers track Systematic (in `constants.ts` and `deploy/workspace.Dockerfile`), Bun (in `package.json` and both deploy Dockerfiles), the workspace image's npm, and the OpenCode V2 pin (`packages/runtime/src/shared/opencode-v2-pin.json`):
 
 **Update (2026-09-20).** The manager set grew to **14 custom regex managers** and the config now carries
 its rationale inline — the most self-documenting Renovate config in the fleet. Highlights beyond the
@@ -1466,7 +1464,6 @@ version table below:
 | `DEFAULT_OMO_SLIM_VERSION = '2.2.19'` | npm `oh-my-opencode-slim` (was 2.2.17); 2.2.21 sits **Rate-Limited** on the dashboard |
 | `DEFAULT_SYSTEMATIC_VERSION = '3.18.4'` | npm `@fro.bot/systematic` (was 3.16.0) — see [[marcusrbrown--systematic]]. Mirrored into `deploy/workspace.Dockerfile`'s `ARG SYSTEMATIC_VERSION` and into `ARCHITECTURE.md`, all three tracked and test-bound |
 
-Renovate now also tracks the harness native-build Bun pin via two additional custom managers: `HARNESS_BUN_VERSION` in `packages/harness/src/bun-version.ts` and the `bun-version:` inputs (build + publish jobs) in `harness-release.yaml`, both against `oven-sh/bun` and kept in lockstep with the `BUN_VERSION` ARG in `deploy/gateway.Dockerfile`. `base_version` in `harness.config.json` is tracked via a `github-releases` manager (`1.17.14` as of 2026-07-07).
 
 `STORAGE_VERSION = 1` governs the on-disk session/cache layout. `DEFAULT_MODEL.modelID` is `big-pickle` (the default inference model ensuring OpenCode Zen starts).
 
@@ -1476,7 +1473,7 @@ Renovate now also tracks the harness native-build Bun pin via two additional cus
 
 **As of v0.63.0 the OpenCode version is no longer a simple Renovate-capped pin** — the default is the harness build. As of the 2026-07-21 survey `base_version: 1.18.4` in `harness.config.json` (after rebasing through 1.16.0 #786 … 1.17.14, then 1.17.20 #1222/v0.91.0, then **1.18.4** #1254/v0.94.0). The 1.18.4 upstream base brings a 300s OpenAI header timeout, an Azure deployment-endpoint fix, Kimi/Moonshot adaptive thinking, Meta `xhigh` reasoning, and a native `subagent_depth` default; all 12 carries preserved in order, headless CI behavior unchanged. Both action surfaces — the `DEFAULT_OPENCODE_VERSION` constant and the workspace Dockerfile `ARG` — are updated together in the post-publish sync (#1256) so they always track the same patched build. The action consumes the harness GitHub Release; `FALLBACK_VERSION` is the plain stock base when the latest-fetch fails. See "Harness-as-Default-OpenCode Cutover" above.
 
-Post-upgrade tasks: `bun run bootstrap && bun run build && bun run fix` (Bun cutover — the AGENTS/README post-upgrade recipe migrated off `pnpm run …`).
+Post-upgrade tasks: `bun install --ignore-scripts`, then `bun run build-release`; some package rules override this.
 
 ## Probot Settings
 
@@ -1638,9 +1635,9 @@ The `WIKI_PROMPT` env var in the workflow contains the full wiki maintenance ins
 | `@fro-bot/workspace-agent`| `apps/workspace-agent/`  | `hono`, `@hono/node-server`                                 | **New v0.45.0.** In-container Hono service for sandboxed git ops (private) |
 | `@fro-bot/runtime`        | `packages/runtime/`      | `@bfra.me/es`, `@opencode-ai/sdk`                          | Shared runtime library + shared constants; locks, run-state, S3 sync helpers (private) |
 | `@fro-bot/gateway`        | `packages/gateway/`      | `@fro-bot/runtime` (workspace), `discord.js`, `effect`, `hono`, `@hono/node-server` | **New 2026-05-22.** Long-running Discord daemon (private)     |
-| `@fro.bot/harness`        | `packages/harness/`      | (build-time orw integration; no runtime workspace deps)    | **New v0.53.0.** Published patched-OpenCode CLI — the default OpenCode for Fro Bot (public) |
+| `@fro.bot/opencode-plugin`| `packages/opencode-plugin/` | dev: `@fro-bot/runtime` (workspace); peers: `@opencode/plugin`, `effect` 4.x | OpenCode V2 plugin: session-history tools, resume guard, tracing (public) |
 
-Root `package.json` (`@fro-bot/agent-workspace`) holds external action/dev deps; gateway- and workspace-agent-specific deps live in their own package manifests. Workspace protocol links `@fro-bot/action` and `@fro-bot/gateway` → `@fro-bot/runtime`. The runtime exports source-level TypeScript (no pre-built dist; consumed via workspace protocol). The root `build`/`test`/`lint`/`fix`/`check-types` scripts now run runtime + action + harness via `bun run --filter <pkg> ...` (was `pnpm --filter`) — the gateway and workspace-agent build via the Docker stack, not the action's `dist/` pipeline; the harness builds + publishes via the fenced `harness-release.yaml` workflow.
+Root `package.json` (`@fro-bot/agent-workspace`) holds external action/dev deps; gateway- and workspace-agent-specific deps live in their own package manifests. Workspace protocol links `@fro-bot/action` and `@fro-bot/gateway` → `@fro-bot/runtime`. The runtime exports source-level TypeScript (no pre-built dist; consumed via workspace protocol). The root `build`/`test`/`lint`/`fix`/`check-types` scripts fan out with `bun run --filter <pkg> ...` to runtime, action, opencode-plugin and gateway, plus workspace-agent for everything except `build`; the plugin publishes via `opencode-plugin-release.yaml`.
 
 **Member manifests (2026-09-05).** Workspace membership is unchanged at five, but three manifests moved: `@fro-bot/runtime` gained **`zod` 4.5.4** (its first schema dependency — the v1 gateway plan had earmarked Effect `Schema.*` for payload validation; zod landed in the runtime instead, below the Effect boundary); `@fro-bot/gateway` gained **`web-push` 3.6.7** + `@types/web-push` (browser push on the operator surface), **`@octokit/core` 7.0.7**, and **`yaml` 2.9.0** (the `metadata/repos.yaml` redaction reader now has an explicit parser dep). `@fro.bot/harness` still declares **zero runtime dependencies** — its per-platform binaries are injected as `optionalDependencies` at publish time. Both `hono` (4.13.5) and `@hono/node-server` (2.1.1) stay in lockstep across gateway and workspace-agent.
 

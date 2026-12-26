@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/vbs
 created: 2026-04-18
-updated: 2026-12-09
+updated: 2026-12-25
 node_id: R_kgDOPOixzg
 sources:
   - url: https://github.com/marcusrbrown/vbs
@@ -79,7 +79,7 @@ related:
 
 **VBS (View By Stardate)** — a local-first, chronological Star Trek viewing guide web application. TypeScript + Vite + D3.js, deployed to GitHub Pages. Uses a functional factory architecture with closure-based state management and generic EventEmitters.
 
-**Current state (2026-12-09, `main` at `4a38d07`):** `fro-bot.yaml` pins `fro-bot/agent` v0.164.0 and sets `isolate-agent: true`; the `branch-pr`/`working-dir` output-mode split and the single 03:30 UTC cron are unchanged. The agent step now picks its model per tier (`FRO_BOT_MODEL_REVIEW`, `_TRIAGE`, `_IMPLEMENTATION`, each falling back to `FRO_BOT_MODEL`) and passes a trace endpoint and a `systematic-config` input. PR review no longer excludes PRs opened by the `fro-bot` user; `[bot]` authors are still skipped. The CI and Copilot setup checkouts now set `persist-credentials: false`. The Renovate and settings reusable callers pin `bfra-me/.github` v4.47.0. The manifest declares pnpm 11.29.0, Vite 7.3.8, Prettier 3.10.2, `@bfra.me/eslint-config` 0.54.1 and `@bfra.me/prettier-config` 0.16.14; the Renovate preset is `#5.2.17`.
+**Current state (2026-12-25, `main` at `9db59b7`):** `fro-bot.yaml` pins `fro-bot/agent` v0.170.0 and sets `isolate-agent: true`; the `branch-pr`/`working-dir` output-mode split and the single 03:30 UTC cron are unchanged. The agent step now picks its model per tier (`FRO_BOT_MODEL_REVIEW`, `_TRIAGE`, `_IMPLEMENTATION`, each falling back to `FRO_BOT_MODEL`) and passes a trace endpoint and a `systematic-config` input. PR review no longer excludes PRs opened by the `fro-bot` user; `[bot]` authors are still skipped. The CI and Copilot setup checkouts now set `persist-credentials: false`. The Renovate and settings reusable callers pin `bfra-me/.github` v4.52.0. The manifest declares pnpm 11.29.1, Vite 7.3.8, Prettier 3.10.3, `@bfra.me/eslint-config` 0.54.1 and `@bfra.me/prettier-config` 0.16.14; the Renovate preset is `#5.2.17`.
 
 ## Bounded source snapshot — 2026-11-07
 
@@ -329,7 +329,7 @@ Sources: [README](https://github.com/marcusrbrown/vbs/blob/7ef7531d72a18271c925a
 - **License:** MIT (declared in package.json; no LICENSE file at root and the API reports `license: null` — **9th consecutive survey** with no root LICENSE, so GitHub's own license detection has never had anything to read)
 - **Topics:** `star-trek`, `viewing-guide`, `chronological`, `progress-tracker`, `local-first`
 - **Star count:** 2 (unchanged as of 2026-09-08; unchanged since 2026-06-21; was 1 through the 2026-06-10 survey). Forks 0, watchers 0.
-- **Package manager:** pnpm 11.29.0 as of 2026-12-09. Earlier: pnpm 11.22.0 (unchanged at 2026-09-08 — **frozen behind blocked PR #740**, which carries 11.22.0 → 11.25.0; was 11.13.1 at 2026-07-19, 11.9.0 at 2026-07-05 — **v10 → v11 major boundary crossed** 2026-06-27 via #640/#642/#644 `[SECURITY]`; was 10.34.3 at 2026-06-21, 10.34.1 at 2026-06-10)
+- **Package manager:** pnpm 11.29.1 as of 2026-12-25. Earlier: pnpm 11.22.0 (unchanged at 2026-09-08 — **frozen behind blocked PR #740**, which carries 11.22.0 → 11.25.0; was 11.13.1 at 2026-07-19, 11.9.0 at 2026-07-05 — **v10 → v11 major boundary crossed** 2026-06-27 via #640/#642/#644 `[SECURITY]`; was 10.34.3 at 2026-06-21, 10.34.1 at 2026-06-10)
 - **Node.js:** 22.x
 
 ## Tech Stack
@@ -481,7 +481,7 @@ No longer has its own schedule: the 15:30 UTC cron is gone, and the single 03:30
 
 ### Daily Autoheal
 
-Scheduled at 03:30 UTC daily. Originally ran via a separate `fro-bot-autoheal.yaml` (removed 2026-05-14, PR #564) and then a separate job within `fro-bot.yaml` (removed 2026-05-30, PR #594); now routed through the single unified `fro-bot` job. **The sweep expanded from 5 → 8 categories** (observed at the 2026-08-19 survey; the agent-version wave that carried the change is not isolable since the prompt body ships inline in `fro-bot.yaml`, bumped in lockstep with the SHA pin):
+Scheduled at 03:30 UTC daily. The prompt now has eleven categories; the eight listed below are the 2026-08-19 set. Originally ran via a separate `fro-bot-autoheal.yaml` (removed 2026-05-14, PR #564) and then a separate job within `fro-bot.yaml` (removed 2026-05-30, PR #594); now routed through the single unified `fro-bot` job. **The sweep expanded from 5 → 8 categories** (observed at the 2026-08-19 survey; the agent-version wave that carried the change is not isolable since the prompt body ships inline in `fro-bot.yaml`, bumped in lockstep with the SHA pin):
 
 1. Errored PRs — diagnose and fix failing CI on open PRs (category 1 handles CI failures; security alerts deferred to category 2)
 2. Security — remediate Dependabot/Renovate security alerts (fail-open note: skip + report "security alerts unavailable" when the API is inaccessible)
@@ -492,9 +492,9 @@ Scheduled at 03:30 UTC daily. Originally ran via a separate `fro-bot-autoheal.ya
 7. Cross-project intelligence & self-improvement — MUST NOT modify other repos
 8. Upstream modernization watch (**Sundays UTC only**, gated by the `IS_SUNDAY_UTC` env var set at preflight) — document upstream drift; MUST NOT bump pinned versions or modify workflows
 
-This 5 → 8 growth mirrors the autoheal-category expansion cataloged on [[marcusrbrown--infra]] (which reached 10 categories at its 2026-08-16 survey by adding WORKFLOW INTEGRITY + QUALITY GATES VERIFICATION); VBS's variant adds the Sunday-gated modernization-watch and cross-project-intelligence categories with explicit no-cross-repo-write and no-version-bump boundaries. The **maintenance and autoheal reports are now distinct rolling issues** — #429 "Daily Maintenance Report" and #563 "Daily Autohealing Report" (previously a single autoheal-report surface).
+This 5 → 8 growth mirrors the autoheal-category expansion cataloged on [[marcusrbrown--infra]] (which reached 10 categories at its 2026-08-16 survey by adding WORKFLOW INTEGRITY + QUALITY GATES VERIFICATION); VBS's variant adds the Sunday-gated modernization-watch and cross-project-intelligence categories with explicit no-cross-repo-write and no-version-bump boundaries. The prompt now asks for **one dated "Daily Fro Bot Report" issue per day** and for the older #429 "Daily Maintenance Report" and #563 "Daily Autohealing Report" to be closed.
 
-Hard boundaries: no force-push, no direct commits to the default branch (only to an existing non-default PR branch under repair), no merging PRs, no disabling tests to pass checks; category 7 must not modify other repos; category 8 must not bump pinned versions or modify workflows.
+Hard boundaries: no force-push, no direct commits to the default branch (only to a new `autoheal/*` branch or an existing non-default PR branch under repair), no merging PRs, no disabling tests to pass checks; categories 10 (cross-project intelligence) and 11 (upstream modernization watch) must not modify other repos or bump pinned versions; scheduled runs must not modify workflows.
 
 ### Mention-triggered
 
@@ -507,7 +507,7 @@ A `workflow_dispatch` carrying only a custom `prompt` (no `mode`) previously had
 ## Developer Tooling
 
 - **pnpm supply-chain cooldown exclusions (new 2026-08-23):** `pnpm-workspace.yaml` gained a `minimumReleaseAgeExclude:` list (`'@bfra.me/eslint-config@0.51.2'`, `'@bfra.me/prettier-config@0.16.10 || 0.16.11'`), written by Renovate in #738/#739. This is Renovate reconciling its own release-age cooldown policy with pnpm 11's install-time `minimumReleaseAge` gate by emitting per-version escape hatches into the workspace manifest — the first instance of the pattern observed in the ecosystem. **Coherence caveat:** no `minimumReleaseAge` value is declared anywhere in the repo (not in `pnpm-workspace.yaml`, and there is no `.npmrc`), so either the cooldown is inherited from a non-repo source or the exclusion list is inert configuration. Recorded as observed, not resolved.
-- **Renovate:** Extends `marcusrbrown/renovate-config#5.2.12` + `group:allNonMajor`; `postUpgradeTasks` runs `pnpm install` + `pnpm fix` in `branch` execution mode, `rebaseWhen: 'behind-base-branch'`. Pin unchanged at 2026-09-08 (`#5.2.13` is stranded inside blocked PR #740) and still unchanged at 2026-09-24 (same PR, still blocked). Was `#5.2.12` at 2026-08-19, `#5.2.7` at 2026-07-19, `#5.2.4` at 2026-07-05, `#5.2.3` at 2026-06-21, `#5.2.1` at 2026-06-10, `#5.2.0` at 2026-05-29, `#4.5.9` before that. Config lives in `.github/renovate.json5`.
+- **Renovate:** Extends `marcusrbrown/renovate-config#5.2.17` + `group:allNonMajor`; `postUpgradeTasks` runs `pnpm install` + `pnpm fix` in `branch` execution mode, `rebaseWhen: 'behind-base-branch'`. Pin was unchanged at `#5.2.12` on 2026-09-08 (`#5.2.13` is stranded inside blocked PR #740) and still unchanged at 2026-09-24 (same PR, still blocked). Was `#5.2.12` at 2026-08-19, `#5.2.7` at 2026-07-19, `#5.2.4` at 2026-07-05, `#5.2.3` at 2026-06-21, `#5.2.1` at 2026-06-10, `#5.2.0` at 2026-05-29, `#4.5.9` before that. Config lives in `.github/renovate.json5`.
 - **pnpm overrides for security remediation:** `pnpm-workspace.yaml` now carries an `overrides` block (`fast-uri: ^3.1.3`) — added by Fro Bot in PR #655 (2026-07-04) to remediate two High-severity `fast-uri` Dependabot alerts (path traversal GHSA-q3j6-qgpj-74h6, host confusion GHSA-v39h-62p7-jpjc) in a transitive devDependency chain (`ajv` ← `eslint-plugin-json-schema-validator` ← `@bfra.me/eslint-config`). This mirrors the `fro-bot`-authored override-remediation pattern seen across the ecosystem ([[marcusrbrown--tokentoilet]], [[marcusrbrown--marcusrbrown-github-io]], [[bfra-me--works]]). **2026-09-08 correction:** this override is the only one that ever landed. The five later `fix(security)` PRs are all `CONFLICTING` and — per the 2026-09-08 autoheal report, cross-checked against 0 open Dependabot alerts (44 historical, all `fixed`) — **redundant**: every advisory they target was resolved on `main` by ordinary Renovate bumps while the PRs sat. #697 in particular re-remediates GHSA-v39h-62p7-jpjc, which #655 had already fixed 19 days earlier. This **supersedes** the 2026-08-19 reading of "5 open High-severity remediations stacking" as a risk signal: the backlog is stale, not pending.
 - **Probot Settings:** Extends `fro-bot/.github:common-settings.yaml` — confirms membership in the Fro Bot-managed ecosystem.
 - **Git hooks:** `simple-git-hooks` runs `lint-staged` on pre-commit. Lint-staged runs `eslint --fix` on TS/JS/CSS/MD/JSON/YAML files.
@@ -524,7 +524,7 @@ A `workflow_dispatch` carrying only a custom `prompt` (no `mode`) previously had
 - **D3 timeline visualization:** `timeline-viz.ts` module + `timeline-controls.ts` component for interactive chronological visualization.
 - **Streaming availability layer:** `streaming-api.ts` module with UI components for Paramount+/Netflix availability.
 - **Data-curator agent:** Dedicated `.github/agents/data-curator.agent.md` for Star Trek data management via Copilot agents.
-- **Aggressive autoheal:** The autoheal configuration (originally `fro-bot-autoheal.yaml`, now a mode of the unified `fro-bot.yaml` as of PR #594) is one of the most comprehensive automated maintenance configurations in the ecosystem, covering 8 categories (was 5 when first recorded; expanded by the 2026-08-19 survey) with detailed output formatting. **2026-09-08 caveat:** comprehensiveness is not throughput. This prompt mandates commit/push/PR in four of its eight categories against a workflow that implements none of them — the most elaborate autoheal configuration in the fleet is also, currently, the one with no file-write channel.
+- **Aggressive autoheal:** The autoheal configuration (originally `fro-bot-autoheal.yaml`, now a mode of the unified `fro-bot.yaml` as of PR #594) is one of the most comprehensive automated maintenance configurations in the ecosystem, covering 11 categories (was 5 when first recorded; 8 at the 2026-08-19 survey) with detailed output formatting. **2026-09-08 caveat:** comprehensiveness is not throughput. This prompt mandates commit/push/PR in four of its eight categories against a workflow that implements none of them — the most elaborate autoheal configuration in the fleet is also, currently, the one with no file-write channel.
 
 ## Survey History
 
