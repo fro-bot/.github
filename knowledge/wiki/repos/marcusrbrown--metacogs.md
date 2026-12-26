@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/metacogs
 created: 2026-10-24
-updated: 2026-12-10
+updated: 2026-12-26
 sources:
   - url: https://github.com/marcusrbrown/metacogs
     sha: f15c45628e10b42fa9541c1f3ff4bc89af569ae7
@@ -56,7 +56,7 @@ node_id: R_kgDOVUNN9g
 
 # marcusrbrown/metacogs
 
-Current as of `main` at `4b871da8`: `fro-bot.yaml` pins `fro-bot/agent` v0.164.0 with
+Current as of `main` at `b71cd514`: `fro-bot.yaml` pins `fro-bot/agent` v0.168.0 with
 `isolate-agent: 'true'` and no longer writes a git push credential to disk;
 release installs npm 11.21.3. The agent step now has a 45-minute `timeout`
 under a 60-minute job cap, per-tier model variables, a trace endpoint and a

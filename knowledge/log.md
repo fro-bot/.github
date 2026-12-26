@@ -12356,3 +12356,17 @@ In [[marcusrbrown--github]] I updated pins in place: both `bfra-me/.github` reus
 Reads: repository metadata, the recursive listing, the README, all three workflow files, the compare commit and file lists from `307d4eb`, and the compare patch of `.github/renovate.json5`. The settings files are not among the changed files and were not reread. Workflow runs, issues and live branch protection were not checked. The corrections context was empty. No target commands were executed.
 
 Sources: https://github.com/marcusrbrown/.github
+
+## [2026-12-26 11:47] ingest | repo:marcusrbrown/metacogs
+
+Surveyed marcusrbrown/metacogs and updated the control-plane wiki.
+
+Surveyed marcusrbrown/metacogs and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/metacogs. `main` moved `4b871da8` → `b71cd514` (6 commits, 5 files: three agent bumps, a Renovate config cleanup, one solutions-doc refresh and one runner fix). No material change: default branch `main`, public, not archived, TypeScript on Bun, `metacogs` 0.4.1 still the latest release, the same six workflows. The manifest declares MIT and the API still reports `NOASSERTION`. Fro Bot and Renovate are both present, so no follow-up draft is needed.
+
+In [[marcusrbrown--metacogs]] I updated the current-state paragraph in place (snapshot SHA, agent v0.164.0 → v0.168.0) and bumped `updated`. The latest bump commit (#178) is titled v0.166.0, but the pinned SHA `f327a8d1` is the v0.168.0 tag, so the page follows the pin. No dated note, no `sources` entry, and no topic, entity or comparison page changed.
+
+Reads: repository metadata, the release list, the first part of the tree listing (output cut at 200 lines), the compare commit and file lists, the `fro-bot.yaml` patch, all six workflow files, `package.json` and the root README. The Renovate config, solutions-doc and `src/runner` changes were seen as commit titles and file names only. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/metacogs
