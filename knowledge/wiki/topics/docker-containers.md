@@ -2,8 +2,11 @@
 type: topic
 title: Docker Containers
 created: 2026-04-18
-updated: 2026-11-24
+updated: 2026-12-27
 sources:
+  - url: https://github.com/marcusrbrown/containers
+    sha: 2e8d37500697aa4d0d6935fb7bfa70f200f31912
+    accessed: 2026-12-27
   - url: https://github.com/marcusrbrown/containers
     sha: faf0796635aecca6c3dcb8ef321ee3daf71c4b62
     accessed: 2026-11-24
@@ -74,6 +77,8 @@ Production Dockerfiles pin base images by full SHA-256 digest (`FROM node:24-alp
 
 Labels follow the [OCI Image Spec annotations](https://github.com/opencontainers/image-spec/blob/main/annotations.md). Static metadata (title, description, vendor, source, licenses, base image info) is defined in the Dockerfile. Dynamic metadata (created, revision, version) is injected at build time by `docker/metadata-action` in CI. The deprecated `org.label-schema.*` namespace is explicitly avoided.
 
+**A hand-written base digest drifts (2026-12-27):** both `node/*` Dockerfiles in [[marcusrbrown--containers]] at `2e8d3750` set `org.opencontainers.image.base.digest` to a literal that no longer matches the `FROM` digest (`4f696fbf...` against `deb5d667...` on Alpine, `a81a03dd...` against `57701ab7...` on Bookworm). The Renovate digest bumps in the `0a8c784a` → `2e8d3750` compare change only the `FROM` line. The `FROM` line is the reliable record. Derive the label from the same value at build time, or leave it out.
+
 ### Build Cache Optimization
 
 - `RUN --mount=type=cache` for package manager caches (APK, APT)
@@ -92,6 +97,8 @@ Labels follow the [OCI Image Spec annotations](https://github.com/opencontainers
 **Hadolint DL3025 (`HEALTHCHECK`/`CMD`/`ENTRYPOINT` shell vs. JSON form):** [[marcusrbrown--containers]] carries open code-scanning alerts (#283/#285) for shell-form `HEALTHCHECK CMD` in both `node/*` Dockerfiles. Shell form wraps the command in `/bin/sh -c`, which reintroduces a shell process between the init system and the probe — undercutting the `tini`-as-PID-1 signal-handling discipline the same Dockerfiles otherwise enforce. JSON exec notation (`HEALTHCHECK CMD ["curl", "-f", "http://localhost:3000/health"]`) is the fix; the proposed patch (PR #723) has been green and unmerged since 2026-07-30.
 
 **Update (2026-11-24):** PR #723 has merged into [[marcusrbrown--containers]] `main` (between `be408246` and `faf07966`), and both `node/*` Dockerfiles appear in the compare. This survey did not read the Dockerfiles or the alert state, so it does not confirm that alerts #283/#285 are closed.
+
+**Update (2026-12-27):** at `2e8d3750` both `node/*` Dockerfiles use JSON notation, but the array is `["/bin/sh", "-c", "curl -f http://localhost:3000/health || exit 1"]`. The probe still runs through a shell, so the change alters the notation, not the process chain. Alert state was not checked.
 
 ### Multi-Architecture
 
