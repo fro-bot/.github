@@ -12370,3 +12370,19 @@ In [[marcusrbrown--metacogs]] I updated the current-state paragraph in place (sn
 Reads: repository metadata, the release list, the first part of the tree listing (output cut at 200 lines), the compare commit and file lists, the `fro-bot.yaml` patch, all six workflow files, `package.json` and the root README. The Renovate config, solutions-doc and `src/runner` changes were seen as commit titles and file names only. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/metacogs
+
+## [2026-12-27 11:53] ingest | repo:marcusrbrown/containers
+
+Surveyed marcusrbrown/containers and updated the control-plane wiki.
+
+Surveyed marcusrbrown/containers and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/containers. `main` moved `0a8c784a` → `2e8d3750` (15 commits, #906–#923, all Renovate via `mrbro-bot[bot]`, 5 files). No material change: default branch `main`, public, not archived, Python/Poetry, MIT, the same ten workflows. Fro Bot and Renovate are both present, so no follow-up draft is needed and there is no dated note.
+
+In [[marcusrbrown--containers]] I updated the current-state paragraph (SHA, agent v0.164.0 → v0.172.0, Dockerfile syntax 1.29) and the two base-image digests. I also corrected undated statements that the files at HEAD contradict, most of which predate this window: the triggers for build/publish, release and Renovate, what `release.yaml` does, change detection by image context, Prettier listed in the test workflow's linting job, the exact dev dependency pins, the fifth coverage module, and the settings base (`.github:common-settings.yaml`, without the `fro-bot/` owner). Bumped `updated`. No repository `sources` entry was added and dated sections are unchanged. Not recorded on the page: `bfra-me/.github` callers v4.48.0 → v4.52.0, and open fro-bot PRs #915 (anthropic 2.x), #918 (isort 9.x) and #919 (mise-action v5).
+
+[[docker-containers]] gets two dated notes and one commit-pinned source: the hand-written `base.digest` labels no longer match the `FROM` digests, and the merged JSON-form `HEALTHCHECK` still runs through `/bin/sh -c`.
+
+Reads: repository metadata, the recursive listing, the open PR titles, the compare from `0a8c784a`, the root README (in part), `package.json`, `pyproject.toml`, `mise.toml`, the setup action and workflow files (some in part). I also read `.github/renovate.json5`, `.github/settings.yml` and the two `node/*` Dockerfiles, which go slightly beyond the README, manifest and workflow scope. Workflow runs, alerts, issue bodies and live branch protection were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/containers
