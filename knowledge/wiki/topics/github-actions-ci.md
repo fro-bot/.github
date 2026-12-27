@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-25
+updated: 2026-12-27
 sources:
+  - url: https://github.com/bfra-me/.github/blob/c1d2f05e73cef945f47c5559dfb45f896ab506e3/.github/workflows/fro-bot.yaml
+    sha: c1d2f05e73cef945f47c5559dfb45f896ab506e3
+    accessed: 2026-12-27
   - url: https://github.com/fro-bot/agent/blob/baa0888414b498b2ea687718524d2df315960a92/.github/workflows/opencode-plugin-release.yaml
     sha: baa0888414b498b2ea687718524d2df315960a92
     accessed: 2026-12-25
@@ -523,6 +526,21 @@ related:
 ---
 
 # GitHub Actions CI
+
+## A shared session store needs one repository-wide queue (2026-12-27)
+
+[[bfra-me--github]] moved its Fro Bot sessions from the Actions cache to S3 in #3028 (2026-12-22). The PR gives the reason: an `@fro-bot` comment run executes on the default branch, so it cannot restore a cache saved by a pull request run, and a mention could not continue the session its review had started. Every trigger can read the S3 store.
+
+A store that every trigger shares also has more than one possible writer, so the workflow uses two concurrency groups, both with `cancel-in-progress: false` and `queue: max`:
+
+- The workflow-level group keeps order within one issue, PR or discussion.
+- The job-level group, `fro-bot-action-session-store`, has a fixed name, so the repository's agent jobs run one at a time.
+
+The cost is latency: a long daily pass delays a waiting PR review. The job's `timeout-minutes: 45` limits how long one run can hold the queue, and the workflow comment says queued time does not count toward it. The storage keys are set on the agent step only, with `isolate-agent: true`.
+
+The wiki records the same group name in [[marcusrbrown--systematic]], [[marcusrbrown--infra]], [[marcusrbrown--tokentoilet]], [[marcusrbrown--marcusrbrown-com]] and [[fro-bot--dashboard]]; I did not recheck those repositories. In `bfra-me/.github` the S3 secrets are optional for `workflow_call` callers while `s3-backup` is always `'true'`. I did not check what the action does when a caller passes no keys. I read the workflow and the PR description, and observed no run.
+
+Sources: [fro-bot.yaml @c1d2f05e](https://github.com/bfra-me/.github/blob/c1d2f05e73cef945f47c5559dfb45f896ab506e3/.github/workflows/fro-bot.yaml), [bfra-me/.github#3028](https://github.com/bfra-me/.github/pull/3028).
 
 ## A changeset bot that checks out the PR head belongs on `pull_request` (2026-12-18)
 

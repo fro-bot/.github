@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/containers
 created: 2026-04-18
-updated: 2026-12-11
+updated: 2026-12-27
 sources:
   - url: https://github.com/marcusrbrown/containers
     sha: e582f856844ac1dd52fc8739f1a9aa8398248e6e
@@ -68,7 +68,7 @@ node_id: MDEwOlJlcG9zaXRvcnk3Njg3NTEzMg==
 
 A container development ecosystem with curated Dockerfiles, Python automation scripts, AI-powered template intelligence, and comprehensive CI/CD for multi-architecture builds. The oldest repo in Marcus's public portfolio (created 2016-12-19), still actively maintained.
 
-Current state (2026-12-11, `main` at `0a8c784a`): `fro-bot.yaml` pins `fro-bot/agent` v0.164.0 with `isolate-agent: true`, a `systematic-config` input from the `FRO_BOT_SYSTEMATIC_CONFIG` variable, run traces sent to `traces.fro.bot`, and checkout `persist-credentials: false`; `docker/login-action` is v4.8.0. The fro-bot PRs #723 (JSON-form `HEALTHCHECK`), #740 (yamllint now also ignores `.github/workflows/*.yaml`) and #744 (openai 3.x) have merged.
+Current state (2026-12-27, `main` at `2e8d3750`): `fro-bot.yaml` pins `fro-bot/agent` v0.172.0 with `isolate-agent: true`, a `systematic-config` input from the `FRO_BOT_SYSTEMATIC_CONFIG` variable, run traces sent to `traces.fro.bot`, and checkout `persist-credentials: false`; `docker/login-action` is v4.8.0; both Dockerfiles use syntax directive `docker/dockerfile:1.29`. The fro-bot PRs #723 (JSON-form `HEALTHCHECK`), #740 (yamllint now also ignores `.github/workflows/*.yaml`) and #744 (openai 3.x) have merged.
 
 ## Overview
 
@@ -87,8 +87,8 @@ Current state (2026-12-11, `main` at `0a8c784a`): `fro-bot.yaml` pins `fro-bot/a
 
 | Container      | Base Image                              | Size Class | Purpose                        |
 | -------------- | --------------------------------------- | ---------- | ------------------------------ |
-| `node/alpine`  | `node:24-alpine@sha256:d1b3b4da...` (digest-pinned) | ~70 MB     | Lightweight Node.js 24 runtime |
-| `node/release` | `node:24-bookworm-slim@sha256:03eae3e...` (digest-pinned) | ~160 MB    | Full-compat Node.js 24 runtime |
+| `node/alpine`  | `node:24-alpine@sha256:deb5d667...` (digest-pinned) | ~70 MB     | Lightweight Node.js 24 runtime |
+| `node/release` | `node:24-bookworm-slim@sha256:57701ab7...` (digest-pinned) | ~160 MB    | Full-compat Node.js 24 runtime |
 
 Both variants use multi-architecture build args (`TARGETPLATFORM`, `TARGETARCH`), run as non-root (`node` user), use `tini` as PID 1, and include health checks on `:3000/health`. Node.js version pinned at `22.17.0` via `NODE_VERSION` build arg (note: base image is `node:24` but the `NODE_VERSION` env var reflects `22.17.0` — this reflects the Node.js version embedded in the image, not the major tag). Base image digests are rotated regularly by Renovate.
 
@@ -190,13 +190,13 @@ Both active Dockerfiles follow consistent best practices:
 
 | Workflow | File | Trigger | Purpose |
 | --- | --- | --- | --- |
-| Build & Publish | `build-publish.yaml` | Push (Dockerfile/scripts paths), PR, dispatch | Multi-arch build + registry push |
+| Build & Publish | `build-publish.yaml` | Push/PR (Dockerfile, `node/**` and scripts paths), dispatch | Multi-arch build + registry push |
 | Automated Testing | `test.yaml` | Push/PR to main, dispatch | Pre-commit, container builds, Python tests, linting, security scans |
 | Container Scan | `container-scan.yaml` | Push/PR, weekly cron | Trivy vulnerability scanning |
 | Dockerfile Generation | `dockerfile_generation.yaml` | dispatch | Automated Dockerfile generation |
 | Metrics Collector | `metrics_collector.yaml` | schedule/dispatch | Container metrics collection |
-| Release | `release.yaml` | push (tags)/dispatch | Release automation |
-| Renovate | `renovate.yaml` | push/PR/dispatch | Dependency updates |
+| Release | `release.yaml` | push to `main`/dispatch | Runs `generate-image-tags`; tagging and image publishing are not implemented here |
+| Renovate | `renovate.yaml` | issue/PR edits, push to non-`main` branches, completed Automated Testing runs on `main`, dispatch | Dependency updates |
 | Update Repo Settings | `update-repo-settings.yaml` | push/schedule/dispatch | Probot settings sync |
 | Fro Bot | `fro-bot.yaml` | PR, issue, comment, schedule (14:30 UTC daily), dispatch | AI agent for review, triage, autohealing |
 | Cache Cleanup | `cache-cleanup.yaml` | PR close/schedule/dispatch | GHA cache management (graceful handling of missing cache keys) |
@@ -205,7 +205,7 @@ Both active Dockerfiles follow consistent best practices:
 
 The `build-publish.yaml` workflow implements a matrix-based multi-arch build:
 
-1. **Detect Changes** — scans for changed Dockerfiles (excludes `archived/`, `templates/`, `.devcontainer/`)
+1. **Detect Changes** — selects containers with any changed file in their image context, via `scripts/detect_changed_containers.py` (excludes `archived/`, `templates/`, `.devcontainer/`)
 2. **Build Multi-Arch** — per-container matrix job using `docker/build-push-action` with QEMU for cross-compilation
 3. **Platforms:** `linux/amd64` + `linux/arm64`
 4. **Registries:** GHCR and Docker Hub (push on main only, not on PRs)
@@ -219,10 +219,10 @@ The `test.yaml` workflow runs:
 
 1. **Pre-commit Checks** — `pre-commit run --all-files`
 2. **Prepare** — file change detection via `dorny/paths-filter`
-3. **Detect Containers** — finds changed Dockerfiles for test builds
+3. **Detect Containers** — finds changed image contexts for test builds, using the same detector script
 4. **Container Builds** — matrix build + basic inspection (amd64 only, no push)
 5. **Python Script Testing** — module import validation, Poetry entry point `--help` checks, `poetry check`
-6. **Code Quality & Linting** — Hadolint (Dockerfile), Black (Python), isort, pylint, Prettier
+6. **Code Quality & Linting** — Hadolint (Dockerfile), Black (Python), isort, pylint
 7. **Security Scan** — Trivy vulnerability + config scanning with SARIF upload
 
 ### Branch Protection
@@ -267,17 +267,17 @@ All GitHub Actions are SHA-pinned with version comments. Key actions (as of 2026
 
 ## Developer Tooling
 
-- **Poetry:** Build system (`poetry-core>=2.0.0,<3.0.0`), dev deps include `pytest ^9.0`, `pytest-cov ^7.0`, `pytest-mock ^3.0`, `black >=26.3.1`, `isort ^8.0`, `pylint ^4.0`, `yamllint ^1.0`.
+- **Poetry:** Build system (`poetry-core>=2.0.0,<3.0.0`), dev deps are pinned exactly: `pytest` 9.2.0, `pytest-cov` 7.1.0, `pytest-mock` 3.17.0, `black` 26.12.0, `isort` 8.0.1, `pylint` 4.2.0, `yamllint` 1.38.0.
 - **Black:** line-length 88, target Python 3.13, excludes `templates/`.
 - **isort:** Black-compatible profile.
 - **Prettier:** `@bfra.me/prettier-config/120-proof` via pnpm 11.29.0.
 - **Pre-commit:** Run via CI, includes all Python and Dockerfile linting.
 - **Hadolint:** Dockerfile linting with SARIF output.
 - **Renovate:** Extends `marcusrbrown/renovate-config#5.2.0` _(corrected 2026-08-30 — this line previously read `#4.5.0`, stale since the v4 → v5 crossing on 2026-05-20; the delta sections have carried `#5.2.0` since. Note the repo is now a **`#5.2.x` holdout** — the fleet median has moved to `#5.2.12`.)_ Ignores `templates/`, constrains Python to `>=3.13,<3.14`, disables lockfile maintenance and patch updates (except TypeScript and Python), pins `aquasecurity/trivy-action` to `github-releases` versioning. Per-manager `postUpgradeTasks` (#690): poetry → `poetry lock`; npm → `pnpm install` + `pnpm format`. Rebase when behind base branch.
-- **Probot Settings:** Extends `fro-bot/.github:common-settings.yaml`.
+- **Probot Settings:** Extends `.github:common-settings.yaml`.
 - **DevContainer:** Docker-in-Docker setup with mise tool management.
 - **mise:** Polyglot tool version manager. Pinned: Node.js **24.24.0**, pnpm **11.29.0**, Poetry latest, pre-commit latest, Python 3.13. Venv auto-created at `.venv`. _(pnpm crossed the v10 → v11 major boundary via security PRs #670/#671, 2026-06-27.)_
-- **Tests:** `tests/test_dockerfile_policy.py` — Dockerfile policy validation. Known issue: policy tests intentionally fail against current state (tracking issue). Foundational pytest coverage for AI, template engine, CLI, and predictive-maintenance modules landed via PR #583 (merged 2026-06-14); `pyproject.toml` now enforces a `--cov-fail-under=35` gate with branch coverage scoped to `scripts.ai_core`, `scripts.template_engine`, `scripts.containers_cli`, and `scripts.predictive_maintenance`.
+- **Tests:** `tests/test_dockerfile_policy.py` — Dockerfile policy validation. Known issue: policy tests intentionally fail against current state (tracking issue). Foundational pytest coverage for AI, template engine, CLI, and predictive-maintenance modules landed via PR #583 (merged 2026-06-14); `pyproject.toml` now enforces a `--cov-fail-under=35` gate with branch coverage scoped to `scripts.ai_core`, `scripts.template_engine`, `scripts.containers_cli`, `scripts.predictive_maintenance`, and `scripts.detect_changed_containers`.
 
 ## Notable Patterns
 
@@ -286,7 +286,7 @@ All GitHub Actions are SHA-pinned with version comments. Key actions (as of 2026
 - **Archived containers excluded from CI:** `archived/` directory is filtered out of all build, test, and scan workflows.
 - **Template system:** A dual `templates/` + `docs/templates/` structure provides both runnable Dockerfiles and documentation for each stack template. Templates are excluded from linting, formatting, CI detection, yamllint, Prettier, and dockerfilelint — they are intentionally standalone.
 - **AI-powered tooling:** CLI includes LLM-backed commands (Ollama preferred locally, OpenAI and Anthropic as cloud fallbacks) for template recommendations, project analysis, interactive chat, and predictive maintenance with SQLite-backed analytics.
-- **Shared infrastructure:** Uses the same `@bfra.me/*` configs, `marcusrbrown/renovate-config`, and `fro-bot/.github:common-settings.yaml` as other Marcus repos (cf. [[marcusrbrown--ha-config]]).
+- **Shared infrastructure:** Uses the same `@bfra.me/*` configs, `marcusrbrown/renovate-config`, and `.github:common-settings.yaml` as other Marcus repos (cf. [[marcusrbrown--ha-config]]).
 - **Anti-pattern documentation:** AGENTS.md files explicitly list anti-patterns (do not hardcode OCI `created`/`revision` labels, do not touch `archived/`, do not run linters against `templates/`).
 - **Reproducibility boundary philosophy:** Comments in Dockerfiles explain that the base image digest is the reproducibility boundary, not individual package versions — Alpine and Debian repos rotate package versions, making pin-by-version fragile.
 - **Asymmetric merge lanes (observed 2026-08-30):** Renovate's automerge lane drains continuously (43 merged commits in one month, all `mrbro-bot[bot]`) while the agent-authored lane accumulates (4 fro-bot PRs, 3 green, 15–30 days unmerged and unclosed). The bottleneck is not CI and not review policy — `required_pull_request_reviews` is `null` — it's that nothing automerges agent PRs and no human is draining them. A repo can look continuously maintained by commit count while every judgment-bearing fix stalls. See [[github-actions-ci]].

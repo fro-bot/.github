@@ -2,7 +2,7 @@
 type: repo
 title: bfra-me/.github
 created: 2026-05-20
-updated: 2026-12-12
+updated: 2026-12-27
 sources:
   - url: https://github.com/bfra-me/.github/pull/2923
     sha: 5423026ee2fac2374d1e7313cff585f108c2bacc
@@ -75,7 +75,7 @@ node_id: R_kgDOHBEXpg
 
 # bfra-me/.github
 
-Current state (2026-12-12, `main` at `2cadb6cf`): `fro-bot.yaml` checks out with an unconditional `persist-credentials: false`, so the omitted `pull_request_review_comment` and `discussion_comment` triggers noted below no longer persist credentials. The agent is pinned to v0.165.0 with `isolate-agent: true` (#2919), a trace endpoint with an optional `FRO_BOT_TRACE_TOKEN` (#2961), and `systematic-config` from `vars.FRO_BOT_SYSTEMATIC_CONFIG` (#2972). Its `workflow_call` interface now declares its four secrets, all optional. The workflow still ends at `Run Fro Bot`, sets no `output-mode`, and its prompt still carries the agent-owned DELIVERY CONTRACT. `renovate-changeset.yaml` runs on `pull_request` (was `pull_request_target`) with a non-fork guard, and checks out the action from `job.workflow_repository` at `job.workflow_sha` instead of parsing `GITHUB_WORKFLOW_REF` (#2962).
+Current state (2026-12-27, `main` at `c1d2f05e`): `fro-bot.yaml` checks out with an unconditional `persist-credentials: false`, so the omitted `pull_request_review_comment` and `discussion_comment` triggers noted below no longer persist credentials. The agent is pinned to v0.172.0 with `isolate-agent: true` (#2919), a trace endpoint with an optional `FRO_BOT_TRACE_TOKEN` (#2961), and `systematic-config` from `vars.FRO_BOT_SYSTEMATIC_CONFIG` (#2972). Its `workflow_call` interface now declares its six secrets, all optional. Agent sessions are kept in S3 (#3028, 2026-12-22): `s3-backup: 'true'` with AES256, bucket settings from `vars.FRO_BOT_S3_*`, and static keys passed only to the agent step. The job queues on one repository-wide `fro-bot-action-session-store` group and has a 45-minute timeout; see [[github-actions-ci]]. The workflow still ends at `Run Fro Bot`, sets no `output-mode`, and its prompt still carries the agent-owned DELIVERY CONTRACT. `renovate-changeset.yaml` runs on `pull_request` (was `pull_request_target`) with a non-fork guard, and checks out the action from `job.workflow_repository` at `job.workflow_sha` instead of parsing `GITHUB_WORKFLOW_REF` (#2962); `update-repo-settings.yaml` checks out its action the same way.
 
 ## Renovate has produced no update since 2026-10-21 (observed 2026-11-30)
 
@@ -1252,7 +1252,9 @@ produced a real, transitive-only, advisory-scoped patch and it shipped.
   `30 15 * * *` cron, `workflow_dispatch` (`mode` = review/autoheal,
   `prompt`, `target-repo`), `workflow_call`
 - Concurrency keyed off issue/PR/discussion/schedule/run_id; never
-  cancels in progress (autoheal runs must finish cleanly)
+  cancels in progress (autoheal runs must finish cleanly). Since #3028 it
+  also sets `queue: max`, and a second, job-level group runs the
+  repository's agent jobs one at a time
 - `workflow_dispatch` accepts a custom `prompt` input that overrides mode
   selection entirely; mode resolution now falls back through explicit
   input → caller (`workflow_call`) mode → event type

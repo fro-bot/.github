@@ -43,11 +43,11 @@ repos:
     name: containers
     added: 2026-04-18
     onboarding_status: onboarded
-    last_survey_at: 2026-12-11
+    last_survey_at: 2026-12-27
     last_survey_status: success
     has_fro_bot_workflow: true
     has_renovate: true
-    next_survey_eligible_at: 2027-01-11
+    next_survey_eligible_at: 2027-01-28
     discovery_channel: collab
     private: false
     node_id: MDEwOlJlcG9zaXRvcnk3Njg3NTEzMg==
@@ -264,12 +264,12 @@ repos:
     name: .github
     added: 2026-05-18
     onboarding_status: onboarded
-    last_survey_at: 2026-12-12
+    last_survey_at: 2026-12-27
     last_survey_status: success
     has_fro_bot_workflow: true
     has_renovate: true
     discovery_channel: contrib
-    next_survey_eligible_at: 2027-01-04
+    next_survey_eligible_at: 2027-01-17
     private: false
     node_id: R_kgDOHBEXpg
     database_id: 470882214
