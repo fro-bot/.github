@@ -12386,3 +12386,19 @@ In [[marcusrbrown--containers]] I updated the current-state paragraph (SHA, agen
 Reads: repository metadata, the recursive listing, the open PR titles, the compare from `0a8c784a`, the root README (in part), `package.json`, `pyproject.toml`, `mise.toml`, the setup action and workflow files (some in part). I also read `.github/renovate.json5`, `.github/settings.yml` and the two `node/*` Dockerfiles, which go slightly beyond the README, manifest and workflow scope. Workflow runs, alerts, issue bodies and live branch protection were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/containers
+
+## [2026-12-27 11:55] ingest | repo:bfra-me/.github
+
+Surveyed bfra-me/.github and updated the control-plane wiki.
+
+Surveyed bfra-me/.github and updated the control-plane wiki.
+
+Repeat survey of bfra-me/.github. `main` moved `2cadb6cf` → `c1d2f05e` (48 commits, #2991–#3045: 47 by `bfra-me[bot]`, all dependency bumps, SHA-pin updates and release merges, plus one by `marcusrbrown`). No material change: default branch `main`, public, not archived, TypeScript on pnpm (now 11.29.1), MIT, the same 16 workflows. Fro Bot and Renovate are both present, so no follow-up draft is needed.
+
+The `marcusrbrown` change is #3028, which keeps Fro Bot sessions in S3 and queues the agent jobs. In [[bfra-me--github]] I updated the current-state paragraph where it stands (SHA, agent v0.165.0 → v0.172.0, six optional `workflow_call` secrets, the S3 store, the job queue and timeout), noted there that `update-repo-settings.yaml` also checks out its action through `job.workflow_repository`/`job.workflow_sha`, and extended the undated concurrency bullet. Bumped `updated`. No dated note and no `sources` entry were added. The Conventions and Anti-Patterns lines about `GITHUB_WORKFLOW_REF` are attributed to the target's `AGENTS.md`, which I did not read, so they are unchanged.
+
+[[github-actions-ci]] gets one dated section on pairing a shared session store with a repository-wide job queue, with one commit-pinned source.
+
+Reads: repository metadata, the recursive tree listing, the compare commit and file lists, the workflow patches, `fro-bot.yaml` at HEAD except most of its embedded prompt text, the action-checkout lines of `update-repo-settings.yaml` and `renovate-changeset.yaml` at HEAD, `package.json`, `pnpm-workspace.yaml`, `mise.toml`, `.node-version`, and the #3028 description. The README is not among the changed files. Workflow runs, issues and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/bfra-me/.github
