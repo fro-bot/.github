@@ -12342,3 +12342,31 @@ One material change: `packages/harness`, the published `@fro.bot/harness` CLI, w
 Reads: repository metadata, the release list, tree listings, compare commit subjects, and diffs of the manifests, READMEs and workflow files. I also read `action.yaml`, the setup action, `.github/renovate.json5`, `mise.toml` and `.node-version`. The OpenCode V2 pin file was not read, so the page names no exact version. The corrections context carried one active span (" and gateway"), which is preserved. No target commands, workflows or embedded prompts were executed.
 
 Sources: https://github.com/fro-bot/agent
+
+## [2026-12-26 11:46] ingest | repo:marcusrbrown/.github
+
+Surveyed marcusrbrown/.github and updated the control-plane wiki.
+
+Surveyed marcusrbrown/.github and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/.github. `main` moved `fcf315d` → `9aa03a9` (5 commits, all Renovate via `mrbro-bot[bot]`, #455–#459). No material change: default branch `main`, public, not archived, no language (YAML/Markdown only), MIT, the same 15 files and three workflows, Renovate present. Still no Fro Bot workflow; the page already says so, so no new note was added.
+
+In [[marcusrbrown--github]] I updated pins in place: both `bfra-me/.github` reusable callers v4.48.0 → v4.52.0 (SHA `18397f3c`), and Prettier 3.10.2 → 3.10.3 in CI and the Renovate post-upgrade task. I also corrected three undated statements that the workflow contradicts, which the October dated notes had already flagged: `print-config` is not enabled by push events, and (in two places) only the `workflow_run` route waits for successful CI. Those dated notes are unchanged and still describe the old wording as retained. Bumped `updated`. No dated note, no `sources` entry, and no topic, entity or comparison page changed.
+
+Reads: repository metadata, the recursive listing, the README, all three workflow files, the compare commit and file lists from `307d4eb`, and the compare patch of `.github/renovate.json5`. The settings files are not among the changed files and were not reread. Workflow runs, issues and live branch protection were not checked. The corrections context was empty. No target commands were executed.
+
+Sources: https://github.com/marcusrbrown/.github
+
+## [2026-12-26 11:47] ingest | repo:marcusrbrown/metacogs
+
+Surveyed marcusrbrown/metacogs and updated the control-plane wiki.
+
+Surveyed marcusrbrown/metacogs and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/metacogs. `main` moved `4b871da8` → `b71cd514` (6 commits, 5 files: three agent bumps, a Renovate config cleanup, one solutions-doc refresh and one runner fix). No material change: default branch `main`, public, not archived, TypeScript on Bun, `metacogs` 0.4.1 still the latest release, the same six workflows. The manifest declares MIT and the API still reports `NOASSERTION`. Fro Bot and Renovate are both present, so no follow-up draft is needed.
+
+In [[marcusrbrown--metacogs]] I updated the current-state paragraph in place (snapshot SHA, agent v0.164.0 → v0.168.0) and bumped `updated`. The latest bump commit (#178) is titled v0.166.0, but the pinned SHA `f327a8d1` is the v0.168.0 tag, so the page follows the pin. No dated note, no `sources` entry, and no topic, entity or comparison page changed.
+
+Reads: repository metadata, the release list, the first part of the tree listing (output cut at 200 lines), the compare commit and file lists, the `fro-bot.yaml` patch, all six workflow files, `package.json` and the root README. The Renovate config, solutions-doc and `src/runner` changes were seen as commit titles and file names only. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/metacogs

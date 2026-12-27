@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/.github
 created: 2025-06-18
-updated: 2026-12-10
+updated: 2026-12-26
 sources:
   - url: https://github.com/marcusrbrown/.github
     sha: 307d4eb4a5821ee2d179b9fb27a4607b7e944fc2
@@ -120,8 +120,8 @@ Lean repo, 15 files total. No application code, no `package.json`, no TypeScript
 | `.github/settings.yml` | This repo's own Probot settings, self-extending `common-settings.yaml` |
 | `.github/renovate.json5` | Renovate config (extends `marcusrbrown/renovate-config#4.5.9`) |
 | `.github/workflows/main.yaml` | CI: Prettier check only |
-| `.github/workflows/renovate.yaml` | Renovate runner (reusable from `bfra-me/.github@v4.48.0`) |
-| `.github/workflows/update-repo-settings.yaml` | Probot settings sync (reusable from `bfra-me/.github@v4.48.0`) |
+| `.github/workflows/renovate.yaml` | Renovate runner (reusable from `bfra-me/.github@v4.52.0`) |
+| `.github/workflows/update-repo-settings.yaml` | Probot settings sync (reusable from `bfra-me/.github@v4.52.0`) |
 | `.prettierrc.yaml` | Prettier config |
 | `CODE_OF_CONDUCT.md` | Contributor Covenant v1.4 (contact: `git@mrbro.dev`) |
 | `FUNDING.yml` | GitHub Sponsors: `marcusrbrown` |
@@ -204,7 +204,7 @@ Self-extends `common-settings.yaml` with repo-specific overrides:
 Minimal pipeline. Single `Lint` job:
 
 1. Checkout branch via `actions/checkout@fbc6f399...` (SHA-pinned, v5.1.0) — uses `github.head_ref` ref
-2. Run Prettier 3.10.2 via `creyD/prettier_action@31355f8e...` (SHA-pinned, v4.3) with `--check .`
+2. Run Prettier 3.10.3 via `creyD/prettier_action@31355f8e...` (SHA-pinned, v4.3) with `--check .`
 
 No TypeScript checking, no tests, no additional linting. Appropriate for a YAML/Markdown-only repo.
 
@@ -212,11 +212,11 @@ No TypeScript checking, no tests, no additional linting. Appropriate for a YAML/
 
 ### Renovate Workflow (renovate.yaml)
 
-Triggers on: PR events (opened, reopened, synchronize, edited), issue edits (non-bot actors only), push to non-main branches, `workflow_call`, `workflow_dispatch`, and `workflow_run` on completion of the `main` workflow. The `workflow_run` trigger gates Renovate runs to fire after successful CI — prevents Renovate from running against a broken main. Schedule trigger re-enabled at `15 */4 * * *` (every 4 hours at :15 past the hour).
+Triggers on: PR events (opened, reopened, synchronize, edited), issue edits (non-bot actors only), push to non-main branches, `workflow_call`, `workflow_dispatch`, and `workflow_run` on completion of the `main` workflow. The `workflow_run` route fires only after successful CI on `main`; the other routes do not check the CI result. Schedule trigger re-enabled at `15 */4 * * *` (every 4 hours at :15 past the hour).
 
 Includes a conditional `if` gate: skips the job if the event is an issue edit by a bot actor, or if a `workflow_run` event didn't succeed.
 
-Delegates fully to `bfra-me/.github` reusable workflow. Inputs: `log-level` (default `debug` or `vars.WORKFLOW_LOG_LEVEL`) and `print-config` (enabled on push events).
+Delegates fully to `bfra-me/.github` reusable workflow. Inputs: `log-level` (default `debug` or `vars.WORKFLOW_LOG_LEVEL`) and `print-config` (default `false`; set only by an explicit input).
 
 ### Shared Workflows
 
@@ -229,7 +229,7 @@ Note also the contrast with two `uses:`-path failure modes already on this wiki:
 ## Developer Tooling
 
 - **Prettier:** Config in `.prettierrc.yaml` — arrow parens `avoid`, no bracket spacing, `auto` EOL, 120 char width, no semicolons, single quotes, tab width 2. Overrides for `.vscode/*.json` and `.devcontainer/**/devcontainer*.json` (tab width 4) and `*.md` (double quotes).
-- **Renovate:** Extends `marcusrbrown/renovate-config#4.5.9` (still v4.x — has _not_ joined the v4→v5 migration wave noted in [[marcusrbrown--renovate-config]]; listed among the holdouts there as of 2026-06-17, and unchanged since 2026-04-30, ~19 weeks). Post-upgrade runs `npx prettier@3.10.2 --no-color --write .`. PR creation set to `immediate`. Rebase when behind base branch.
+- **Renovate:** Extends `marcusrbrown/renovate-config#4.5.9` (still v4.x — has _not_ joined the v4→v5 migration wave noted in [[marcusrbrown--renovate-config]]; listed among the holdouts there as of 2026-06-17, and unchanged since 2026-04-30, ~19 weeks). Post-upgrade runs `npx prettier@3.10.3 --no-color --write .`. PR creation set to `immediate`. Rebase when behind base branch.
 
 ## The 2026-09-04 Renovate Self-Update Deadlock
 
@@ -465,7 +465,7 @@ The two correctly pathed `bfra-me/.github` callers now share SHA `6f33c678` (`v4
 - **Minimal CI for minimal code:** Prettier-only CI is appropriate for a repo with no application code. No over-engineering.
 - **Template repo for personal settings:** This repo's `common-settings.yaml` is the source of truth for repository governance across Marcus's personal GitHub account.
 - **SHA-pinned actions:** Both `actions/checkout` and `creyD/prettier_action` are pinned by full commit SHA with version comments — consistent with the broader `@bfra.me` ecosystem standard.
-- **Renovate/CI ordering:** `renovate.yaml` triggers on `workflow_run` completion of `main` — Renovate never runs against a broken CI baseline.
+- **Renovate/CI ordering:** `renovate.yaml` triggers on `workflow_run` completion of `main` and requires that run to have succeeded. Schedule, dispatch, non-main push and human-edit events do not check the CI result.
 - **The updater cannot update itself (2026-09-11):** `renovate.yaml` pins the reusable workflow that _is_ Renovate. That makes it a bootstrap dependency with no self-repair path — the single pin in this repo whose failure mode is unrecoverable by automation. Everything else here is elegantly self-maintaining, which is exactly why the one exception went unnoticed until it bit. The shape of the fix is instructive: one line, one file, chosen because the human knew which of two identical-looking refs was load-bearing.
 - **Delivery, not conclusion (2026-09-11):** Because `Renovate` is a required check that passes when Renovate does nothing, this repo has no true liveness signal on its only active automation. The cheapest real one already exists — Dependency Dashboard #214's `updated_at`, or PR-creation count per scheduled cycle.
 - **Renovate hybrid trigger model:** The `renovate.yaml` combines event-driven triggers (PR events, issue edits, push, workflow_run) with a 4-hour cron schedule (`15 */4 * * *`). The schedule was initially commented out (2026-04-23) then re-enabled (2026-04-25), landing on a 4-hour cadence rather than the original hourly frequency — a pragmatic balance between responsiveness and CI cost.
