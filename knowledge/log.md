@@ -12402,3 +12402,17 @@ The `marcusrbrown` change is #3028, which keeps Fro Bot sessions in S3 and queue
 Reads: repository metadata, the recursive tree listing, the compare commit and file lists, the workflow patches, `fro-bot.yaml` at HEAD except most of its embedded prompt text, the action-checkout lines of `update-repo-settings.yaml` and `renovate-changeset.yaml` at HEAD, `package.json`, `pnpm-workspace.yaml`, `mise.toml`, `.node-version`, and the #3028 description. The README is not among the changed files. Workflow runs, issues and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/bfra-me/.github
+
+## [2026-12-28 01:35] ingest | repo:marcusrbrown/voussoir
+
+Surveyed marcusrbrown/voussoir and updated the control-plane wiki.
+
+First survey of marcusrbrown/voussoir, at `main` `fe1d6dab`. Created [[marcusrbrown--voussoir]]: a public, MIT, Swift browser for macOS on a pinned prebuilt Chromium framework, created 2026-12-27, with no releases. Fro Bot (agent v0.173.0) and Renovate are both present, so no follow-up draft PR is needed to add the workflow.
+
+One finding for follow-up: the daily prompt's repair allowlist names `renovate[bot]`, but the Renovate PRs (#1, #2, #8) are by `mrbro-bot[bot]`, so a literal reading skips them.
+
+[[github-actions-ci]] gets one dated section on agents that run where the project cannot be built, two source links and an entry in its repository list.
+
+Reads: repository metadata, the file listing, the root README, `Package.swift`, all four workflow files, and commit, PR and workflow-run metadata. Swift source, scripts, `AGENTS.md`, `docs/`, the Renovate config and `settings.yml` were not read. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/voussoir
