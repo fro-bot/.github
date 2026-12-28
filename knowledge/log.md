@@ -12416,3 +12416,19 @@ One finding for follow-up: the daily prompt's repair allowlist names `renovate[b
 Reads: repository metadata, the file listing, the root README, `Package.swift`, all four workflow files, and commit, PR and workflow-run metadata. Swift source, scripts, `AGENTS.md`, `docs/`, the Renovate config and `settings.yml` were not read. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/voussoir
+
+## [2026-12-28 14:27] ingest | repo:marcusrbrown/opencode-copilot-delegate
+
+Surveyed marcusrbrown/opencode-copilot-delegate and updated the control-plane wiki.
+
+Surveyed marcusrbrown/opencode-copilot-delegate and updated the control-plane wiki.
+
+Repeat survey. `main` moved `1e3fc23c` → `d3ecbf91` (35 commits: 32 dependency or pin updates by `mrbro-bot[bot]`, two by `fro-bot`, one by `marcusrbrown`). No material change: default branch `main`, public, not archived, TypeScript on Bun, MIT, the same eight workflows, manifest and latest GitHub release still 0.15.0. Fro Bot and Renovate are both present, so no follow-up draft is needed and there is no dated note.
+
+In [[marcusrbrown--opencode-copilot-delegate]] I updated the current-state lines where they stand: SHA, agent v0.165.0 → v0.173.0, Renovate caller v4.48.0 → v4.53.0, Bun 1.5.0, TypeScript 7.1.2, Biome 2.6.12 and the other dev and mise pins. I also corrected undated statements that HEAD contradicts and that predate this window: the module layout (`src/core/`, `src/hosts/`, no `src/tui/components/`), the fixture path, the tool count and `tui.jsonc` requirement in the TUI section, and the export shape the CI smoke test requires. Bumped `updated`. No `sources` entry was added and dated sections are unchanged.
+
+[[opencode-plugins]] had a plugin-table row saying v0.12.1 and a three-tool README. I kept it and added the 2026-12-28 reading (v0.15.0, all four tools listed), with one commit-pinned source.
+
+Reads: repository metadata, the recursive listing, release dates, the compare from `1e3fc23c`, README, `package.json`, `ci.yaml`, `release.yaml`, `update-repo-settings.yaml` and `copilot-setup-steps.yaml` in full, `fro-bot.yaml` except most of its prompt text, and patches for the other workflows, `mise.toml` and `scripts/opencode-host-pins.json`. I also read the compare patches of four `src/` files, which goes beyond the README, manifest and workflow scope; they only reformat type unions. `biome.json`, the Renovate config, `settings.yml` and tests were not read, so the page's statements about them are unchecked. Workflow runs, issues, npm and live branch protection were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/opencode-copilot-delegate

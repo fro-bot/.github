@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/opencode-copilot-delegate
 created: 2026-04-23
-updated: 2026-12-14
+updated: 2026-12-28
 sources:
   - url: https://github.com/marcusrbrown/opencode-copilot-delegate
     sha: f0d44887e8ec2d37c4162c3c81e2691075ace99a
@@ -88,9 +88,9 @@ node_id: R_kgDOSKIp0Q
 
 OpenCode plugin that delegates tasks to GitHub Copilot CLI as background subprocesses with async completion notifications.
 
-**Current state (2026-12-12, `1e3fc23c`):** the manifest declares **0.15.0** (GitHub release 2026-11-30). One package now targets both OpenCode 1.x (`@opencode-ai/plugin >=1.14.41`) and 2.x (`@opencode/plugin >=2.3.2`), and each is an optional peer. README lists all four tools. CI runs the unit and TUI suites plus a host-contract matrix against pinned v1 and v2 hosts. The Fro Bot daily pass declares `output-mode: branch-pr`. Where the dated sections below say otherwise, they describe earlier snapshots.
+**Current state (2026-12-28, `d3ecbf91`):** the manifest declares **0.15.0** (GitHub release 2026-11-30). One package now targets both OpenCode 1.x (`@opencode-ai/plugin >=1.14.41`) and 2.x (`@opencode/plugin >=2.3.2`), and each is an optional peer. README lists all four tools. CI runs the unit and TUI suites plus a host-contract matrix against pinned v1 and v2 hosts. The Fro Bot daily pass declares `output-mode: branch-pr`. Where the dated sections below say otherwise, they describe earlier snapshots.
 
-Fro Bot is pinned at **v0.165.0**. Since #616, dispatches with a prompt also deliver as a branch and PR, so no dispatch path is comment-only any more. The job sends run traces (#611), backs sessions up to S3 (#707), passes a Systematic routing profile (#680) and picks the model per kind of work.
+Fro Bot is pinned at **v0.173.0**. Since #616, dispatches with a prompt also deliver as a branch and PR, so no dispatch path is comment-only any more. The job sends run traces (#611), backs sessions up to S3 (#707), passes a Systematic routing profile (#680) and picks the model per kind of work.
 
 ## Release gated on a push CI run and a `release` environment; four host legs (2026-12-12)
 
@@ -360,16 +360,16 @@ The common cause in (1) and (4) is worth naming: **a proposed version is not an 
 
 | Aspect | Detail |
 |--------|--------|
-| Language | TypeScript 7.0.2 (strict, ES2022 target, ESM modules). Bumped from 6.0.3 → 7.0.2 (major) in the 2026-07-24 window. |
-| Runtime/Build | Bun 1.4.2 (both development and production build target; 1.3.14 → 1.4.0 in the 2026-08-25 window via #370, → 1.4.2 by 2026-09-10) |
-| Linting/Formatting | Biome CLI **2.6.10** (manifest pin, 2026-12-12) (NOT ESLint/Prettier — diverges from other Marcus repos using `@bfra.me/eslint-config`). v2.5.0 schema migration landed in #223, which also dropped the deprecated `recommended` field (now expressed as `linter.rules.preset: "recommended"`). **`biome.json`'s `$schema` is pinned at 2.5.5 and has not moved since at least 2026-08-25** — the gap to the installed CLI is 7 patch releases and widening; PR #332 (schema → 2.5.8) has been open since 2026-07-31. See correction (1) above: this is a sync that never lands, not a one-hop lag. #632 (2026-11-28) migrated `biome.json` to 2.6.9 by its title, and the manifest's new `postupgrade` script (`biome migrate --write && biome check . --write`) is meant to keep `$schema` moving with Biome bumps; `biome.json` itself was not read. |
-| Build script | `bun run clean && bun scripts/build.ts && tsc --emitDeclarationOnly --noEmit false`; `clean` is `rimraf dist` (`rimraf` 6.1.3, devDependency). Present since before 2026-08-25 but first recorded 2026-09-10. |
+| Language | TypeScript 7.1.2 (strict, ES2022 target, ESM modules). Bumped from 6.0.3 → 7.0.2 (major) in the 2026-07-24 window. |
+| Runtime/Build | Bun 1.5.0 (both development and production build target; 1.3.14 → 1.4.0 in the 2026-08-25 window via #370, → 1.4.2 by 2026-09-10, → 1.5.0 in #733) |
+| Linting/Formatting | Biome CLI **2.6.12** (manifest pin, 2026-12-28) (NOT ESLint/Prettier — diverges from other Marcus repos using `@bfra.me/eslint-config`). v2.5.0 schema migration landed in #223, which also dropped the deprecated `recommended` field (now expressed as `linter.rules.preset: "recommended"`). **`biome.json`'s `$schema` is pinned at 2.5.5 and has not moved since at least 2026-08-25** — the gap to the installed CLI is 7 patch releases and widening; PR #332 (schema → 2.5.8) has been open since 2026-07-31. See correction (1) above: this is a sync that never lands, not a one-hop lag. #632 (2026-11-28) migrated `biome.json` to 2.6.9 by its title, and the manifest's new `postupgrade` script (`biome migrate --write && biome check . --write`) is meant to keep `$schema` moving with Biome bumps; `biome.json` itself was not read. |
+| Build script | `bun run clean && bun scripts/build.ts && tsc --emitDeclarationOnly --noEmit false`; `clean` is `rimraf dist` (`rimraf` 6.1.6, devDependency). Present since before 2026-08-25 but first recorded 2026-09-10. |
 | Versioning | Changesets (`@changesets/cli` v2.31.1, OIDC trusted publishing to npm) |
 | Package Manager | Bun (`bun.lock`, `bun install`) |
 | Test Runner | `bun test` — separate scripts for unit, TUI (with `--preload @opentui/solid/preload`), and integration |
-| Peer Dependencies | As of 2026-11-24, all optional: `@opencode-ai/plugin >=1.14.41` (v1 host), `@opencode/plugin >=2.3.2` (v2 host), `@opentui/core` and `@opentui/solid >=0.4.5`, `solid-js >=1.9.10`. Dev pins: `@opencode-ai/plugin` 1.19.6, `@opencode/plugin` 2.5.0 (2026-12-12). Earlier history: `@opencode-ai/plugin >=1.14.41` (narrowed from `>=1.14.0` in v0.12.0; dev pin: **1.18.29** as of 2026-09-10, up from 1.18.19). `@opencode-ai/sdk` peer dep removed in v0.6.0 — it was never imported. |
-| Runtime Dependencies | As of 2026-11-24 only `fkill` 10.0.3 and `zod` ^4.6.7 (overridden to match). `@opentui/*` and `solid-js` are now optional peers, with dev pins `@opentui/*` 0.8.4 and `solid-js` 1.9.20 and an `@opentui/core` 0.8.4 override. Earlier: `fkill` 10.0.3 (cross-platform process tree kill); `@opentui/core` + `@opentui/solid` **0.2.7** (TUI; runtime pin held for a third survey — the 0.4.x jump is carried in fro-bot autoheal PR #335, open since 2026-08-01 and untouched since 2026-08-11); `solid-js` **1.9.15** (TUI reactive layer); `zod` ^4.3.0 (pinned with `overrides` to dodge TS2883 from dual-zod trees, added v0.7.0) |
-| Dev Type Packages | `@types/bun` **1.4.5**, `@types/node` **26.6.11** (2026-12-12) and `@types/babel__core` **7.20.5**; `rimraf` **6.1.4** (all devDeps, 2026-11-24) |
+| Peer Dependencies | As of 2026-11-24, all optional: `@opencode-ai/plugin >=1.14.41` (v1 host), `@opencode/plugin >=2.3.2` (v2 host), `@opentui/core` and `@opentui/solid >=0.4.5`, `solid-js >=1.9.10`. Dev pins: `@opencode-ai/plugin` 1.19.6, `@opencode/plugin` 2.6.7 (2026-12-28). Earlier history: `@opencode-ai/plugin >=1.14.41` (narrowed from `>=1.14.0` in v0.12.0; dev pin: **1.18.29** as of 2026-09-10, up from 1.18.19). `@opencode-ai/sdk` peer dep removed in v0.6.0 — it was never imported. |
+| Runtime Dependencies | As of 2026-11-24 only `fkill` 10.0.3 and `zod` ^4.6.7 (overridden to match). `@opentui/*` and `solid-js` are now optional peers, with dev pins `@opentui/*` 0.8.4 and `solid-js` 1.9.21 and an `@opentui/core` 0.8.4 override. Earlier: `fkill` 10.0.3 (cross-platform process tree kill); `@opentui/core` + `@opentui/solid` **0.2.7** (TUI; runtime pin held for a third survey — the 0.4.x jump is carried in fro-bot autoheal PR #335, open since 2026-08-01 and untouched since 2026-08-11); `solid-js` **1.9.15** (TUI reactive layer); `zod` ^4.3.0 (pinned with `overrides` to dodge TS2883 from dual-zod trees, added v0.7.0) |
+| Dev Type Packages | `@types/bun` **1.5.0**, `@types/node` **26.6.12** and `@types/babel__core` **7.20.5**; `rimraf` **6.1.6** (all devDeps, 2026-12-28) |
 | License | MIT |
 | Node Engine | >=24 |
 | Package exports | `.` (server plugin), `./plugin` (alias), `./tui` (opt-in TUI entry). `oc-plugin: ["server", "tui"]` declares both halves to OpenCode. |
@@ -377,7 +377,7 @@ The common cause in (1) and (4) is worth naming: **a proposed version is not an 
 
 ### Mise Tooling
 
-`mise.toml` pins (2026-09-10): Bun **1.4.2**, `npm:opencode-ai` **1.18.29**, `npm:@github/copilot` **1.0.83**. (Prior 2026-08-25: Bun 1.4.0, opencode-ai 1.18.19, copilot 1.0.80. Prior 2026-07-24: Bun 1.3.14, opencode-ai 1.18.4, copilot 1.0.73.)
+`mise.toml` pins (2026-12-28): Bun **1.5.0**, `npm:opencode-ai` **1.19.6**, `npm:@github/copilot` **1.0.129**. (Prior 2026-09-10: Bun 1.4.2, opencode-ai 1.18.29, copilot 1.0.83. Prior 2026-08-25: Bun 1.4.0, opencode-ai 1.18.19, copilot 1.0.80. Prior 2026-07-24: Bun 1.3.14, opencode-ai 1.18.4, copilot 1.0.73.)
 
 ## Architecture
 
@@ -393,6 +393,8 @@ The common cause in (1) and (4) is worth naming: **a proposed version is not an 
 ```
 src/
 ├── index.ts                    # Plugin entrypoint — Node-loadable ESM, exports `default` only (CI-gated)
+├── core/                       # process.ts, tools.ts
+├── hosts/                      # v1.ts and v2.ts host adapters
 ├── tools/
 │   ├── delegate.ts             # copilot_delegate tool
 │   ├── output.ts               # copilot_output tool
@@ -424,7 +426,9 @@ src/
 └── tui/
     ├── index.tsx               # TUI plugin entry (Solid + opentui)
     ├── rpc-client.ts           # Client for the server half's RPC listener
-    ├── components/             # SolidJS components for /copilot-status
+    ├── status-dialogs.tsx
+    ├── status-flow-v2.ts
+    ├── status-format.ts
     └── __tests__/              # TUI tests (require @opentui/solid/preload)
 ```
 
@@ -453,7 +457,7 @@ tests/
 ├── normalize-tool-arg-schemas.test.ts # zod schema override
 ├── package-exports.test.ts      # Asserts dist/index.js exports only `default` (matches CI gate)
 ├── index.test.ts                # Plugin entry smoke
-├── fixtures/jsonl/              # Real Copilot CLI JSONL captures (PII-scrubbed)
+├── fixtures/*.jsonl             # Real Copilot CLI JSONL captures (PII-scrubbed)
 └── integration/                 # LLM-driven end-to-end via `opencode run` (gated on GH_TOKEN/COPILOT_PAT; not in CI per #38)
 ```
 
@@ -495,11 +499,11 @@ OpenCode's plugin loader treats every named export from a plugin entry as a sepa
 
 - `wireRpcServerCleanup` moved out of `src/index.ts` into `src/lib/rpc-cleanup.ts`; the entry re-imports it internally so only `default` is exported.
 - Plugin entry now builds with `target: 'node'` (was `'bun'`) so `dist/index.js` loads under plain Node ESM. TUI entry stays on `target: 'bun'` because `@opentui/solid` is Bun-specific.
-- CI gate between `Build` and `Unit tests` runs `node --input-type=module -e "import('./dist/index.js').then(m => …)"` and exits non-zero if anything other than `default` is exported or `default` is not a function. `tests/package-exports.test.ts` mirrors the assertion locally. Failure message references the Systematic regressions so future contributors find the rationale.
+- CI gate between `Build` and `Unit tests` runs `node --input-type=module -e "import('./dist/index.js').then(m => …)"` and exits non-zero if anything other than `default` is exported or `default` is not the `{ id, server, setup }` object (a function before dual-host support). `tests/package-exports.test.ts` mirrors the assertion locally. Failure message references the Systematic regressions so future contributors find the rationale.
 
 ### TUI Half (added v0.10.0)
 
-- **Opt-in second entry.** `package.json` declares `oc-plugin: ["server", "tui"]` and exposes `./tui` as a separate export. Existing server-only installs continue to register only the three tools; `/copilot-status` only appears when the TUI half is installed in `tui.jsonc`.
+- **Opt-in second entry.** `package.json` declares `oc-plugin: ["server", "tui"]` and exposes `./tui` as a separate export. Existing server-only installs continue to register the four tools; `/copilot-status` only appears when the TUI half is installed in `tui.jsonc` (on OpenCode 2.x the README says it loads automatically).
 - **Slash command registration with feature detection (v0.12.0).** OpenCode 1.14.42 removed `api.command.register` in favor of the keymap engine; 1.14.44+ restored it as a deprecated shim that translates to `api.keymap.registerLayer`. The TUI entry now runtime-feature-detects: 1.14.44+ uses `api.keymap.registerLayer({ commands: [{ namespace: 'palette', name: 'copilot-status', title: 'Copilot Status', category: 'Copilot', run() }], bindings: [] })`; 1.14.41 falls back to `api.command.register`; neither present logs a warning and continues without the slash command. Mirrors the dual-path pattern Magic Context shipped in commit `5fe1c4f`.
 - **Re-entrant close fix (v0.10.1):** Pressing Escape on `/copilot-status` previously froze the TUI via re-entrant dialog close handling.
 - **Component set (as of 2026-07-24):** `src/tui/components/` holds `confirm-card.tsx`, `modal-list.tsx`, and `row.tsx`, with SolidJS tests (`confirm-card.test.tsx`, `modal-list.test.tsx`) requiring `@opentui/solid/preload`. No release gate is tied to these — they moved in the toolchain window, not a version bump.
@@ -535,7 +539,7 @@ Eight workflows on `main` (2026-11-24):
 | Scorecard | `scorecard.yaml` | OpenSSF Scorecard SARIF upload; push to `main`, branch-protection changes and Mondays 05:30 UTC |
 | Fro Bot | `fro-bot.yaml` | PR review + daily autohealing (16:00 UTC) + @fro-bot mentions + dispatch |
 | Release | `release.yaml` | Changesets version + publish to npm in the `release` environment, only from `main`, after a successful CI run for a push to this repository, or on dispatch |
-| Renovate | `renovate.yaml` | Automated dependency updates via `bfra-me/.github` reusable workflow, `@5a67caee` # **v4.48.0** |
+| Renovate | `renovate.yaml` | Automated dependency updates via `bfra-me/.github` reusable workflow, `@e1c5ddb6` # **v4.53.0** |
 | Update Repo Settings | `update-repo-settings.yaml` | Probot settings sync via `bfra-me/.github` reusable workflow, `@f6a7976c` — **bare SHA with no version comment**; since #629 it carries `# main @ 2026-04-23 (no tag at this commit)`. `v4.16.8-3-gf6a7976`, dated 2026-04-23. Push on `settings.yml` change + daily `55 2` cron + dispatch. |
 | Copilot Setup Steps | `copilot-setup-steps.yaml` | GitHub Copilot coding agent bootstrap |
 
@@ -659,7 +663,7 @@ A second suspected drift on the same line of `README.md` is **not** asserted her
 
 | Aspect | This repo | Other Marcus repos |
 |--------|-----------|-------------------|
-| Linting/Formatting | Biome 2.6.10 | ESLint + Prettier (`@bfra.me/eslint-config`) |
+| Linting/Formatting | Biome 2.6.12 | ESLint + Prettier (`@bfra.me/eslint-config`) |
 | Package Manager | Bun | pnpm (most repos) or Bun (infra) |
 | Test Framework | `bun test` | Vitest (most repos) |
 | CI Build | `bun build` + `tsc --emitDeclarationOnly` | Varies (Vite, tsup, etc.) |
