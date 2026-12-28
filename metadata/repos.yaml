@@ -494,3 +494,15 @@ repos:
     private: false
     node_id: R_kgDOWbgWxw
     database_id: 1505236679
+  - owner: marcusrbrown
+    name: voussoir
+    added: 2026-12-28
+    onboarding_status: onboarded
+    last_survey_at: 2026-12-28
+    last_survey_status: success
+    has_fro_bot_workflow: false
+    has_renovate: false
+    discovery_channel: collab
+    next_survey_eligible_at: 2027-01-28
+    private: false
+    node_id: R_kgDOWkNtkg
