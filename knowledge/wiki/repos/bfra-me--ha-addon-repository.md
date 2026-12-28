@@ -2,7 +2,7 @@
 type: repo
 title: bfra-me/ha-addon-repository
 created: 2026-05-20
-updated: 2026-12-13
+updated: 2026-12-28
 sources:
   - url: https://github.com/bfra-me/ha-addon-repository
     sha: 0a163c3fa8846704103658142fa742f40d165743
@@ -74,7 +74,7 @@ Template repository for a Home Assistant add-on repository. GitHub template (`is
 
 This is the bfra-me ecosystem's add-on counterpart to Marcus's runtime [[marcusrbrown--ha-config]] — where ha-config consumes add-ons and integrations, this repo defines the scaffolding for building and publishing new ones.
 
-Current state (checked 2026-12-13 at `1e03f10f`): Fro Bot runs `fro-bot/agent` **v0.164.0** with `isolate-agent: true` (#607), plus `trace-endpoint`/`trace-headers` (#613) and `systematic-config` (#614) inputs, and both reusable `bfra-me/.github` callers are at **v4.46.0** (#615). The job is still two steps, ending at `Run Fro Bot`, with no `output-mode` input and no persistence step. The `Lint` path's Prettier gate now runs **3.10.2** (#617) and the add-on linter is v2.21.3 (#609).
+Current state (checked 2026-12-28 at `cd0b14ca`): Fro Bot runs `fro-bot/agent` **v0.164.0** with `isolate-agent: true` (#607), plus `trace-endpoint`/`trace-headers` (#613) and `systematic-config` (#614) inputs, and both reusable `bfra-me/.github` callers are at **v4.46.0** (#615). The job is now three steps: a check that refuses pull requests from other repositories on comment triggers (#619), the checkout, and `Run Fro Bot`, with no `output-mode` input and no persistence step. The `Lint` path's Prettier gate now runs **3.10.2** (#617) and the add-on linter is v2.21.3 (#609).
 
 ## 2026-11-13 — Three commits, two files, one input deleted
 
@@ -321,9 +321,9 @@ The rule: **when a fix must be hand-applied under time pressure, the minimum-via
 - **Primary language:** Dockerfile
 - **Topics:** `addon`, `addons`, `hassio`, `home-assistant`, `homeassistant`, `template`
 - **Created:** 2022-10-08 · **Repo id:** `547723812` · **`node_id`:** `R_kgDOIKWaJA`
-- **HEAD:** `b7bcd528f511809e0f5906af42ca6ff131c1ff1e` (2026-09-14T16:36:34Z) → **`8fcd4acc92a0d657d2d5503802f9e10a89f2023d`** (2026-11-09T03:35:17Z, observed 2026-11-13) → **`5e97c0c8ec0a51df255e630222d3d1d8ab0b988c`** (2026-11-19T02:44:08Z, observed 2026-11-27) → **`1e03f10f5064967f739d0eb08bf278672c1a367d`** (2026-12-12T02:19:30Z, observed 2026-12-13)
+- **HEAD:** `b7bcd528f511809e0f5906af42ca6ff131c1ff1e` (2026-09-14T16:36:34Z) → **`8fcd4acc92a0d657d2d5503802f9e10a89f2023d`** (2026-11-09T03:35:17Z, observed 2026-11-13) → **`5e97c0c8ec0a51df255e630222d3d1d8ab0b988c`** (2026-11-19T02:44:08Z, observed 2026-11-27) → **`1e03f10f5064967f739d0eb08bf278672c1a367d`** (2026-12-12T02:19:30Z, observed 2026-12-13) → **`cd0b14ca4f61049c78d7f0294ef281e0a32370b7`** (2026-12-13T21:35:32Z, observed 2026-12-28)
 - **Stars / forks / watchers:** 2 / 1 / 2 (steady across all nine surveys)
-- **`open_issues_count`:** 8 = 5 Renovate PRs + 3 issues (#4 Dependency Dashboard, #554 Daily Autohealing Report, #569 settings-sync failure)
+- **`open_issues_count`:** 9 = 6 Renovate PRs + 3 issues (#4 Dependency Dashboard, #554 Daily Autohealing Report, #569 settings-sync failure)
 
 ## Layout
 
@@ -513,7 +513,7 @@ Contrast [[marcusrbrown--sparkle]]'s `skipErrorChecking: true`, a blind suppress
 - **Agent (2026-11-13):** `fro-bot/agent@7f7bf8917435c04c83dd3bb749896ffec6b3886b # v0.136.5` (#605); `omo-providers` input removed (#603). Two-step job shape unchanged.
 - **Agent (2026-09-15):** `fro-bot/agent@5494812ab3b9a96573e9807e99f7fdfdd5d92e81 # v0.112.0` (was v0.43.1 — a ~69-minor crossing landed in three hops: v0.107.0 #557, v0.107.1 #584, v0.112.0 #591). PR **#597** proposes v0.112.1.
 - **Triggers:** unchanged — `issue_comment`, `pull_request_review_comment`, `discussion_comment`, `issues` (opened/edited), `pull_request` (5 types), `schedule` `30 15 * * *`, `workflow_dispatch` with a required `prompt`.
-- **Hardening (new):** workflow-level `permissions: contents: read`; checkout at `persist-credentials: false` (#586); a **fork guard** (`!github.event.pull_request.head.repo.fork`) in addition to the existing bot-author and `OWNER`/`MEMBER`/`COLLABORATOR` association guards; `concurrency` keyed on issue/PR/discussion number with `cancel-in-progress: false`.
+- **Hardening (new):** workflow-level `permissions: contents: read`; checkout at `persist-credentials: false` (#586); a **fork guard** (`github.event.pull_request.head.repo.full_name == github.repository`, plus a step for `issue_comment` that looks up the PR, exits 1 unless its head repository is this one, and passes the head SHA to the checkout; both #619) in addition to the existing bot-author and `OWNER`/`MEMBER`/`COLLABORATOR` association guards; `concurrency` keyed on issue/PR/discussion number with `cancel-in-progress: false`.
 - **`PR_REVIEW_PROMPT`** — still add-on-aware (Dockerfile base pinning, shell quality with named shellcheck codes, AppArmor integrity, Actions SHA pinning, breaking add-on-interface changes, translation completeness) with a mandatory `PASS | CONDITIONAL | REJECT` verdict structure. Updated for the build system change: `config.yaml/build.yaml` → `config.yaml / Dockerfile`.
 - **`SCHEDULE_PROMPT`** — four categories (errored PRs / security / health & maintenance / developer experience) plus the SINGLE ISSUE MANAGEMENT block. **Not** updated for the build system change.
 

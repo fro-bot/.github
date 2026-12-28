@@ -4,6 +4,9 @@ title: GitHub Actions CI
 created: 2026-04-18
 updated: 2026-12-28
 sources:
+  - url: https://github.com/bfra-me/ha-addon-repository/blob/cd0b14ca4f61049c78d7f0294ef281e0a32370b7/.github/workflows/fro-bot.yaml
+    sha: cd0b14ca4f61049c78d7f0294ef281e0a32370b7
+    accessed: 2026-12-28
   - url: https://github.com/marcusrbrown/voussoir/blob/fe1d6dab339508c1dce79ece823ee4d22480f24a/.github/workflows/fro-bot.yaml
     sha: fe1d6dab339508c1dce79ece823ee4d22480f24a
     accessed: 2026-12-28
@@ -2865,6 +2868,8 @@ _2026-12-14:_ [[marcusrbrown--dev-like]] added a step with the same name (`main`
 _2026-12-23:_ [[marcusrbrown--tokentoilet]] closed the gap described above in #1872 (`7e158224`). The step now reads `.head.repo.full_name // ""` and exits 1 unless it equals `github.repository`, so a null head repository is refused. The job-level condition compares the same field instead of negating `fork`. Comparing identity also avoids the jq `//` trap in [Boolean-preserving fork guards](#boolean-preserving-fork-guards-and-pre-agent-gates-2026-10-08), because the value is a string and not a boolean. I read the workflow, not a run. Source: [tokentoilet@6716b1ae](https://github.com/marcusrbrown/tokentoilet/blob/6716b1aed7978ab809d89d6d95822020036cd0cd/.github/workflows/fro-bot.yaml).
 
 _2026-12-24:_ [[marcusrbrown--dotfiles]] added the same identity check in #3503 (`57ad687f`). Before that, its `issue_comment` runs checked out `refs/pull/N/head` with no fork check, because the job-level condition cannot see a pull request on that event. The step reads the head repository and head SHA in one API call, refuses a repository that is not this one (including an empty name), and outputs the SHA. The checkout uses that SHA and no longer the moving `refs/pull/N/head` ref, so a push after the check does not change what is checked out. I read the workflow, not a run. Source: [dotfiles@30d16e5e](https://github.com/marcusrbrown/.dotfiles/blob/30d16e5ec87304c786df9fe0caff95a1a093c19e/.github/workflows/fro-bot.yaml).
+
+_2026-12-28:_ [[bfra-me--ha-addon-repository]] made the same change in #619 (`cd0b14ca`): identity comparison in both the job condition and the comment step, and a checkout of the SHA the step read instead of `refs/pull/N/head`. Before it, that repository's `issue_comment` runs also had no fork check. I read the workflow, not a run. Source: [ha-addon-repository@cd0b14ca](https://github.com/bfra-me/ha-addon-repository/blob/cd0b14ca4f61049c78d7f0294ef281e0a32370b7/.github/workflows/fro-bot.yaml).
 
 ### The Control Plane Fails Its Own Delivery Lint (2026-09-08)
 

@@ -12432,3 +12432,17 @@ In [[marcusrbrown--opencode-copilot-delegate]] I updated the current-state lines
 Reads: repository metadata, the recursive listing, release dates, the compare from `1e3fc23c`, README, `package.json`, `ci.yaml`, `release.yaml`, `update-repo-settings.yaml` and `copilot-setup-steps.yaml` in full, `fro-bot.yaml` except most of its prompt text, and patches for the other workflows, `mise.toml` and `scripts/opencode-host-pins.json`. I also read the compare patches of four `src/` files, which goes beyond the README, manifest and workflow scope; they only reformat type unions. `biome.json`, the Renovate config, `settings.yml` and tests were not read, so the page's statements about them are unchecked. Workflow runs, issues, npm and live branch protection were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/opencode-copilot-delegate
+
+## [2026-12-28 14:28] ingest | repo:bfra-me/ha-addon-repository
+
+Surveyed bfra-me/ha-addon-repository and updated the control-plane wiki.
+
+Repeat survey of bfra-me/ha-addon-repository. `main` moved `1e03f10f` → `cd0b14ca` by one commit, #619 by `marcusrbrown`, which touches only `fro-bot.yaml`. No material change: default branch `main`, public template, not archived, Dockerfile, Apache-2.0. Fro Bot (agent v0.164.0) and Renovate are both present, so no follow-up draft is needed and there is no dated note.
+
+#619 adds a step that refuses pull requests from other repositories on comment triggers, before the checkout. In [[bfra-me--ha-addon-repository]] I updated the current-state paragraph (SHA, two steps → three), the fork-guard text in the Hardening bullet, the HEAD chain and the open-issue count. There is still no `output-mode` input and no persistence step. Bumped `updated`. No repository `sources` entry was added and dated sections are unchanged.
+
+[[github-actions-ci]] gets one dated note under its fork-guard section and one commit-pinned source.
+
+Reads: repository metadata, the recursive file listing, the compare from `1e03f10f`, `fro-bot.yaml` at HEAD except most of its embedded prompt text, and open issue and PR titles. The READMEs, manifests and other workflows are not in the compare and were not reread. Workflow runs, issue bodies and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/bfra-me/ha-addon-repository
