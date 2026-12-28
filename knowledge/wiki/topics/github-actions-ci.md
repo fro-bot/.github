@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-27
+updated: 2026-12-28
 sources:
+  - url: https://github.com/marcusrbrown/voussoir/blob/fe1d6dab339508c1dce79ece823ee4d22480f24a/.github/workflows/fro-bot.yaml
+    sha: fe1d6dab339508c1dce79ece823ee4d22480f24a
+    accessed: 2026-12-28
   - url: https://github.com/bfra-me/.github/blob/c1d2f05e73cef945f47c5559dfb45f896ab506e3/.github/workflows/fro-bot.yaml
     sha: c1d2f05e73cef945f47c5559dfb45f896ab506e3
     accessed: 2026-12-27
@@ -526,6 +529,20 @@ related:
 ---
 
 # GitHub Actions CI
+
+## An agent that cannot build the project needs a named source of evidence (2026-12-28)
+
+[[marcusrbrown--voussoir]] is a macOS app, but its Fro Bot job runs on `ubuntu-latest`, where the app cannot be built or tested. The workflow handles this in the prompts:
+
+- The review prompt tells the agent not to try a build and names the macOS `check` job as the build and test evidence.
+- The daily prompt counts a Swift or script fix as verified only when `check` passes on its PR.
+- Work that needs a Mac, such as changing the engine pin, is report-only.
+
+This keeps the agent on a Linux runner without letting it claim checks it did not run. The same split could suit [[marcusrbrown--nr]], whose toolchain also targets macOS arm64 and which had no Fro Bot workflow when it was last surveyed.
+
+I read the workflow files and did not read any agent output.
+
+Sources: [fro-bot.yaml @fe1d6dab](https://github.com/marcusrbrown/voussoir/blob/fe1d6dab339508c1dce79ece823ee4d22480f24a/.github/workflows/fro-bot.yaml), [ci.yaml @fe1d6dab](https://github.com/marcusrbrown/voussoir/blob/fe1d6dab339508c1dce79ece823ee4d22480f24a/.github/workflows/ci.yaml).
 
 ## A shared session store needs one repository-wide queue (2026-12-27)
 
@@ -1483,6 +1500,7 @@ Cross-cutting CI/CD patterns observed across Marcus's repositories in the Fro Bo
 
 - [[fro-bot--agent]] — Path-filtered Setup → Lint, Build (dist/ drift detection + CI SBOM as of v0.75.0), Test, Test Action (live self-referencing PR review), Dependency Review, Release (semantic-release via `next` → `release` PR flow), CodeQL, Scorecard; plus fenced `harness-release.yaml` (read-only build job / OIDC trusted-publish). **Bun-based workspace CI as of the 2026-06-24 survey** (migrated off pnpm; `packageManager: bun@1.3.14`, `bun.lock`), joining [[marcusrbrown--systematic]] / [[marcusrbrown--infra]] in the Bun-CI cohort
 - [[marcusrbrown--containers]] — Multi-arch container builds, Python/Dockerfile linting, Trivy security scanning
+- [[marcusrbrown--voussoir]] — Swift tests, app build and engine check in one `macos-latest` job; Fro Bot on Linux; Renovate and settings sync through [[bfra-me--github]]
 - [[marcusrbrown--ha-config]] — YAML lint, Remark lint, Prettier, Home Assistant config validation
 - [[marcusrbrown--github]] — Prettier-only CI, Renovate with event-driven triggers, Probot settings sync
 - [[marcusrbrown--systematic]] — **8 committed workflows** (2026-09-21), all `state: active`: `main.yaml` (521 lines — Build with **seven** generated-artifact drift gates, Typecheck with three required tsconfig scopes, Lint, Test, **Host Contract**, Registry, Docs Build, Release, Publish Claude Code Plugin), `docs.yaml` (`release: [published]` → Astro/Starlight build → cross-repo force-push to `fro-bot/systematic:gh-pages` under a `fro-bot`-scoped App token), `fro-bot.yaml` (732 lines / 38 KB, **two-mode**, single `30 3` cron with a day-gated Sunday category, agent **v0.113.2**, conditional `output-mode: branch-pr`), `renovate.yaml` + `update-repo-settings.yaml` (`bfra-me/.github` reusable callers @ **v4.31.0**), `codeql-analysis.yaml`, `scorecard.yaml`, `copilot-setup-steps.yaml`. Required contexts on `main`: `[Build, Docs Build, Fro Bot, Typecheck, Lint, Test, Registry, Release, Analyze (typescript), CodeQL, Renovate / Renovate]`, `enforce_admins: true`, `required_linear_history: true`, `required_pull_request_reviews: null` — note `Host Contract` is absent from the list and binds only through `Release`'s `needs:`. Source of the 2026-09-21 findings below on non-lying required jobs, advisory-first gate promotion, and cross-channel lag measurement
