@@ -12460,3 +12460,19 @@ Sources: https://github.com/marcusrbrown/marcusrbrown, https://github.com/fro-bo
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@a0d00dd23f5ccc505cb2ae42d2c96e76dfad71bd
+
+## [2026-12-29 13:39] ingest | repo:marcusrbrown/renovate-config
+
+Surveyed marcusrbrown/renovate-config and updated the control-plane wiki.
+
+Surveyed marcusrbrown/renovate-config and updated the control-plane wiki.
+
+Repeat survey. `main` moved `b8f3feb2` → `02e0e2a3` (23 commits, #1787–#1809, all by `mrbro-bot[bot]`: pin and version bumps and lockfile maintenance). No material change: default branch `main`, public, not archived, JavaScript, MIT, pnpm, the same six workflow files, and the same lint-then-release pipeline. Fro Bot and Renovate are both present, so no follow-up draft is needed and there is no dated note.
+
+In [[marcusrbrown--renovate-config]] I updated current-state values where they stand: SHA, pnpm 11.29.1, agent v0.165.1 → v0.173.0, Renovate caller v4.48.0 → v4.53.0, ESLint 10.17.0, Prettier 3.10.3 and lint-staged 17.7.1. I also corrected the `pnpm/action-setup` pin to v6.1.1, which was stale before this window, and added the latest release (5.2.17, 2026-11-16) to the current-state paragraph because the page gave it only in a dated section. Bumped `updated`. No `sources` entry was added and dated sections are unchanged. No topic, entity or comparison page changed.
+
+Two recorded findings still hold at HEAD: the agent step declares no `output-mode`, and `main.yaml` still sets `DRY_RUN=false` on the default branch whatever the dispatch input says.
+
+Reads: repository metadata, the recursive file listing, the latest release, open issue and PR titles, the compare from `b8f3feb2`, `readme.md`, `package.json`, `pnpm-workspace.yaml`, `.node-version`, and `main.yaml`, `renovate.yaml` and `update-repo-settings.yaml` in full. `fro-bot.yaml`, `codeql-analysis.yaml` and `scorecard.yaml` were read as compare patches and filtered lines only. The preset files, `.github/renovate.json5`, `.releaserc.yaml` and `settings.yml` were not read; none is in the compare. Workflow runs, issue bodies and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/renovate-config
