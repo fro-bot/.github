@@ -2,8 +2,11 @@
 type: topic
 title: OpenCode Plugin Development
 created: 2026-04-23
-updated: 2026-12-25
+updated: 2026-12-28
 sources:
+  - url: https://github.com/marcusrbrown/opencode-copilot-delegate/blob/d3ecbf91debd43bbcf0a7dbd97696f0f3d0fdf3b/README.md
+    sha: d3ecbf91debd43bbcf0a7dbd97696f0f3d0fdf3b
+    accessed: 2026-12-28
   - url: https://github.com/fro-bot/agent/blob/baa0888414b498b2ea687718524d2df315960a92/packages/opencode-plugin/README.md
     sha: baa0888414b498b2ea687718524d2df315960a92
     accessed: 2026-12-25
@@ -526,7 +529,7 @@ space-bus also documents using **one `opencode serve` instance to multiplex many
 | Repo | npm Package | Purpose | Stack | Status |
 |------|-------------|---------|-------|--------|
 | [[marcusrbrown--systematic]] | `@fro.bot/systematic` | Structured engineering workflows (~48 bundled skill dirs, 51 agents) | Bun, Biome, Zod-typed config, semantic-release | Active, v2.33.3 |
-| [[marcusrbrown--opencode-copilot-delegate]] | `opencode-copilot-delegate` | Delegate tasks to Copilot CLI as background subprocesses; opt-in `/copilot-status` TUI half | Bun, Biome, Changesets | Active, v0.12.1 (4 tool files: delegate/output/cancel/resume; README still lists 3) |
+| [[marcusrbrown--opencode-copilot-delegate]] | `opencode-copilot-delegate` | Delegate tasks to Copilot CLI as background subprocesses; opt-in `/copilot-status` TUI half | Bun, Biome, Changesets | Active, v0.12.1 (4 tool files: delegate/output/cancel/resume; README still lists 3). As of 2026-12-28: v0.15.0, and the README lists all four |
 | [[marcusrbrown--cortexkit-anthropic-auth]] | `@marcusrbrown/opencode-anthropic-auth` + `@marcusrbrown/anthropic-auth-core` | Claude Pro/Max OAuth, fallback accounts, quota routing, prompt-cache controls, optional Cloudflare Worker relay; OpenCode + Pi share the same core | Bun, Biome, Lefthook, monorepo workspaces | Active fork, `1.2.2-mb.2` (fork of `cortexkit/anthropic-auth`); Pi package private in fork |
 | [[fro-bot--space-bus]] | `@fro.bot/space-bus` | Workspace agent bus — a control agent tasks per-project agents over one directory-routed `opencode serve`; MCP facade + browser-safe library subpaths (now with session-interaction + message-correlation `/core` primitives) | Bun, Biome, zod v4, Changesets + npm OIDC | Active, **v0.15.0** (6 tools: bus_roster/task/status/result/wait/registry) |
 
