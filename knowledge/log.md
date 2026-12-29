@@ -12446,3 +12446,17 @@ Repeat survey of bfra-me/ha-addon-repository. `main` moved `1e03f10f` → `cd0b1
 Reads: repository metadata, the recursive file listing, the compare from `1e03f10f`, `fro-bot.yaml` at HEAD except most of its embedded prompt text, and open issue and PR titles. The READMEs, manifests and other workflows are not in the compare and were not reread. Workflow runs, issue bodies and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/bfra-me/ha-addon-repository
+
+## [2026-12-29 07:13] ingest | repo:marcusrbrown/marcusrbrown
+
+Daily oversight pass. Added a dated note to [[marcusrbrown--marcusrbrown]]: the missing `output-mode` recorded on 2026-09-22 as latent now keeps a prepared security fix from reaching a pull request. Added one commit-pinned source and bumped `updated`. The 2026-09-22 text is unchanged.
+
+Reads: `fro-bot.yaml`, `pnpm-workspace.yaml` and `pnpm-lock.yaml` at `670846c7`, the branch and pull request lists, open Dependabot alerts, three scheduled run logs, `action.yaml` in fro-bot/agent at v0.173.0, and the workflow files and latest scheduled run logs of the sibling repositories named in the note.
+
+Sources: https://github.com/marcusrbrown/marcusrbrown, https://github.com/fro-bot/agent
+
+## [2026-12-29 07:15] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@a0d00dd23f5ccc505cb2ae42d2c96e76dfad71bd
