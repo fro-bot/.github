@@ -12476,3 +12476,17 @@ Two recorded findings still hold at HEAD: the agent step declares no `output-mod
 Reads: repository metadata, the recursive file listing, the latest release, open issue and PR titles, the compare from `b8f3feb2`, `readme.md`, `package.json`, `pnpm-workspace.yaml`, `.node-version`, and `main.yaml`, `renovate.yaml` and `update-repo-settings.yaml` in full. `fro-bot.yaml`, `codeql-analysis.yaml` and `scorecard.yaml` were read as compare patches and filtered lines only. The preset files, `.github/renovate.json5`, `.releaserc.yaml` and `settings.yml` were not read; none is in the compare. Workflow runs, issue bodies and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/renovate-config
+
+## [2026-12-29 13:41] ingest | repo:marcusrbrown/dev-like
+
+Surveyed marcusrbrown/dev-like and updated the control-plane wiki.
+
+Surveyed marcusrbrown/dev-like and updated the control-plane wiki.
+
+Repeat survey. `main` moved `ed78b90b` → `fc777e60` (15 commits: 14 dependency updates by `mrbro-bot[bot]` and one `docs/solutions/` pin refresh by `fro-bot`). No material change: default branch `main`, public, not archived, JavaScript, MIT, the same seven workflows, `dev-like` 0.4.2 (latest release `v0.4.2`). Fro Bot and Renovate are both present, so no follow-up draft is needed and there is no dated note.
+
+In [[marcusrbrown--dev-like]] I updated the current-state paragraph where it stands: verification date, SHA, and agent v0.166.0 → v0.173.0. Bumped `updated`. No `sources` entry was added and dated sections are unchanged. No topic, entity or comparison page needed an update. Not recorded on the page: `bfra-me/.github` v4.49.0 → v4.53.0, `create-github-app-token` v3.4.0 → v3.5.0, Playwright 1.66.0 → 1.66.1, and the open `Link rot detected` issues, now 18, one per Monday from 2026-08-31 to 2026-12-28. `link-check.yaml` still uses a dated title with no lookup, so the page's finding stands.
+
+Reads: repository metadata, the recursive listing, the compare from `ed78b90b`, all seven workflows, the README, the root, docs and plugin manifests, the release list, and open issue and PR titles. Issue bodies, workflow runs, registry content, scripts, applied settings and npm were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/dev-like
