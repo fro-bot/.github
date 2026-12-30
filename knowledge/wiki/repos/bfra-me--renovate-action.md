@@ -77,9 +77,9 @@ node_id: R_kgDOKWu8zQ
 
 # bfra-me/renovate-action
 
-**Current state (2026-12-16, `main` at `93a96fbd`):** the action manifest pins Renovate **44.264.1**. Fro Bot runs agent **v0.166.0** (`a025c19a`). The root manifest declares Node **24.24.0**, pnpm **11.29.1**, ESLint **10.17.0**, and Prettier **3.10.2**. Renovate and org-dispatch callers are on `bfra-me/.github` **v4.49.0**. The dated sections below still hold apart from these versions.
+**Current state (2026-12-30, `main` at `68689ac7`):** the action manifest pins Renovate **44.264.1**. Fro Bot runs agent **v0.173.0** (`e820161e`). The root manifest declares Node **24.24.0**, pnpm **11.29.1**, ESLint **10.17.0**, and Prettier **3.10.3**. Renovate and org-dispatch callers are on `bfra-me/.github` **v4.53.0**. The dated sections below still hold apart from these versions.
 
-**Current state (Fro Bot credentials, 2026-11-29):** `fro-bot.yaml` checks out with an unconditional `persist-credentials: false` on every event, and the agent step sets `isolate-agent: true` (#4085). The event-scoped persistence expression described in the dated sections below is gone. The agent step still sets no `output-mode`. It also passes `trace-endpoint`/`trace-headers` (#4168) and `systematic-config` from `vars.FRO_BOT_SYSTEMATIC_CONFIG` (#4173).
+**Current state (Fro Bot credentials, 2026-11-29):** `fro-bot.yaml` checks out with an unconditional `persist-credentials: false` on every event, and the agent step sets `isolate-agent: true` (#4085). The event-scoped persistence expression described in the dated sections below is gone. The agent step still sets no `output-mode`. It also passes `trace-endpoint`/`trace-headers` (#4168) and `systematic-config` from `vars.FRO_BOT_SYSTEMATIC_CONFIG` (#4173). Since #4221 the job condition requires a pull request's head repository to be this one, instead of negating the `fork` flag.
 
 **2026-12-30 update:** [#4245](https://github.com/bfra-me/renovate-action/pull/4245) (`68689ac7`) sets `output-mode: branch-pr` for scheduled runs and dispatches without a prompt, so the "no `output-mode`" statement above no longer holds. The checkout still uses `persist-credentials: false`. See [[marcusrbrown--marcusrbrown]] for the first confirmed delivery under the same change.
 
@@ -368,8 +368,8 @@ This is the **execution surface** for the bfra-me dependency-update policy that 
 - **Primary language:** Shell (action logic) + TypeScript (scaffold + tooling)
 - **Topics:** `composite`, `github-action`, `github-actions`, `renovate`, `nodejs`, `typescript`, `action`, `self-hosted`
 - **Created:** 2023-09-22
-- **Last push:** 2026-12-15 (was 2026-11-29, 2026-09-17, 2026-08-10, 2026-07-18, 2026-07-03, 2026-06-21, 2026-06-11, 2026-05-20 at prior surveys)
-- **Latest release:** `10.43.0` (2026-09-17T07:27:03Z; was `10.11.0` on 2026-08-09, `9.147.0` on 2026-07-18, `9.133.0` on 2026-07-03, `9.123.0` on 2026-06-21, `9.113.0` on 2026-06-11, `9.90.0` on 2026-05-20. **v10 major crossed at `10.0.0` on 2026-07-31** — Renovate v43 → v44 engine bump. ~32 releases / 38 days since the prior survey; the self-bump cadence is unchanged and still the dominant commit source)
+- **Last push:** 2026-12-30 (was 2026-12-15, 2026-11-29, 2026-09-17, 2026-08-10, 2026-07-18, 2026-07-03, 2026-06-21, 2026-06-11, 2026-05-20 at prior surveys)
+- **Latest release:** `10.120.13` (2026-12-28T08:02:09Z; was `10.43.0` on 2026-09-17, `10.11.0` on 2026-08-09, `9.147.0` on 2026-07-18, `9.133.0` on 2026-07-03, `9.123.0` on 2026-06-21, `9.113.0` on 2026-06-11, `9.90.0` on 2026-05-20. **v10 major crossed at `10.0.0` on 2026-07-31** — Renovate v43 → v44 engine bump. ~32 releases / 38 days since the prior survey; the self-bump cadence is unchanged and still the dominant commit source)
 - **Stars / Forks / Watchers:** 3 / 1 / 3 (steady across all seven surveys)
 - **Open issues:** **2** — was 65, 64, 66, 61, 62. This is not noise settling; it is a structural change to the Fro Bot report model (see _The Report Model Rotated, and the Backlog It Had Accumulated Was Actually Drained_ below). The two are `#3804 Daily Fro Bot Report — 2026-09-17 (UTC)` and `#530 Dependency Dashboard` (open since 2024-02-22). **Zero open PRs.**
 - **Commits since the 2026-08-10 survey:** 150 — `bfra-me[bot]` 128 / **`marcusrbrown` 21** / `fro-bot` 1. The human share is the highest this page has recorded and it is where every structural change in this interval came from (#3663 CI partition, #3676 release alert, #3750 the `tar` sweep, #3780 cache removal)
@@ -418,7 +418,7 @@ The TypeScript layer (`src/`, `dist/`) is **not** what consumers execute — `ac
 
 ### Composite Steps (`action.yaml`)
 
-1. **`get-renovate-app`** — `actions/create-github-app-token@v3.4.0` mints a short-lived installation token from the consumer's `renovate-app-id` + `renovate-app-private-key`. Scoped to `github.repository_owner`.
+1. **`get-renovate-app`** — `actions/create-github-app-token@v3.5.0` mints a short-lived installation token from the consumer's `renovate-app-id` + `renovate-app-private-key`. Scoped to `github.repository_owner`.
 2. **`configure`** — Bash step (`bash -Eeuo pipefail`) that:
    - Pins `RENOVATE_VERSION` with a `# renovate: datasource=docker depName=renovate packageName=ghcr.io/renovatebot/renovate versioning=semver` comment so Renovate self-bumps it. Pinned at `43.186.2` on 2026-05-20; `43.220.0` on 2026-06-11; `43.233.3` on 2026-06-21; `43.251.0` on 2026-07-03; `43.269.1` on 2026-07-18; `44.17.0` on 2026-08-10 (Renovate v43 → v44 major — this is the `10.0.0` breaking change); **`44.95.0` on 2026-09-17**. Because this line lives in `action.yaml`, every bump of it also trips the `action-self-test-changed` path filter — which is why the self-test is reached on engine bumps at all.
    - Builds the `renovate_git_author` identity from the GitHub App slug.
