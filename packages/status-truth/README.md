@@ -67,7 +67,7 @@ An empty `programs` array is valid: it is what closing out the last program leav
 | `operator` | The numeric `id` and the `login` of the one person whose comments drive the program |
 | `repos`    | Optional. The confirmed repos (`nameWithOwner`, `nodeId`)                           |
 
-The file is owned by `@marcusrbrown` in `.github/CODEOWNERS`. The operator comment check compares the login, and also the numeric ID when the comment carries one.
+The operator comment check compares the login, and also the numeric ID when the comment carries one.
 
 ## Starting a program
 
