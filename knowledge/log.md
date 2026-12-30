@@ -12416,3 +12416,77 @@ One finding for follow-up: the daily prompt's repair allowlist names `renovate[b
 Reads: repository metadata, the file listing, the root README, `Package.swift`, all four workflow files, and commit, PR and workflow-run metadata. Swift source, scripts, `AGENTS.md`, `docs/`, the Renovate config and `settings.yml` were not read. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/voussoir
+
+## [2026-12-28 14:27] ingest | repo:marcusrbrown/opencode-copilot-delegate
+
+Surveyed marcusrbrown/opencode-copilot-delegate and updated the control-plane wiki.
+
+Surveyed marcusrbrown/opencode-copilot-delegate and updated the control-plane wiki.
+
+Repeat survey. `main` moved `1e3fc23c` → `d3ecbf91` (35 commits: 32 dependency or pin updates by `mrbro-bot[bot]`, two by `fro-bot`, one by `marcusrbrown`). No material change: default branch `main`, public, not archived, TypeScript on Bun, MIT, the same eight workflows, manifest and latest GitHub release still 0.15.0. Fro Bot and Renovate are both present, so no follow-up draft is needed and there is no dated note.
+
+In [[marcusrbrown--opencode-copilot-delegate]] I updated the current-state lines where they stand: SHA, agent v0.165.0 → v0.173.0, Renovate caller v4.48.0 → v4.53.0, Bun 1.5.0, TypeScript 7.1.2, Biome 2.6.12 and the other dev and mise pins. I also corrected undated statements that HEAD contradicts and that predate this window: the module layout (`src/core/`, `src/hosts/`, no `src/tui/components/`), the fixture path, the tool count and `tui.jsonc` requirement in the TUI section, and the export shape the CI smoke test requires. Bumped `updated`. No `sources` entry was added and dated sections are unchanged.
+
+[[opencode-plugins]] had a plugin-table row saying v0.12.1 and a three-tool README. I kept it and added the 2026-12-28 reading (v0.15.0, all four tools listed), with one commit-pinned source.
+
+Reads: repository metadata, the recursive listing, release dates, the compare from `1e3fc23c`, README, `package.json`, `ci.yaml`, `release.yaml`, `update-repo-settings.yaml` and `copilot-setup-steps.yaml` in full, `fro-bot.yaml` except most of its prompt text, and patches for the other workflows, `mise.toml` and `scripts/opencode-host-pins.json`. I also read the compare patches of four `src/` files, which goes beyond the README, manifest and workflow scope; they only reformat type unions. `biome.json`, the Renovate config, `settings.yml` and tests were not read, so the page's statements about them are unchecked. Workflow runs, issues, npm and live branch protection were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/opencode-copilot-delegate
+
+## [2026-12-28 14:28] ingest | repo:bfra-me/ha-addon-repository
+
+Surveyed bfra-me/ha-addon-repository and updated the control-plane wiki.
+
+Repeat survey of bfra-me/ha-addon-repository. `main` moved `1e03f10f` → `cd0b14ca` by one commit, #619 by `marcusrbrown`, which touches only `fro-bot.yaml`. No material change: default branch `main`, public template, not archived, Dockerfile, Apache-2.0. Fro Bot (agent v0.164.0) and Renovate are both present, so no follow-up draft is needed and there is no dated note.
+
+#619 adds a step that refuses pull requests from other repositories on comment triggers, before the checkout. In [[bfra-me--ha-addon-repository]] I updated the current-state paragraph (SHA, two steps → three), the fork-guard text in the Hardening bullet, the HEAD chain and the open-issue count. There is still no `output-mode` input and no persistence step. Bumped `updated`. No repository `sources` entry was added and dated sections are unchanged.
+
+[[github-actions-ci]] gets one dated note under its fork-guard section and one commit-pinned source.
+
+Reads: repository metadata, the recursive file listing, the compare from `1e03f10f`, `fro-bot.yaml` at HEAD except most of its embedded prompt text, and open issue and PR titles. The READMEs, manifests and other workflows are not in the compare and were not reread. Workflow runs, issue bodies and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/bfra-me/ha-addon-repository
+
+## [2026-12-29 07:13] ingest | repo:marcusrbrown/marcusrbrown
+
+Daily oversight pass. Added a dated note to [[marcusrbrown--marcusrbrown]]: the missing `output-mode` recorded on 2026-09-22 as latent now keeps a prepared security fix from reaching a pull request. Added one commit-pinned source and bumped `updated`. The 2026-09-22 text is unchanged.
+
+Reads: `fro-bot.yaml`, `pnpm-workspace.yaml` and `pnpm-lock.yaml` at `670846c7`, the branch and pull request lists, open Dependabot alerts, three scheduled run logs, `action.yaml` in fro-bot/agent at v0.173.0, and the workflow files and latest scheduled run logs of the sibling repositories named in the note.
+
+Sources: https://github.com/marcusrbrown/marcusrbrown, https://github.com/fro-bot/agent
+
+## [2026-12-29 07:15] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@a0d00dd23f5ccc505cb2ae42d2c96e76dfad71bd
+
+## [2026-12-29 13:39] ingest | repo:marcusrbrown/renovate-config
+
+Surveyed marcusrbrown/renovate-config and updated the control-plane wiki.
+
+Surveyed marcusrbrown/renovate-config and updated the control-plane wiki.
+
+Repeat survey. `main` moved `b8f3feb2` → `02e0e2a3` (23 commits, #1787–#1809, all by `mrbro-bot[bot]`: pin and version bumps and lockfile maintenance). No material change: default branch `main`, public, not archived, JavaScript, MIT, pnpm, the same six workflow files, and the same lint-then-release pipeline. Fro Bot and Renovate are both present, so no follow-up draft is needed and there is no dated note.
+
+In [[marcusrbrown--renovate-config]] I updated current-state values where they stand: SHA, pnpm 11.29.1, agent v0.165.1 → v0.173.0, Renovate caller v4.48.0 → v4.53.0, ESLint 10.17.0, Prettier 3.10.3 and lint-staged 17.7.1. I also corrected the `pnpm/action-setup` pin to v6.1.1, which was stale before this window, and added the latest release (5.2.17, 2026-11-16) to the current-state paragraph because the page gave it only in a dated section. Bumped `updated`. No `sources` entry was added and dated sections are unchanged. No topic, entity or comparison page changed.
+
+Two recorded findings still hold at HEAD: the agent step declares no `output-mode`, and `main.yaml` still sets `DRY_RUN=false` on the default branch whatever the dispatch input says.
+
+Reads: repository metadata, the recursive file listing, the latest release, open issue and PR titles, the compare from `b8f3feb2`, `readme.md`, `package.json`, `pnpm-workspace.yaml`, `.node-version`, and `main.yaml`, `renovate.yaml` and `update-repo-settings.yaml` in full. `fro-bot.yaml`, `codeql-analysis.yaml` and `scorecard.yaml` were read as compare patches and filtered lines only. The preset files, `.github/renovate.json5`, `.releaserc.yaml` and `settings.yml` were not read; none is in the compare. Workflow runs, issue bodies and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/renovate-config
+
+## [2026-12-29 13:41] ingest | repo:marcusrbrown/dev-like
+
+Surveyed marcusrbrown/dev-like and updated the control-plane wiki.
+
+Surveyed marcusrbrown/dev-like and updated the control-plane wiki.
+
+Repeat survey. `main` moved `ed78b90b` → `fc777e60` (15 commits: 14 dependency updates by `mrbro-bot[bot]` and one `docs/solutions/` pin refresh by `fro-bot`). No material change: default branch `main`, public, not archived, JavaScript, MIT, the same seven workflows, `dev-like` 0.4.2 (latest release `v0.4.2`). Fro Bot and Renovate are both present, so no follow-up draft is needed and there is no dated note.
+
+In [[marcusrbrown--dev-like]] I updated the current-state paragraph where it stands: verification date, SHA, and agent v0.166.0 → v0.173.0. Bumped `updated`. No `sources` entry was added and dated sections are unchanged. No topic, entity or comparison page needed an update. Not recorded on the page: `bfra-me/.github` v4.49.0 → v4.53.0, `create-github-app-token` v3.4.0 → v3.5.0, Playwright 1.66.0 → 1.66.1, and the open `Link rot detected` issues, now 18, one per Monday from 2026-08-31 to 2026-12-28. `link-check.yaml` still uses a dated title with no lookup, so the page's finding stands.
+
+Reads: repository metadata, the recursive listing, the compare from `ed78b90b`, all seven workflows, the README, the root, docs and plugin manifests, the release list, and open issue and PR titles. Issue bodies, workflow runs, registry content, scripts, applied settings and npm were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/dev-like

@@ -932,7 +932,6 @@ describe('the committed program-domains.json', () => {
     const trackers = parseProgramTrackers(readFileSync(resolve(root, 'program-trackers.json'), 'utf8'))
 
     expect(() => checkProgramDomainRefs(trackers, committed)).not.toThrow()
-    expect(trackers.programs.find(program => program.key === 'gateway')).toBeDefined()
   })
 
   it('resolves the standard of every program in program-trackers.json that has one against its own domain brief', () => {

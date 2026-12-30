@@ -111,9 +111,24 @@ const SIGNAL_ENV = {
   ROLLOUT_TRACKER_HEALTH_JSON: JSON.stringify({contractVersion: '2026.10'}),
 }
 
+/** A program config with the `gateway` program the CLI selects by default. */
+function programConfig(): string {
+  const path = join(root, 'program-trackers.json')
+  const entry = {
+    key: 'gateway',
+    issue: 'fro-bot/.github#3512',
+    project: {owner: 'fro-bot', number: 1, gateField: 'gateway Unit Gate'},
+    operator: {id: 831617, login: 'marcusrbrown'},
+    evidence: 'gateway',
+  }
+  writeFileSync(path, JSON.stringify({programs: [entry]}))
+  return path
+}
+
 function snapshotEnv(items: readonly unknown[], extra: Readonly<Record<string, string | undefined>> = {}) {
   return {
     ...SIGNAL_ENV,
+    ROLLOUT_TRACKER_CONFIG: programConfig(),
     ROLLOUT_TRACKER_ITEMS_JSON: JSON.stringify(items),
     ROLLOUT_TRACKER_VISIBILITY_JSON: JSON.stringify({'fro-bot/.github': 'public'}),
     ROLLOUT_TRACKER_ISSUES_JSON: '[]',
