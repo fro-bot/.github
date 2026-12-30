@@ -80,11 +80,41 @@ function comment(id: number, login: string, body: string): TrackerComment {
   return {id, author: {login}, body}
 }
 
-/** The #3512 entry, as `program-trackers.json` commits it. */
-const GATEWAY_ENTRY = selectProgram(
-  parseProgramTrackers(readFileSync(resolve(import.meta.dirname, '../../../program-trackers.json'), 'utf8')),
-  'gateway',
-)
+const configRoot = mkdtempSync(join(tmpdir(), 'rollout-tracker-config-'))
+afterAll(() => {
+  rmSync(configRoot, {recursive: true, force: true})
+})
+
+let configCounter = 0
+
+/** Writes a program config file and returns its path. */
+function writeConfig(programs: readonly unknown[]): string {
+  configCounter += 1
+  const path = join(configRoot, `config-${configCounter}.json`)
+  writeFileSync(path, JSON.stringify({programs}))
+  return path
+}
+
+function programEntry(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    key: 'gateway',
+    issue: 'fro-bot/.github#3512',
+    project: {owner: 'fro-bot', number: 1, gateField: 'gateway Unit Gate'},
+    operator: {id: 831617, login: 'marcusrbrown'},
+    evidence: 'gateway',
+    ...overrides,
+  }
+}
+
+/** The #3512-shaped fixture entry. */
+const GATEWAY_ENTRY = selectProgram(parseProgramTrackers(JSON.stringify({programs: [programEntry()]})), 'gateway')
+
+// A run reads this file, not the committed one, unless a test names another config.
+const GATEWAY_CONFIG = writeConfig([programEntry()])
+vi.stubEnv('ROLLOUT_TRACKER_CONFIG', GATEWAY_CONFIG)
+afterAll(() => {
+  vi.unstubAllEnvs()
+})
 
 /** `scanOperatorMentions` for #3512's operator. A bare number is a dispatching comment with no event kind. */
 function scan(
@@ -2751,32 +2781,6 @@ describe('the marker stays under the GitHub comment limit', () => {
 
 // ─── Program config ───────────────────────────────────────────────────────────
 
-const configRoot = mkdtempSync(join(tmpdir(), 'rollout-tracker-config-'))
-afterAll(() => {
-  rmSync(configRoot, {recursive: true, force: true})
-})
-
-let configCounter = 0
-
-/** Writes a program config file and returns its path. */
-function writeConfig(programs: readonly unknown[]): string {
-  configCounter += 1
-  const path = join(configRoot, `config-${configCounter}.json`)
-  writeFileSync(path, JSON.stringify({programs}))
-  return path
-}
-
-function programEntry(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    key: 'gateway',
-    issue: 'fro-bot/.github#3512',
-    project: {owner: 'fro-bot', number: 1, gateField: 'gateway Unit Gate'},
-    operator: {id: 831617, login: 'marcusrbrown'},
-    evidence: 'gateway',
-    ...overrides,
-  }
-}
-
 describe('the program config in a snapshot run', () => {
   // The #3512-shaped fixture and its output as the snapshot printed it before the config existed.
   const goldenItems = [
@@ -2851,7 +2855,7 @@ describe('the program config in a snapshot run', () => {
       ROLLOUT_TRACKER_COMMENT_BODY: undefined,
       ROLLOUT_TRACKER_COMMENT_ID: undefined,
       ROLLOUT_TRACKER_PROGRAM: undefined,
-      ROLLOUT_TRACKER_CONFIG: undefined,
+      ROLLOUT_TRACKER_CONFIG: GATEWAY_CONFIG,
       ROLLOUT_TRACKER_RELEASES_JSON: JSON.stringify(goldenSignals.releases),
       ROLLOUT_TRACKER_DEPLOYS_JSON: JSON.stringify(goldenSignals.deploys),
       ROLLOUT_TRACKER_HEALTH_JSON: JSON.stringify(goldenSignals.health),
@@ -2958,7 +2962,8 @@ describe('the program config in a snapshot run', () => {
   })
 
   it('exits 1 with a fixed message for an unknown program key, before any read', async () => {
-    const result = await runCliRaw(goldenEnv({ROLLOUT_TRACKER_PROGRAM: 'nope'}))
+    // No config path: this run reads the committed file.
+    const result = await runCliRaw(goldenEnv({ROLLOUT_TRACKER_CONFIG: undefined, ROLLOUT_TRACKER_PROGRAM: 'nope'}))
 
     expect(result.status).toBe(1)
     expect(result.stdout).toBe('')

@@ -7,7 +7,7 @@ description: Use when starting, running or closing out a cross-repo program in t
 
 ## Overview
 
-A program is one tracker issue, one user-owned GitHub Project and one operator. The first program is the Gateway operator rollout, [#3512](https://github.com/fro-bot/.github/issues/3512). Its history is the source of every rule below.
+A program is one tracker issue, one user-owned GitHub Project and one operator. The history of the Gateway operator rollout, [#3512](https://github.com/fro-bot/.github/issues/3512), is the source of every rule below.
 
 **Core principle:** the Project and live GitHub state are the truth. The issue body, the Project fields and the comment thread are projections that the tracker keeps equal to it. Never parse prose back as state.
 
@@ -33,7 +33,19 @@ A program starts from a credentialed request: `gh workflow run fro-bot.yaml -f p
 1. **Look for an existing program.** Read `program-trackers.json`, then search open issues labeled `program-tracker` that have an open start PR. A pending start counts as an existing program. If one already covers the request, stop and link it.
 2. **Resolve the repos.** Run `gh repo view <owner/repo> --json nameWithOwner,visibility,id` for each proposed repo. Keep `PUBLIC` ones, with their `nameWithOwner` and `id` (the `nodeId` in the config). Drop private, internal and 404 repos without naming them in any output. Any other failure (a 5xx, a rate limit, a network error) stops the run and reports the failure. A 404 also covers a deleted repo, so it cannot tell the two apart. Do not retry it.
 3. **Create the tracker issue with the `program-tracker` label and an empty Project.** Routing comes from the config, so the label is safe to apply early, and it lets a repeated start find this one. Right after creating the Project, record its URL in the tracker issue body, before you change its visibility or add the tracker item, so a run that stops partway leaves a recorded Project. Then make it public with `gh project edit <number> --owner fro-bot --visibility PUBLIC` (a user Project is created private, and the operator can't see a private Project of another user), then add the tracker issue to it with `gh project item-add <number> --owner fro-bot --url <tracker issue URL>`, so the issue's Projects sidebar shows it. Give the Project the fields in [The Project](#the-project). This is the one time something other than the tracker writes Project fields.
-4. **Open one PR** that adds the config entry (with `repos`) and one `(github.event.issue.number == <n> && github.event.sender.id == <operator id>)` clause to the exclusion at the top of the `fro-bot` job's `if` in `.github/workflows/fro-bot.yaml`. A test fails when those literals disagree with the config. Name the tracker issue and the Project in the PR body, so they can be removed if the PR is rejected, with no closing keyword directly before an issue reference: GitHub reads `close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves` or `resolved` before `#<n>` (a colon between is allowed) or an issue URL as a closing keyword, and merging the start PR would close the tracker issue. Use this sentence: "If this PR is closed without merging, the tracker issue #<n> and Project <number> are to be removed: close the issue and delete the Project."
+4. **Open one PR** that adds the config entry (with `repos`) and one `(github.event.issue.number == <n> && github.event.sender.id == <operator id>)` clause to the exclusion at the top of the `fro-bot` job's `if` in `.github/workflows/fro-bot.yaml`. If the exclusion group is missing, the PR adds the whole group at the start of the `if`, in front of the rest of the condition:
+
+   ```yaml
+   !(
+     github.event.issue.pull_request == null &&
+     (github.event_name == 'issue_comment' || github.event_name == 'issues') &&
+     (
+       (github.event.issue.number == <n> && github.event.sender.id == <operator id>)
+     )
+   ) &&
+   ```
+
+   A test fails when those literals disagree with the config. Name the tracker issue and the Project in the PR body, so they can be removed if the PR is rejected, with no closing keyword directly before an issue reference: GitHub reads `close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves` or `resolved` before `#<n>` (a colon between is allowed) or an issue URL as a closing keyword, and merging the start PR would close the tracker issue. Use this sentence: "If this PR is closed without merging, the tracker issue #<n> and Project <number> are to be removed: close the issue and delete the Project."
 5. **Stop.** Merging the PR is the operator's confirmation. The merge changes `program-trackers.json` on `main`, which dispatches the tracker for every program. The preflight lists the confirmed repos that are still public and have no Project item (`bootstrap_repos`) and wakes with reason `bootstrap`. The tracker's bootstrap duty labels the issue `program-tracker` if it lacks the label (an issue made before the start run applied it), then works through the listed repos. For each repo it rereads the config on the default branch and skips the repo, silently, unless the program and the repo are still confirmed there, so a re-run of an old partial bootstrap cannot file for a program that has since been closed out. It also rechecks that the repo is still `PUBLIC` right before it acts and skips a repo that is not, silently. It searches the repo for an open issue by `fro-bot` that links the tracker issue and reuses it, and otherwise files one issue that links back to the tracker issue. It adds the issue to the Project. A run that stops partway finishes on the next run, because the wake is "a confirmed repo has no item", not "the Project is empty". A confirmed repo that has turned private is never bootstrapped. A repo with issues disabled is listed once as an operator step and never wakes the tracker by itself.
 
 The start run creates an issue and a Project before confirmation. That costs at most one of each. Per-repo issues, the expensive part, wait for the merge. If a start PR is closed without merging, close its tracker issue and delete its Project. The PR body names both.
@@ -153,7 +165,7 @@ The daily report only reads a tracker. It never writes one.
 1. Check that every gate is ticked with evidence, or say in the body why it is waived.
 2. Set the remaining Project items to Done or close their issues.
 3. Post one closing comment that links the evidence for the last gates.
-4. Remove the entry from `program-trackers.json` and the literals from `fro-bot.yaml` in one PR, then close the tracker issue. Leave the Project for the record. Removing the last entry is fine: an empty `programs` array is valid, and the fan-out then dispatches nothing and succeeds.
+4. Remove the entry from `program-trackers.json` and its clause from the exclusion in `fro-bot.yaml` in one PR, then close the tracker issue. Leave the Project for the record. Removing the last entry is fine: an empty `programs` array is valid, and the fan-out then dispatches nothing and succeeds. With the last entry, remove the whole exclusion group, because a group with no clause is not a valid expression.
 
 ## Common Mistakes
 

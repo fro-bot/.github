@@ -1565,9 +1565,20 @@ function pullRequestEvent({
   }
 }
 
-/** The operator of #3512: the content job leaves this user's tracker comments and issue edits to the tracker. */
+/** A fixture program: the content job leaves its operator's tracker comments and issue edits to the tracker. */
+const TRACKER_ISSUE = 4000
 const OPERATOR_ID = 831617
 const STRANGER_ID = 4242
+
+/** The exclusion group the cross-repo-program skill tells a start run to add, filled in for the fixture program. */
+function documentedExclusion(): string {
+  const skill = readFileSync(resolve(import.meta.dirname, '../.agents/skills/cross-repo-program/SKILL.md'), 'utf8')
+  const group = [...skill.matchAll(/```yaml\n([\s\S]*?)```/g)]
+    .map(match => match[1] ?? '')
+    .find(block => block.includes('<operator id>'))
+  if (group === undefined) throw new Error('the skill documents no exclusion group')
+  return group.replace('<n>', String(TRACKER_ISSUE)).replace('<operator id>', String(OPERATOR_ID))
+}
 
 function commentEvent(fixture: {
   eventName?: string
@@ -1616,6 +1627,7 @@ function issuesEvent(fixture: {
 describe('fro-bot.yaml content-trigger job: issues-branch trust and checkout credential scope', () => {
   const contentJob = froBotParsed.jobs['fro-bot']
   const contentIf = String(contentJob?.if ?? '')
+  const exclusionIf = `${documentedExclusion()} ${contentIf}`
   const checkoutStep = contentJob?.steps?.find(step => step.name === 'Checkout repository')
 
   it('configuration contract: full if predicate matches expected condition (whitespace-normalized)', () => {
@@ -1624,13 +1636,7 @@ describe('fro-bot.yaml content-trigger job: issues-branch trust and checkout cre
     // bypass appended to one clause — neither a substring/contains check on a single
     // clause would detect either. This is a static string comparison, not a live GHA evaluation.
     const expectedIf = `
-      !(
-        github.event.issue.pull_request == null &&
-        (github.event_name == 'issue_comment' || github.event_name == 'issues') &&
-        (
-          (github.event.issue.number == 3512 && github.event.sender.id == 831617)
-        )
-      ) && (
+      (
         github.event.pull_request == null ||
         (
           github.event.pull_request.head.repo.full_name == github.repository &&
@@ -1750,37 +1756,41 @@ describe('fro-bot.yaml content-trigger job: issues-branch trust and checkout cre
 
   it.each([
     [
-      'the operator mentioning on #3512 (the tracker mention workflow answers it)',
-      {issueNumber: 3512, login: 'marcusrbrown', userId: OPERATOR_ID},
+      'the operator mentioning on the tracker issue (the tracker mention workflow answers it)',
+      {issueNumber: TRACKER_ISSUE, login: 'marcusrbrown', userId: OPERATOR_ID},
       false,
     ],
     [
       'the operator under a different login case (the user id decides, not the login)',
-      {issueNumber: 3512, login: 'MarcusRBrown', userId: OPERATOR_ID},
+      {issueNumber: TRACKER_ISSUE, login: 'MarcusRBrown', userId: OPERATOR_ID},
       false,
     ],
     [
-      'a user who only borrows the operator login on #3512',
-      {issueNumber: 3512, login: 'marcusrbrown', userId: STRANGER_ID},
+      'a user who only borrows the operator login on the tracker issue',
+      {issueNumber: TRACKER_ISSUE, login: 'marcusrbrown', userId: STRANGER_ID},
       true,
     ],
     ['the operator mentioning on another issue', {issueNumber: 3511, login: 'marcusrbrown', userId: OPERATOR_ID}, true],
     [
-      'the operator mentioning on pull request 3512',
-      {issueNumber: 3512, pullRequest: true, login: 'marcusrbrown', userId: OPERATOR_ID},
+      'the operator mentioning on the pull request with the tracker number',
+      {issueNumber: TRACKER_ISSUE, pullRequest: true, login: 'marcusrbrown', userId: OPERATOR_ID},
       true,
     ],
     [
-      'another trusted author mentioning on #3512',
-      {issueNumber: 3512, login: 'octocat', association: 'COLLABORATOR'},
+      'another trusted author mentioning on the tracker issue',
+      {issueNumber: TRACKER_ISSUE, login: 'octocat', association: 'COLLABORATOR'},
       true,
     ],
     [
-      'the operator commenting on #3512 without a mention',
-      {issueNumber: 3512, login: 'marcusrbrown', userId: OPERATOR_ID, body: 'ack'},
+      'the operator commenting on the tracker issue without a mention',
+      {issueNumber: TRACKER_ISSUE, login: 'marcusrbrown', userId: OPERATOR_ID, body: 'ack'},
       false,
     ],
-    ['an untrusted author mentioning on #3512', {issueNumber: 3512, login: 'octocat', association: 'NONE'}, false],
+    [
+      'an untrusted author mentioning on the tracker issue',
+      {issueNumber: TRACKER_ISSUE, login: 'octocat', association: 'NONE'},
+      false,
+    ],
     // The loop guard stays: the agent never answers its own account, even on a PR it now reviews.
     ['the fro-bot account mentioning itself on an issue', {issueNumber: 3511, login: 'fro-bot'}, false],
     ['the fro-bot account mentioning itself on a PR', {issueNumber: 3511, pullRequest: true, login: 'fro-bot'}, false],
@@ -1790,12 +1800,17 @@ describe('fro-bot.yaml content-trigger job: issues-branch trust and checkout cre
       false,
     ],
     [
-      'the operator reviewing a comment on pull request 3512',
-      {eventName: 'pull_request_review_comment', issueNumber: 3512, login: 'marcusrbrown', userId: OPERATOR_ID},
+      'the operator reviewing a comment on the pull request with the tracker number',
+      {
+        eventName: 'pull_request_review_comment',
+        issueNumber: TRACKER_ISSUE,
+        login: 'marcusrbrown',
+        userId: OPERATOR_ID,
+      },
       true,
     ],
   ])('evaluates the comment predicate against a fixture: %s', (_name, fixture, expected) => {
-    expect(evaluateExpression(contentIf, commentEvent(fixture))).toBe(expected)
+    expect(evaluateExpression(exclusionIf, commentEvent(fixture))).toBe(expected)
   })
 
   it.each([
@@ -1808,14 +1823,14 @@ describe('fro-bot.yaml content-trigger job: issues-branch trust and checkout cre
     (_name, action, authorLogin, senderLogin, expected) => {
       const senderId = senderLogin === 'marcusrbrown' ? OPERATOR_ID : STRANGER_ID
 
-      expect(evaluateExpression(contentIf, issuesEvent({action, authorLogin, senderLogin, senderId}))).toBe(expected)
+      expect(evaluateExpression(exclusionIf, issuesEvent({action, authorLogin, senderLogin, senderId}))).toBe(expected)
     },
   )
 
   it.each([
-    ['the operator edits the body of a configured tracker issue', 'edited', 3512, OPERATOR_ID, false],
-    ['the operator opens a configured tracker issue', 'opened', 3512, OPERATOR_ID, false],
-    ['another user edits the body of a configured tracker issue', 'edited', 3512, STRANGER_ID, true],
+    ['the operator edits the body of a configured tracker issue', 'edited', TRACKER_ISSUE, OPERATOR_ID, false],
+    ['the operator opens a configured tracker issue', 'opened', TRACKER_ISSUE, OPERATOR_ID, false],
+    ['another user edits the body of a configured tracker issue', 'edited', TRACKER_ISSUE, STRANGER_ID, true],
     ['the operator edits an issue that is no tracker', 'edited', 3511, OPERATOR_ID, true],
   ] as const)(
     'skips the operator issues events on a configured tracker issue only: %s',
@@ -1828,7 +1843,7 @@ describe('fro-bot.yaml content-trigger job: issues-branch trust and checkout cre
         issueNumber,
       })
 
-      expect(evaluateExpression(contentIf, event)).toBe(expected)
+      expect(evaluateExpression(exclusionIf, event)).toBe(expected)
     },
   )
 

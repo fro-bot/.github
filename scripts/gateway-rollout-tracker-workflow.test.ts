@@ -60,7 +60,8 @@ describe('gateway-rollout-tracker.yaml: triggers and concurrency', () => {
     const inputs = workflow.on.workflow_dispatch?.inputs ?? {}
 
     expect(Object.keys(inputs)).toEqual(['program', 'comment_id', 'comment_event'])
-    expect(inputs.program).toMatchObject({type: 'string', required: false, default: 'gateway'})
+    expect(inputs.program).toMatchObject({type: 'string', required: true})
+    expect(inputs.program).not.toHaveProperty('default')
     expect(inputs.comment_id).toMatchObject({type: 'string', required: false, default: ''})
     expect(inputs.comment_event).toMatchObject({type: 'string', required: false, default: ''})
   })
