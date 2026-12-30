@@ -76,8 +76,7 @@ function makeReport(overrides: Partial<StatusTruthJsonReport> = {}): StatusTruth
 function makeDriftedFinding(
   overrides: {
     fingerprint?: string
-    kind?:
-      'pr-state' | 'plan-consistency' | 'issue-state' | 'release-tag-state' | 'plan-status' | 'rollout-tracker-status'
+    kind?: 'pr-state' | 'plan-consistency' | 'issue-state' | 'release-tag-state' | 'plan-status'
     path?: string
     sourceRef?: string
     claimedState?: string
@@ -2647,18 +2646,6 @@ describe('workflow contract: PR job app-token permissions', () => {
     expect(prsJob?.if).toContain("== 'true'")
     expect(prsJob?.if).toContain("github.event_name == 'workflow_dispatch'")
     expect(prsJob?.if).toContain("github.event.inputs.open_prs == 'true'")
-  })
-})
-
-describe('workflow contract: rollout snapshot step', () => {
-  const workflowPath = resolve(import.meta.dirname, '../../../.github/workflows/status-truth.yaml')
-  const parsed: unknown = parse(readFileSync(workflowPath, 'utf8'))
-  assertStatusTruthWorkflow(parsed)
-
-  it('passes an empty tracker comment body so the snapshot never depends on fetching tracker comments', () => {
-    const snapshotStep = parsed.jobs.detect?.steps.find(s => s.name?.includes('Load rollout snapshot'))
-    expect(snapshotStep).toBeDefined()
-    expect(snapshotStep?.env?.ROLLOUT_TRACKER_COMMENT_BODY).toBe('')
   })
 })
 

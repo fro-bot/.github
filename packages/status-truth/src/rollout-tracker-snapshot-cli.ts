@@ -1,9 +1,9 @@
 /**
  * The `scripts/rollout-tracker-snapshot.ts` entrypoint on the goke runner. It takes no argument: one
  * root command reads the Project, the tracked issues and the tracker comments,
- * and prints the preflight result as one JSON line on stdout. The two workflows that run it read that
- * line: `gateway-rollout-tracker.yaml` takes five fields from `RESULT="$(...)"`, and `status-truth.yaml`
- * pipes it to `jq -e '.snapshot'`. Any argument, `--help` included, is a usage error and reads nothing.
+ * and prints the preflight result as one JSON line on stdout. `gateway-rollout-tracker.yaml` runs it and
+ * takes five fields from `RESULT="$(...)"`. Any argument, `--help` included, is a usage error and reads
+ * nothing.
  *
  * The runner sets `process.exitCode` and never calls `process.exit`, so a large result written to a
  * pipe is delivered in full.

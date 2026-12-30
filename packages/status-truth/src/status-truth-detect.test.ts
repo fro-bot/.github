@@ -9,13 +9,9 @@ import type {
   StatusTruthClaim,
   StatusTruthFinding,
   StatusTruthJsonReport,
-  StatusTruthSnapshot,
 } from './report-model.ts'
-import type {SnapshotItem} from './rollout-tracker-snapshot.ts'
 
-import process from 'node:process'
-
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {describe, expect, it} from 'vitest'
 
 import {detectStatusTruthClaims} from './detect-classify.ts'
 import {buildDetectOctokitOptions} from './detect-cli.ts'
@@ -42,7 +38,6 @@ import {
   scanPlanConsistencyFindings,
   SUPPORTED_PLAN_STATUSES,
 } from './detect-plan-consistency.ts'
-import {loadRolloutSnapshot, resolveRolloutTrackerClaim} from './detect-rollout.ts'
 import {
   buildStatusTruthReport,
   CLAIM_KIND_DEFINITIONS,
@@ -116,37 +111,23 @@ function makeResolverResults(
 }
 
 describe('CLAIM_KIND_DEFINITIONS', () => {
-  it('defines all five required claim kinds', () => {
+  it('defines all four required claim kinds', () => {
     const kinds = CLAIM_KIND_DEFINITIONS.map(d => d.kind)
     expect(kinds).toContain('pr-state')
     expect(kinds).toContain('issue-state')
     expect(kinds).toContain('release-tag-state')
     expect(kinds).toContain('plan-status')
-    expect(kinds).toContain('rollout-tracker-status')
   })
 
   it('each definition has required fields: kind, resolverType, pattern, confidenceRule, suppressionRule, proposalFields', () => {
     for (const def of CLAIM_KIND_DEFINITIONS) {
       expect(def.kind).toBeTruthy()
-      expect(def.resolverType).toMatch(/^(api|file-parse|compound)$/)
+      expect(def.resolverType).toMatch(/^(api|file-parse)$/)
       expect(def.pattern).toBeInstanceOf(RegExp)
       expect(typeof def.confidenceRule).toBe('string')
       expect(typeof def.suppressionRule).toBe('string')
       expect(Array.isArray(def.proposalFields)).toBe(true)
     }
-  })
-
-  it('compound resolvers declare sub-resolvers', () => {
-    const compound = CLAIM_KIND_DEFINITIONS.filter(d => d.resolverType === 'compound')
-    for (const def of compound) {
-      expect(Array.isArray(def.subResolvers)).toBe(true)
-      expect((def.subResolvers ?? []).length).toBeGreaterThan(0)
-    }
-  })
-
-  it('rollout-tracker-status is a compound resolver', () => {
-    const def = CLAIM_KIND_DEFINITIONS.find(d => d.kind === 'rollout-tracker-status')
-    expect(def?.resolverType).toBe('compound')
   })
 
   it('pr-state and issue-state are API resolvers', () => {
@@ -465,39 +446,13 @@ describe('detectStatusTruthClaims', () => {
     expect(finding?.proposalEligible).toBe(false)
   })
 
-  it('edge: rollout-tracker claim is unresolved when snapshot source fails (sub-resolver unavailable)', () => {
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: 'fro-bot/.github#3512',
-      claimedState: 'active',
-      normalizedText: 'rollout tracker #3512 is active',
-    })
-
-    const resolverResults = makeResolverResults([
-      {kind: 'rollout-tracker-status', sourceRef: 'fro-bot/.github#3512', result: {status: 'unavailable'}},
-    ])
-
-    const findings = detectStatusTruthClaims([claim], resolverResults)
-
-    expect(findings).toHaveLength(1)
-    const finding = findings[0]
-    expect(finding?.verdict).toBe('unresolved')
-    expect(finding?.proposalEligible).toBe(false)
-  })
-
   it('edge: no supported claims produces empty findings array', () => {
     const findings = detectStatusTruthClaims([], {})
     expect(findings).toHaveLength(0)
   })
 
-  it('dependency order: mixed resolver-type claims are emitted file-parse first, api second, compound last', () => {
+  it('dependency order: mixed resolver-type claims are emitted file-parse first, api second', () => {
     const claims: StatusTruthClaim[] = [
-      makeClaim({
-        kind: 'rollout-tracker-status',
-        sourceRef: 'fro-bot/.github#3512',
-        claimedState: 'active',
-        normalizedText: 'rollout tracker #3512 is active',
-      }),
       makeClaim({
         kind: 'pr-state',
         sourceRef: 'fro-bot/.github#42',
@@ -513,21 +468,15 @@ describe('detectStatusTruthClaims', () => {
     ]
 
     const resolverResults = makeResolverResults([
-      {
-        kind: 'rollout-tracker-status',
-        sourceRef: 'fro-bot/.github#3512',
-        result: {status: 'resolved', state: 'active'},
-      },
       {kind: 'pr-state', sourceRef: 'fro-bot/.github#42', result: {status: 'resolved', state: 'open'}},
       {kind: 'plan-status', sourceRef: 'docs/plans/example.md#status', result: {status: 'resolved', state: 'active'}},
     ])
 
     const findings = detectStatusTruthClaims(claims, resolverResults)
 
-    expect(findings).toHaveLength(3)
+    expect(findings).toHaveLength(2)
     expect(findings[0]?.kind).toBe('plan-status')
     expect(findings[1]?.kind).toBe('pr-state')
-    expect(findings[2]?.kind).toBe('rollout-tracker-status')
   })
 
   it('integration: multiple claim kinds in one document produce distinct report entries', () => {
@@ -680,38 +629,6 @@ describe('detectStatusTruthClaims', () => {
     }
   })
 
-  it('rollout-tracker with top-level resolved state but missing required sub-resolver is unresolved and proposal-ineligible', () => {
-    const rolloutClaim = makeClaim({
-      kind: 'rollout-tracker-status',
-      path: 'docs/plans/rollout.md',
-      sourceRef: 'fro-bot/.github#3512',
-      claimedState: 'active',
-      normalizedText: 'rollout tracker #3512 is active',
-    })
-
-    const resolverResults = makeResolverResults([
-      {
-        kind: 'rollout-tracker-status',
-        sourceRef: 'fro-bot/.github#3512',
-        result: {
-          status: 'resolved',
-          state: 'active',
-          subResolverResults: {
-            'issue-state': {status: 'unavailable'},
-            'pr-state': {status: 'unavailable'},
-          },
-        },
-      },
-    ])
-
-    const findings = detectStatusTruthClaims([rolloutClaim], resolverResults)
-
-    expect(findings).toHaveLength(1)
-    const finding = findings[0]
-    expect(finding?.verdict).toBe('unresolved')
-    expect(finding?.proposalEligible).toBe(false)
-  })
-
   it('buildStatusTruthReport with scanComplete:false and failureClass:null returns execution-failure and repair_eligible:false', () => {
     const report = buildStatusTruthReport({
       findings: [],
@@ -733,20 +650,13 @@ describe('type contracts', () => {
   })
 
   it('ResolverType union covers all expected values', () => {
-    const types: ResolverType[] = ['api', 'file-parse', 'compound']
-    expect(types).toHaveLength(3)
+    const types: ResolverType[] = ['api', 'file-parse']
+    expect(types).toHaveLength(2)
   })
 
-  it('ClaimKind union covers all six expected values', () => {
-    const kinds: ClaimKind[] = [
-      'pr-state',
-      'issue-state',
-      'release-tag-state',
-      'plan-status',
-      'rollout-tracker-status',
-      'plan-consistency',
-    ]
-    expect(kinds).toHaveLength(6)
+  it('ClaimKind union covers all five expected values', () => {
+    const kinds: ClaimKind[] = ['pr-state', 'issue-state', 'release-tag-state', 'plan-status', 'plan-consistency']
+    expect(kinds).toHaveLength(5)
   })
 })
 
@@ -1104,16 +1014,6 @@ describe('extractStatusTruthClaimsFromText', () => {
       }
     }
   })
-
-  it('rollout-tracker-status is exempt from cross-repo bare-#N suppression: "rollout tracker #3512 is open" is extracted despite fro-bot/.github#3512 elsewhere in text', () => {
-    const claims = extractStatusTruthClaimsFromText({
-      path: 'docs/plans/example.md',
-      text: 'See fro-bot/.github#3512 for context. rollout tracker #3512 is open.',
-    })
-    const trackerClaims = claims.filter(c => c.kind === 'rollout-tracker-status' && c.sourceRef === '#3512')
-    expect(trackerClaims).toHaveLength(1)
-    expect(trackerClaims[0]?.claimedState).toBe('open')
-  })
 })
 
 describe('scanStatusTruthClaims', () => {
@@ -1314,13 +1214,6 @@ describe('resolveClaimLiveState', () => {
   it('returns unavailable when release API throws', async () => {
     const octokit = makeMockDetectOctokit({releaseThrows: true})
     const claim = makeTestClaim({kind: 'release-tag-state', sourceRef: '@v1.0.0'})
-    const result = await resolveClaimLiveState({claim, octokit, owner: 'fro-bot', repo: '.github'})
-    expect(result.status).toBe('unavailable')
-  })
-
-  it('rollout-tracker-status returns unavailable (Phase 1 scope cut)', async () => {
-    const octokit = makeMockDetectOctokit()
-    const claim = makeTestClaim({kind: 'rollout-tracker-status', sourceRef: '#3512', claimedState: 'active'})
     const result = await resolveClaimLiveState({claim, octokit, owner: 'fro-bot', repo: '.github'})
     expect(result.status).toBe('unavailable')
   })
@@ -3706,737 +3599,6 @@ describe('plan-status drift: proposedCorrection contains expected status replace
       // (it should have replaced 'active' with 'complete')
       expect(finding.proposedCorrection).not.toMatch(/\bactive\b/)
     }
-  })
-})
-
-// ---------------------------------------------------------------------------
-// Rollout-tracker compound resolver tests
-// ---------------------------------------------------------------------------
-
-/** Build a minimal SnapshotItem for test fixtures. */
-function makeSnapshotItem(overrides: Partial<SnapshotItem> = {}): SnapshotItem {
-  return {
-    content_number: 3512,
-    content_repo: 'fro-bot/.github',
-    status: 'In Progress',
-    readiness: null,
-    gate: null,
-    issue_state: 'open',
-    issue_closed_at: null,
-    issue_labels: [],
-    ...overrides,
-  }
-}
-
-/** Build a minimal StatusTruthSnapshot for test fixtures. */
-function makeRolloutSnapshot(items: SnapshotItem[] = [makeSnapshotItem()]): StatusTruthSnapshot {
-  return {items}
-}
-
-describe('resolveRolloutTrackerClaim', () => {
-  // ── Happy path: snapshot state matches claim ──────────────────────────────
-
-  it('happy path: snapshot issue_state matches claimed state => resolved with matching state', async () => {
-    const snapshot = makeRolloutSnapshot([makeSnapshotItem({content_number: 3512, issue_state: 'open'})])
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-
-    const result = await resolveRolloutTrackerClaim({claim, snapshot})
-
-    expect(result.status).toBe('resolved')
-    if (result.status === 'resolved') {
-      expect(result.state).toBe('open')
-    }
-  })
-
-  it('happy path: snapshot issue_state "closed" matches claimed "closed" => resolved current', async () => {
-    const snapshot = makeRolloutSnapshot([makeSnapshotItem({content_number: 3512, issue_state: 'closed'})])
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'closed',
-      normalizedText: 'rollout tracker #3512 is closed',
-    })
-
-    const result = await resolveRolloutTrackerClaim({claim, snapshot})
-
-    expect(result.status).toBe('resolved')
-    if (result.status === 'resolved') {
-      expect(result.state).toBe('closed')
-    }
-  })
-
-  // ── Happy path: snapshot state conflicts with claim => drifted ────────────
-
-  it('happy path: snapshot issue_state conflicts with claimed state => resolved with live state (drifted via detectStatusTruthClaims)', async () => {
-    const snapshot = makeRolloutSnapshot([makeSnapshotItem({content_number: 3512, issue_state: 'closed'})])
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-
-    const result = await resolveRolloutTrackerClaim({claim, snapshot})
-
-    expect(result.status).toBe('resolved')
-    if (result.status === 'resolved') {
-      // Live state is 'closed'; claim says 'open' → detectStatusTruthClaims will classify as drifted
-      expect(result.state).toBe('closed')
-    }
-  })
-
-  it('integration: drifted rollout-tracker claim produces drifted finding and is proposal-eligible', async () => {
-    const snapshot = makeRolloutSnapshot([makeSnapshotItem({content_number: 3512, issue_state: 'closed'})])
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-
-    const result = await resolveRolloutTrackerClaim({claim, snapshot})
-    const resolverResults = makeResolverResults([{kind: 'rollout-tracker-status', sourceRef: '#3512', result}])
-
-    const findings = detectStatusTruthClaims([claim], resolverResults)
-
-    expect(findings).toHaveLength(1)
-    const finding = findings[0]
-    expect(finding?.verdict).toBe('drifted')
-    expect(finding?.proposalEligible).toBe(true)
-  })
-
-  // ── Edge case: snapshot unavailable => unresolved ─────────────────────────
-
-  it('edge: snapshot is null (unavailable) => unavailable, no proposal eligibility', async () => {
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-
-    const result = await resolveRolloutTrackerClaim({claim, snapshot: null})
-
-    expect(result.status).toBe('unavailable')
-  })
-
-  it('edge: snapshot unavailable => detectStatusTruthClaims classifies as unresolved, not drifted', async () => {
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-
-    const result = await resolveRolloutTrackerClaim({claim, snapshot: null})
-    const resolverResults = makeResolverResults([{kind: 'rollout-tracker-status', sourceRef: '#3512', result}])
-
-    const findings = detectStatusTruthClaims([claim], resolverResults)
-
-    expect(findings).toHaveLength(1)
-    expect(findings[0]?.verdict).toBe('unresolved')
-    expect(findings[0]?.proposalEligible).toBe(false)
-  })
-
-  it('edge: snapshot item not found for sourceRef => unavailable', async () => {
-    // Snapshot has item #9999 but claim references #3512
-    const snapshot = makeRolloutSnapshot([makeSnapshotItem({content_number: 9999, issue_state: 'open'})])
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-
-    const result = await resolveRolloutTrackerClaim({claim, snapshot})
-
-    expect(result.status).toBe('unavailable')
-  })
-
-  // ── Edge case: malformed/unexpected snapshot schema => unresolved ─────────
-
-  it('edge: snapshot with null issue_state for matched item => unavailable (incomplete data)', async () => {
-    const snapshot = makeRolloutSnapshot([makeSnapshotItem({content_number: 3512, issue_state: null})])
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-
-    const result = await resolveRolloutTrackerClaim({claim, snapshot})
-
-    // null issue_state means we cannot determine live state → unavailable
-    expect(result.status).toBe('unavailable')
-  })
-
-  it('edge: snapshot with empty items array => unavailable', async () => {
-    const snapshot = makeRolloutSnapshot([])
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-
-    const result = await resolveRolloutTrackerClaim({claim, snapshot})
-
-    expect(result.status).toBe('unavailable')
-  })
-
-  // ── Edge case: compound sub-resolver disagreement blocks proposal eligibility
-
-  it('edge: compound sub-resolver disagreement (issue-state unavailable) blocks proposal eligibility', async () => {
-    // The rollout-tracker-status resolver returns resolved, but sub-resolvers are unavailable.
-    // detectStatusTruthClaims must classify as unresolved when sub-resolvers are not all resolved.
-    const rolloutClaim = makeClaim({
-      kind: 'rollout-tracker-status',
-      path: 'docs/plans/rollout.md',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-
-    const resolverResults = makeResolverResults([
-      {
-        kind: 'rollout-tracker-status',
-        sourceRef: '#3512',
-        result: {
-          status: 'resolved',
-          state: 'closed', // conflicts with claim
-          subResolverResults: {
-            'issue-state': {status: 'unavailable'},
-            'pr-state': {status: 'unavailable'},
-          },
-        },
-      },
-    ])
-
-    const findings = detectStatusTruthClaims([rolloutClaim], resolverResults)
-
-    expect(findings).toHaveLength(1)
-    expect(findings[0]?.verdict).toBe('unresolved')
-    expect(findings[0]?.proposalEligible).toBe(false)
-  })
-
-  // ── Public output safety: no raw snapshot payload in resolver result ───────
-
-  it('safety: resolver result does not echo raw snapshot payload, issue titles, or tracker internals', async () => {
-    const snapshot = makeRolloutSnapshot([
-      makeSnapshotItem({
-        content_number: 3512,
-        issue_state: 'closed',
-        // These fields must not appear in the resolver result
-        status: 'SENSITIVE_PROJECT_STATUS',
-        readiness: 'SENSITIVE_READINESS',
-        gate: 'SENSITIVE_GATE',
-        issue_labels: ['SENSITIVE_LABEL'],
-      }),
-    ])
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-
-    const result = await resolveRolloutTrackerClaim({claim, snapshot})
-
-    // The result must only contain status and state — no raw snapshot fields
-    const resultJson = JSON.stringify(result)
-    expect(resultJson).not.toContain('SENSITIVE_PROJECT_STATUS')
-    expect(resultJson).not.toContain('SENSITIVE_READINESS')
-    expect(resultJson).not.toContain('SENSITIVE_GATE')
-    expect(resultJson).not.toContain('SENSITIVE_LABEL')
-    expect(resultJson).not.toContain('issue_labels')
-    expect(resultJson).not.toContain('issue_closed_at')
-  })
-
-  // ── resolveClaimLiveState integration: snapshot injection ─────────────────
-
-  it('integration: resolveClaimLiveState with snapshot resolves rollout-tracker-status claim', async () => {
-    const octokit = makeMockDetectOctokit()
-    const snapshot = makeRolloutSnapshot([makeSnapshotItem({content_number: 3512, issue_state: 'closed'})])
-    const claim = makeTestClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-    })
-
-    const result = await resolveClaimLiveState({claim, octokit, owner: 'fro-bot', repo: '.github', snapshot})
-
-    expect(result.status).toBe('resolved')
-    if (result.status === 'resolved') {
-      expect(result.state).toBe('closed')
-    }
-  })
-
-  it('integration: resolveClaimLiveState without snapshot returns unavailable for rollout-tracker-status', async () => {
-    const octokit = makeMockDetectOctokit()
-    const claim = makeTestClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-    })
-
-    // No snapshot provided — should remain unavailable (Phase 1 behavior preserved)
-    const result = await resolveClaimLiveState({claim, octokit, owner: 'fro-bot', repo: '.github'})
-
-    expect(result.status).toBe('unavailable')
-  })
-
-  // ── Dry-run path: no write credentials minted ─────────────────────────────
-
-  it('safety: resolveRolloutTrackerClaim is a pure read-only function (no Octokit, no write token)', async () => {
-    // The function signature must not require an Octokit client or any write credential.
-    // This test verifies the function can be called with only claim + snapshot.
-    const snapshot = makeRolloutSnapshot([makeSnapshotItem({content_number: 3512, issue_state: 'open'})])
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-
-    // Must not throw or require any additional credentials
-    const result = await resolveRolloutTrackerClaim({claim, snapshot})
-    expect(result.status).toBe('resolved')
-  })
-
-  // ── Durable report artifact even when snapshot unavailable ────────────────
-
-  it('integration: snapshot unavailable still produces a durable execution-failure report (not fake clean)', async () => {
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-
-    // Simulate snapshot unavailable
-    const result = await resolveRolloutTrackerClaim({claim, snapshot: null})
-    const resolverResults = makeResolverResults([{kind: 'rollout-tracker-status', sourceRef: '#3512', result}])
-
-    const findings = detectStatusTruthClaims([claim], resolverResults)
-    const report = buildStatusTruthReport({
-      findings,
-      scanComplete: true,
-      generatedAt: '2026-06-30T00:00:00Z',
-      failureClass: 'sub-resolver-unavailable',
-    })
-
-    // Report must be execution-failure (not clean) when snapshot is unavailable
-    expect(report.status).toBe('execution-failure')
-    expect(report.failure_class).toBe('sub-resolver-unavailable')
-    expect(report.repair_eligible).toBe(false)
-    // The finding is still present as unresolved (not hidden)
-    expect(report.counts.unresolved).toBe(1)
-    expect(report.counts.proposal_eligible).toBe(0)
-  })
-
-  // ── Grammar tightening: unsupported claim forms => no claim extracted ──────
-
-  it('grammar: "rollout tracker #3512 is active" extracts a rollout-tracker-status claim', () => {
-    const claims = extractStatusTruthClaimsFromText({
-      path: 'docs/plans/rollout.md',
-      text: 'The rollout tracker #3512 is active.',
-    })
-    const trackerClaims = claims.filter(c => c.kind === 'rollout-tracker-status')
-    expect(trackerClaims).toHaveLength(1)
-    expect(trackerClaims[0]?.sourceRef).toBe('#3512')
-    expect(trackerClaims[0]?.claimedState).toBe('active')
-  })
-
-  it('grammar: "rollout tracker #3512 is open" extracts a rollout-tracker-status claim', () => {
-    const claims = extractStatusTruthClaimsFromText({
-      path: 'docs/plans/rollout.md',
-      text: 'rollout tracker #3512 is open',
-    })
-    const trackerClaims = claims.filter(c => c.kind === 'rollout-tracker-status')
-    expect(trackerClaims).toHaveLength(1)
-    expect(trackerClaims[0]?.claimedState).toBe('open')
-  })
-
-  it('grammar: "rollout tracker #3512 is closed" extracts a rollout-tracker-status claim', () => {
-    const claims = extractStatusTruthClaimsFromText({
-      path: 'docs/plans/rollout.md',
-      text: 'rollout tracker #3512 is closed',
-    })
-    const trackerClaims = claims.filter(c => c.kind === 'rollout-tracker-status')
-    expect(trackerClaims).toHaveLength(1)
-    expect(trackerClaims[0]?.claimedState).toBe('closed')
-  })
-
-  it('issue_state merged: snapshot with merged state resolves to "merged" and classifies correctly', async () => {
-    const snapshot = makeRolloutSnapshot([makeSnapshotItem({content_number: 931, issue_state: 'merged'})])
-    const claim = makeClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#931',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #931 is open',
-    })
-
-    const result = await resolveRolloutTrackerClaim({claim, snapshot})
-
-    expect(result.status).toBe('resolved')
-    if (result.status === 'resolved') {
-      expect(result.state).toBe('merged')
-    }
-
-    // Classify via detectStatusTruthClaims: claimed 'open' vs live 'merged' => drifted
-    const resolverResults = makeResolverResults([{kind: 'rollout-tracker-status', sourceRef: '#931', result}])
-    const findings = detectStatusTruthClaims([claim], resolverResults)
-    expect(findings).toHaveLength(1)
-    expect(findings[0]?.verdict).toBe('drifted')
-    expect(findings[0]?.proposalEligible).toBe(true)
-    if (findings[0]?.verdict === 'drifted') {
-      expect(findings[0].liveState).toBe('merged')
-    }
-  })
-})
-
-// ---------------------------------------------------------------------------
-// resolveAllClaims snapshot wiring
-// ---------------------------------------------------------------------------
-
-describe('resolveAllClaims: snapshot wiring for rollout-tracker-status', () => {
-  it('resolveAllClaims with snapshot resolves rollout-tracker-status claim to current', async () => {
-    // When a snapshot is provided and the item matches, the claim resolves to current/drifted
-    // instead of unavailable. This test proves the snapshot flows through resolveAllClaims
-    // into resolveClaimLiveState.
-    const snapshot = makeRolloutSnapshot([makeSnapshotItem({content_number: 3512, issue_state: 'open'})])
-    const claim = makeTestClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-    const octokit = makeMockDetectOctokit()
-
-    const {resolverResults} = await resolveAllClaims({
-      claims: [claim],
-      octokit,
-      owner: 'fro-bot',
-      repo: '.github',
-      snapshot,
-    })
-
-    const result = resolverResults['rollout-tracker-status:#3512']
-    expect(result).toBeDefined()
-    expect(result?.status).toBe('resolved')
-    if (result?.status === 'resolved') {
-      expect(result.state).toBe('open')
-    }
-  })
-
-  it('resolveAllClaims with snapshot resolves rollout-tracker-status claim to drifted state', async () => {
-    // Snapshot says issue is closed; claim says open → drifted
-    const snapshot = makeRolloutSnapshot([makeSnapshotItem({content_number: 3512, issue_state: 'closed'})])
-    const claim = makeTestClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-    const octokit = makeMockDetectOctokit()
-
-    const {resolverResults} = await resolveAllClaims({
-      claims: [claim],
-      octokit,
-      owner: 'fro-bot',
-      repo: '.github',
-      snapshot,
-    })
-
-    const result = resolverResults['rollout-tracker-status:#3512']
-    expect(result?.status).toBe('resolved')
-    if (result?.status === 'resolved') {
-      expect(result.state).toBe('closed')
-    }
-
-    // Verify the full pipeline: drifted finding produced
-    // The snapshot satisfies both sub-resolvers (issue-state + pr-state), so the compound
-    // claim is fully resolved and proposal-eligible when drifted.
-    const findings = detectStatusTruthClaims([claim], resolverResults)
-    expect(findings).toHaveLength(1)
-    expect(findings[0]?.verdict).toBe('drifted')
-    expect(findings[0]?.proposalEligible).toBe(true) // compound: sub-resolvers satisfied by snapshot
-  })
-
-  it('resolveAllClaims without snapshot leaves rollout-tracker-status unavailable', async () => {
-    // No snapshot → rollout-tracker-status stays unavailable (not fake-resolved)
-    const claim = makeTestClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-    const octokit = makeMockDetectOctokit()
-
-    const {resolverResults} = await resolveAllClaims({
-      claims: [claim],
-      octokit,
-      owner: 'fro-bot',
-      repo: '.github',
-      // No snapshot param
-    })
-
-    const result = resolverResults['rollout-tracker-status:#3512']
-    expect(result?.status).toBe('unavailable')
-  })
-
-  it('resolveAllClaims with null snapshot leaves rollout-tracker-status unavailable', async () => {
-    // Explicit null snapshot → unavailable (snapshot was attempted but failed)
-    const claim = makeTestClaim({
-      kind: 'rollout-tracker-status',
-      sourceRef: '#3512',
-      claimedState: 'open',
-      normalizedText: 'rollout tracker #3512 is open',
-    })
-    const octokit = makeMockDetectOctokit()
-
-    const {resolverResults} = await resolveAllClaims({
-      claims: [claim],
-      octokit,
-      owner: 'fro-bot',
-      repo: '.github',
-      snapshot: null,
-    })
-
-    const result = resolverResults['rollout-tracker-status:#3512']
-    expect(result?.status).toBe('unavailable')
-  })
-
-  it('resolveAllClaims snapshot does not affect non-rollout-tracker claims', async () => {
-    // Snapshot presence must not change resolution of pr-state or issue-state claims
-    const snapshot = makeRolloutSnapshot([makeSnapshotItem({content_number: 42, issue_state: 'closed'})])
-    const prClaim = makeTestClaim({kind: 'pr-state', sourceRef: '#42', claimedState: 'open'})
-    const octokit = makeMockDetectOctokit({prState: 'open'})
-
-    const {resolverResults} = await resolveAllClaims({
-      claims: [prClaim],
-      octokit,
-      owner: 'fro-bot',
-      repo: '.github',
-      snapshot,
-    })
-
-    // PR claim must resolve via API, not snapshot
-    const result = resolverResults['pr-state:#42']
-    expect(result?.status).toBe('resolved')
-    if (result?.status === 'resolved') {
-      expect(result.state).toBe('open') // API says open, not snapshot's closed
-    }
-  })
-})
-
-// ---------------------------------------------------------------------------
-// loadRolloutSnapshot helper
-// ---------------------------------------------------------------------------
-
-describe('loadRolloutSnapshot: snapshot file loading and validation', () => {
-  beforeEach(() => {
-    vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('loadRolloutSnapshot returns null when env var is not set', async () => {
-    // No STATUS_TRUTH_ROLLOUT_SNAPSHOT_PATH → null (no snapshot available)
-    const result = await loadRolloutSnapshot({snapshotPath: undefined})
-    expect(result).toBeNull()
-  })
-
-  it('loadRolloutSnapshot returns null when env var is empty string', async () => {
-    const result = await loadRolloutSnapshot({snapshotPath: ''})
-    expect(result).toBeNull()
-  })
-
-  it('loadRolloutSnapshot returns a valid StatusTruthSnapshot from a well-formed JSON file', async () => {
-    // Inject a file reader that returns valid snapshot JSON
-    const snapshot: StatusTruthSnapshot = {
-      items: [
-        {
-          content_number: 3512,
-          content_repo: 'fro-bot/.github',
-          status: 'In Progress',
-          readiness: null,
-          gate: null,
-          issue_state: 'open',
-          issue_closed_at: null,
-          issue_labels: [],
-        },
-      ],
-    }
-    const fileReader = async (_path: string) => JSON.stringify(snapshot)
-
-    const result = await loadRolloutSnapshot({snapshotPath: '/tmp/snapshot.json', fileReader})
-    expect(result).not.toBeNull()
-    expect(result?.items).toHaveLength(1)
-    expect(result?.items[0]?.content_number).toBe(3512)
-    expect(result?.items[0]?.issue_state).toBe('open')
-  })
-
-  it('loadRolloutSnapshot returns null for malformed JSON', async () => {
-    // Malformed JSON → null, no throw, no raw payload in output
-    const fileReader = async (_path: string) => 'not-valid-json{{{}'
-    const result = await loadRolloutSnapshot({snapshotPath: '/tmp/snapshot.json', fileReader})
-    expect(result).toBeNull()
-  })
-
-  it('loadRolloutSnapshot returns null when JSON is valid but missing items array', async () => {
-    // Valid JSON but wrong shape → null
-    const fileReader = async (_path: string) => JSON.stringify({notItems: []})
-    const result = await loadRolloutSnapshot({snapshotPath: '/tmp/snapshot.json', fileReader})
-    expect(result).toBeNull()
-  })
-
-  it('loadRolloutSnapshot returns null when items is not an array', async () => {
-    const fileReader = async (_path: string) => JSON.stringify({items: 'not-an-array'})
-    const result = await loadRolloutSnapshot({snapshotPath: '/tmp/snapshot.json', fileReader})
-    expect(result).toBeNull()
-  })
-
-  it('loadRolloutSnapshot returns null when file read fails', async () => {
-    // File read failure → null, no throw
-    const fileReader = async (_path: string) => {
-      throw new Error('ENOENT: no such file or directory')
-    }
-    const result = await loadRolloutSnapshot({snapshotPath: '/tmp/missing.json', fileReader})
-    expect(result).toBeNull()
-  })
-
-  it('loadRolloutSnapshot rejects items with non-number content_number', async () => {
-    // Item with string content_number → null (conservative validation)
-    const badSnapshot = {
-      items: [
-        {
-          content_number: 'not-a-number',
-          content_repo: 'fro-bot/.github',
-          status: null,
-          readiness: null,
-          gate: null,
-          issue_state: 'open',
-          issue_closed_at: null,
-          issue_labels: [],
-        },
-      ],
-    }
-    const fileReader = async (_path: string) => JSON.stringify(badSnapshot)
-    const result = await loadRolloutSnapshot({snapshotPath: '/tmp/snapshot.json', fileReader})
-    expect(result).toBeNull()
-  })
-
-  it('loadRolloutSnapshot rejects items with invalid issue_state value', async () => {
-    // issue_state must be "open" | "closed" | "merged" | null
-    const badSnapshot = {
-      items: [
-        {
-          content_number: 3512,
-          content_repo: 'fro-bot/.github',
-          status: null,
-          readiness: null,
-          gate: null,
-          issue_state: 'INVALID_STATE',
-          issue_closed_at: null,
-          issue_labels: [],
-        },
-      ],
-    }
-    const fileReader = async (_path: string) => JSON.stringify(badSnapshot)
-    const result = await loadRolloutSnapshot({snapshotPath: '/tmp/snapshot.json', fileReader})
-    expect(result).toBeNull()
-  })
-
-  it('loadRolloutSnapshot accepts items with null issue_state', async () => {
-    // null issue_state is valid (item exists but state not yet fetched)
-    const snapshot = {
-      items: [
-        {
-          content_number: 3512,
-          content_repo: 'fro-bot/.github',
-          status: null,
-          readiness: null,
-          gate: null,
-          issue_state: null,
-          issue_closed_at: null,
-          issue_labels: [],
-        },
-      ],
-    }
-    const fileReader = async (_path: string) => JSON.stringify(snapshot)
-    const result = await loadRolloutSnapshot({snapshotPath: '/tmp/snapshot.json', fileReader})
-    expect(result).not.toBeNull()
-    expect(result?.items[0]?.issue_state).toBeNull()
-  })
-
-  it('loadRolloutSnapshot accepts empty items array', async () => {
-    const fileReader = async (_path: string) => JSON.stringify({items: []})
-    const result = await loadRolloutSnapshot({snapshotPath: '/tmp/snapshot.json', fileReader})
-    expect(result).not.toBeNull()
-    expect(result?.items).toHaveLength(0)
-  })
-
-  it('loadRolloutSnapshot rejects items with non-array issue_labels', async () => {
-    const badSnapshot = {
-      items: [
-        {
-          content_number: 3512,
-          content_repo: 'fro-bot/.github',
-          status: null,
-          readiness: null,
-          gate: null,
-          issue_state: 'open',
-          issue_closed_at: null,
-          issue_labels: 'not-an-array',
-        },
-      ],
-    }
-    const fileReader = async (_path: string) => JSON.stringify(badSnapshot)
-    const result = await loadRolloutSnapshot({snapshotPath: '/tmp/snapshot.json', fileReader})
-    expect(result).toBeNull()
-  })
-
-  it('loadRolloutSnapshot does not leak raw payload in return value on malformed input', async () => {
-    // Even if the JSON is parseable but wrong shape, the return is null — not the raw object
-    const fileReader = async (_path: string) =>
-      JSON.stringify({items: [{content_number: 'SENSITIVE_VALUE', issue_state: 'SENSITIVE_STATE'}]})
-    const result = await loadRolloutSnapshot({snapshotPath: '/tmp/snapshot.json', fileReader})
-    // Must return null (validation failed), not the raw object
-    expect(result).toBeNull()
-  })
-
-  it('loadRolloutSnapshot writes a generic diagnostic to stderr on file read failure (no path info)', async () => {
-    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
-    const fileReader = async (_path: string) => {
-      throw new Error('ENOENT: no such file or directory, open /tmp/secret-path.json')
-    }
-    await loadRolloutSnapshot({snapshotPath: '/tmp/secret-path.json', fileReader})
-    // Must write a diagnostic to stderr
-    expect(stderrSpy).toHaveBeenCalled()
-    // The diagnostic must not contain the raw error detail (which may include path info)
-    const written = stderrSpy.mock.calls.map(c => String(c[0])).join('')
-    expect(written).toContain('snapshot file unavailable')
-    expect(written).not.toContain('secret-path.json')
-    stderrSpy.mockRestore()
-  })
-
-  it('loadRolloutSnapshot writes a generic diagnostic to stderr on malformed JSON (no raw payload)', async () => {
-    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
-    const fileReader = async (_path: string) => 'SENSITIVE_PAYLOAD{{{not-json'
-    await loadRolloutSnapshot({snapshotPath: '/tmp/snapshot.json', fileReader})
-    expect(stderrSpy).toHaveBeenCalled()
-    const written = stderrSpy.mock.calls.map(c => String(c[0])).join('')
-    expect(written).toContain('snapshot JSON malformed')
-    expect(written).not.toContain('SENSITIVE_PAYLOAD')
-    stderrSpy.mockRestore()
   })
 })
 

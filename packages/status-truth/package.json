@@ -10,7 +10,6 @@
     "./detect-extract": "./src/detect-extract.ts",
     "./detect-live-state": "./src/detect-live-state.ts",
     "./detect-plan-consistency": "./src/detect-plan-consistency.ts",
-    "./detect-rollout": "./src/detect-rollout.ts",
     "./proposal-exec": "./src/proposal-exec.ts",
     "./proposal-labels": "./src/proposal-labels.ts",
     "./proposal-markers": "./src/proposal-markers.ts",

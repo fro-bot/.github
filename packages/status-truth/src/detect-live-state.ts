@@ -4,13 +4,7 @@
 
 import type {FileReader, IssueComment, IssueListItem} from './detect-extract.ts'
 import {resolvePlanStatusClaim} from './detect-plan-consistency.ts'
-import {resolveRolloutTrackerClaim} from './detect-rollout.ts'
-import {
-  CLAIM_KIND_DEFINITIONS,
-  type ResolverResult,
-  type StatusTruthClaim,
-  type StatusTruthSnapshot,
-} from './report-model.ts'
+import {CLAIM_KIND_DEFINITIONS, type ResolverResult, type StatusTruthClaim} from './report-model.ts'
 
 /**
  * Minimal Octokit-like client for the detect step (read-only).
@@ -144,7 +138,6 @@ async function proveRepoPublic(
  * Issue state: 'open' | 'closed'
  * Release state: 'published' | 'draft'
  * Plan-status: resolved via file-parse using the injected fileReader
- * Rollout-tracker: compound — returns unavailable (Phase 1 scope cut)
  */
 export async function resolveClaimLiveState(params: {
   claim: StatusTruthClaim
@@ -153,10 +146,8 @@ export async function resolveClaimLiveState(params: {
   repo: string
   /** Optional file reader for plan-status file-parse resolution. */
   fileReader?: FileReader
-  /** Optional rollout snapshot for rollout-tracker-status compound resolution. */
-  snapshot?: StatusTruthSnapshot | null
 }): Promise<ResolverResult> {
-  const {claim, octokit, owner, repo, fileReader, snapshot} = params
+  const {claim, octokit, owner, repo, fileReader} = params
 
   // ---------------------------------------------------------------------------
   // Cross-repo resolution: publicness proof required before any identity exposure
@@ -258,16 +249,6 @@ export async function resolveClaimLiveState(params: {
     })
   }
 
-  if (claim.kind === 'rollout-tracker-status') {
-    // Compound resolver: use snapshot when provided; otherwise unavailable.
-    // snapshot === undefined means no snapshot was passed (Phase 1 behavior preserved).
-    // snapshot === null means snapshot was explicitly passed as unavailable.
-    if (snapshot === undefined) {
-      return {status: 'unavailable'}
-    }
-    return resolveRolloutTrackerClaim({claim, snapshot})
-  }
-
   if (claim.kind === 'pr-state') {
     // sourceRef must be bare `#N` for current-repo
     const match = /^#(\d+)$/u.exec(claim.sourceRef)
@@ -319,8 +300,8 @@ export async function resolveClaimLiveState(params: {
 /**
  * Resolve file-parse claims (plan-status) without an Octokit client.
  *
- * Only resolves claims whose resolver type is `file-parse`. API-backed and
- * compound claims are skipped — they remain absent from the returned map,
+ * Only resolves claims whose resolver type is `file-parse`. API-backed claims
+ * are skipped — they remain absent from the returned map,
  * which `detectStatusTruthClaims` treats as unresolved.
  *
  * This is called in `runDetect` before the token-gated API resolution block
@@ -371,10 +352,6 @@ export async function resolveFileParseClaims(params: {
  * @param params.repo - Repository name.
  * @param params.fileReader - Optional file reader for plan-status file-parse resolution.
  *   Required when plan-status claims are present in the claims list.
- * @param params.snapshot - Optional rollout snapshot for rollout-tracker-status compound resolution.
- *   `undefined` (absent) → rollout-tracker claims stay unavailable (Phase 1 behavior).
- *   `null` → snapshot was attempted but unavailable; rollout-tracker claims stay unavailable.
- *   `StatusTruthSnapshot` → snapshot available; rollout-tracker claims resolve against it.
  */
 export async function resolveAllClaims(params: {
   claims: readonly StatusTruthClaim[]
@@ -382,9 +359,8 @@ export async function resolveAllClaims(params: {
   owner: string
   repo: string
   fileReader?: FileReader
-  snapshot?: StatusTruthSnapshot | null
 }): Promise<{resolverResults: Record<string, ResolverResult>; resolveErrors: number}> {
-  const {claims, octokit, owner, repo, fileReader, snapshot} = params
+  const {claims, octokit, owner, repo, fileReader} = params
   const resolverResults: Record<string, ResolverResult> = {}
   let resolveErrors = 0
 
@@ -397,7 +373,7 @@ export async function resolveAllClaims(params: {
     seen.add(key)
 
     try {
-      resolverResults[key] = await resolveClaimLiveState({claim, octokit, owner, repo, fileReader, snapshot})
+      resolverResults[key] = await resolveClaimLiveState({claim, octokit, owner, repo, fileReader})
     } catch {
       resolveErrors++
       resolverResults[key] = {status: 'unavailable'}

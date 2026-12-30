@@ -46,7 +46,7 @@ describe('the config', () => {
   })
 })
 
-describe('the preconditions (status-truth.yaml:124 reads the exit code and the artifact step runs if: always())', () => {
+describe('the preconditions (status-truth.yaml reads the exit code and the artifact step runs if: always())', () => {
   it.each([[undefined], ['']])('STATUS_TRUTH_REPORT_PATH=%j is an error with no output', async value => {
     const run = io()
     await expect(runDetect({STATUS_TRUTH_REPORT_PATH: value}, run.sinks)).rejects.toThrow(

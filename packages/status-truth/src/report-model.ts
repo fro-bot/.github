@@ -1,29 +1,23 @@
 /**
  * The model every status-truth step shares: the claim kinds and their grammars, the finding and report types, the report envelope with its schema and fingerprint versions, the claim fingerprint, and the artifact validator the proposals and PR steps run before they plan a write.
  *
- * A leaf: it imports only the rollout snapshot types.
+ * A leaf: it imports nothing from the package.
  */
 
-import type {RolloutSnapshot as TrackerSnapshot} from './rollout-tracker-snapshot.ts'
 import {createHash} from 'node:crypto'
 
-/** Status Truth resolves claims against the tracked items only; the wake signals are not consumed here. */
-export type StatusTruthSnapshot = Pick<TrackerSnapshot, 'items'>
+export type ClaimKind = 'pr-state' | 'issue-state' | 'release-tag-state' | 'plan-status' | 'plan-consistency'
 
-export type ClaimKind =
-  'pr-state' | 'issue-state' | 'release-tag-state' | 'plan-status' | 'rollout-tracker-status' | 'plan-consistency'
-
-export type ResolverType = 'api' | 'file-parse' | 'compound'
+export type ResolverType = 'api' | 'file-parse'
 
 export type ClaimVerdict = 'current' | 'drifted' | 'unresolved' | 'unsafe'
 
-export type FailureClass = 'api-unavailable' | 'file-parse-error' | 'sub-resolver-unavailable' | 'execution-error'
+export type FailureClass = 'api-unavailable' | 'file-parse-error' | 'execution-error'
 
 /**
  * Result from a live-state resolver for a single claim.
  *
  * - `resolved`: live state was successfully fetched; `state` holds the value.
- *   Compound resolvers may include `subResolverResults` for required sub-resolvers.
  *   `resolvedKind` is set when the resolver determined a different kind than the
  *   claim's declared kind (e.g., ambiguous open/closed resolved as issue-state).
  * - `unavailable`: the source could not be reached (API down, file missing, etc.).
@@ -35,7 +29,6 @@ export type ResolverResult =
       readonly status: 'resolved'
       readonly state: string
       readonly resolvedKind?: ClaimKind
-      readonly subResolverResults?: Readonly<Record<string, ResolverResult>>
     }
   | {readonly status: 'unavailable'}
   | {readonly status: 'private'}
@@ -51,8 +44,6 @@ export interface ClaimKindDefinition {
   readonly suppressionRule: string
   /** Fields included in a proposal for this claim kind. */
   readonly proposalFields: readonly string[]
-  /** Sub-resolvers required by compound resolvers. */
-  readonly subResolvers?: readonly ClaimKind[]
 }
 
 export const CLAIM_KIND_DEFINITIONS: readonly ClaimKindDefinition[] = [
@@ -107,17 +98,6 @@ export const CLAIM_KIND_DEFINITIONS: readonly ClaimKindDefinition[] = [
     suppressionRule:
       'Ambiguous self-references, missing files, malformed frontmatter, or unsupported status values are unresolved, not drifted.',
     proposalFields: ['kind', 'path', 'sourceRef', 'claimedState', 'liveState', 'proposedCorrection'],
-  },
-  {
-    kind: 'rollout-tracker-status',
-    resolverType: 'compound',
-    pattern: /\brollout\s+tracker\s+#(\d+)\s+is\s+(\w+)\b/iu,
-    confidenceRule:
-      'Use the existing rollout-tracker snapshot shape instead of re-deriving tracker truth. Snapshot/source/reference disagreement is unresolved.',
-    suppressionRule:
-      'Project access failure, snapshot failure, or referenced-state disagreement is unresolved rather than drifted.',
-    proposalFields: ['kind', 'path', 'sourceRef', 'claimedState', 'liveState'],
-    subResolvers: ['issue-state', 'pr-state'],
   },
 ]
 

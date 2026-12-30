@@ -46,7 +46,7 @@ describe('the config', () => {
   })
 })
 
-describe('no argv (gateway-rollout-tracker.yaml and status-truth.yaml)', () => {
+describe('no argv (gateway-rollout-tracker.yaml)', () => {
   it('runs with the env of the run and prints the result on stdout', async () => {
     const env = {ROLLOUT_TRACKER_ISSUE: 'a/b#1'}
     const result = await runCli(rolloutTrackerSnapshotCli(), {argv: [], env})

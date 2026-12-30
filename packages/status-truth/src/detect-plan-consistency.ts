@@ -182,9 +182,9 @@ export function parsePlanUnitCheckboxes(content: string): PlanUnitCheckboxParseR
 // regex-extraction only, and this kind's claims are synthesized directly from
 // already-read plan file content rather than matched out of prose. There is
 // no CLAIM_KIND_DEFINITIONS lookup for this kind anywhere in this module —
-// every switch/lookup over the registry (classifyClaim's compound check,
-// resolverTypeForKind, extractStatusTruthClaimsFromText's per-def loop,
-// resolveFileParseClaims's per-def loop) only ever sees claims of kinds that
+// every switch/lookup over the registry (resolverTypeForKind,
+// extractStatusTruthClaimsFromText's per-def loop, resolveFileParseClaims's
+// per-def loop) only ever sees claims of kinds that
 // DO have a definition, because plan-consistency findings are built and
 // resolved entirely outside that pipeline (see scanPlanConsistencyFindings).
 // ---------------------------------------------------------------------------

@@ -233,14 +233,7 @@ describe('recoverProposalKind — precedence and closed-vocabulary validation', 
   })
 
   it('recognizes every known ClaimKind value from the hidden marker', () => {
-    const knownKinds = [
-      'pr-state',
-      'issue-state',
-      'release-tag-state',
-      'plan-status',
-      'rollout-tracker-status',
-      'plan-consistency',
-    ]
+    const knownKinds = ['pr-state', 'issue-state', 'release-tag-state', 'plan-status', 'plan-consistency']
     for (const kind of knownKinds) {
       const body = `<!-- status-truth:kind=${kind} -->\n\nBody.`
       expect(recoverProposalKind(body)).toBe(kind)
