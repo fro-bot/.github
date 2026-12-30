@@ -1092,6 +1092,7 @@ env:
        Summarize drift in the Daily Fro Bot Report if found. Do not post tracker
        comments or edit Project fields from this daily report path; the dedicated
        Gateway Rollout Tracker workflow owns tracker writes.
+       When the `programs` list is empty, leave this section out.
        For a program that has a `domain`, also report its stalled parts: read the
        "Parts" section of its tracker issue body, which the tracker keeps from its
        preflight, and list every part that section marks `stalled` with its
@@ -1417,13 +1418,7 @@ jobs:
       # handed-off pages against it.
       agent-base-sha: ${{ steps.sync-wiki.outputs.data-sha }}
     if: >-
-      !(
-        github.event.issue.pull_request == null &&
-        (github.event_name == 'issue_comment' || github.event_name == 'issues') &&
-        (
-          (github.event.issue.number == 3512 && github.event.sender.id == 831617)
-        )
-      ) && (
+      (
         github.event.pull_request == null ||
         (
           github.event.pull_request.head.repo.full_name == github.repository &&

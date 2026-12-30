@@ -582,16 +582,7 @@ describe('loadProgramTrackers', () => {
   })
 
   it('loads the committed file', () => {
-    const committed = loadProgramTrackers(resolve(import.meta.dirname, '../../../program-trackers.json'))
-    const gateway = committed.programs.find(program => program.key === 'gateway')
-
-    expect(gateway).toEqual({
-      key: 'gateway',
-      issue: 'fro-bot/.github#3512',
-      project: {owner: 'fro-bot', number: 1, gateField: 'gateway Unit Gate'},
-      operator: {id: 831617, login: 'marcusrbrown'},
-      evidence: 'gateway',
-    })
+    expect(() => loadProgramTrackers(resolve(import.meta.dirname, '../../../program-trackers.json'))).not.toThrow()
   })
 })
 

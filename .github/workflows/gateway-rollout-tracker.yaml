@@ -13,8 +13,7 @@ on:
     inputs:
       program:
         description: Key of the program in program-trackers.json to run
-        required: false
-        default: gateway
+        required: true
         type: string
       comment_id:
         description: ID of the operator comment on the program's tracker issue that requested this run; empty for scheduled and manual runs
