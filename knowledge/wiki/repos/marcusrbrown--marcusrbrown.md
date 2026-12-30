@@ -2,9 +2,12 @@
 type: repo
 title: marcusrbrown/marcusrbrown
 created: 2026-04-18
-updated: 2026-12-21
+updated: 2026-12-29
 node_id: MDEwOlJlcG9zaXRvcnkzMTk5Mjg2NjE=
 sources:
+  - url: https://github.com/marcusrbrown/marcusrbrown
+    sha: 670846c726502a0dc8854c898c8fc496fb94b5fb
+    accessed: 2026-12-29
   - url: https://github.com/marcusrbrown/marcusrbrown
     sha: 7f122f47982071febfb13bb0c1730a0385017473
     accessed: 2026-11-05
@@ -431,6 +434,15 @@ This pin is a single point of failure for dependency automation, and it failed o
 | `jiti`                  | 2.6.1    | TypeScript config loader            |
 
 ## Fro Bot Integration
+
+### 2026-12-29 update: the delivery gap now holds back a security fix
+
+The 2026-09-22 entry below called the missing `output-mode` a latent defect that would bite the first time an autoheal fix had no existing branch to push to. That has now happened.
+
+- **Cause:** at `670846c7`, `fro-bot.yaml` pins agent v0.173.0, sets no `output-mode`, and has no step after `Run Fro Bot`. The action's `action.yaml` at v0.173.0 says an omitted value uses `auto`, and that branch or PR delivery needs an explicit `branch-pr`. The scheduled run resolved to `working-dir`, so its edits end with the job.
+- **Effect:** the 2026-12-27, 2026-12-28 and 2026-12-29 04:30 UTC runs each reported adding `cross-spawn` and `markdown-it` overrides ([run 52450425243](https://github.com/marcusrbrown/marcusrbrown/actions/runs/52450425243) is the latest). On `main`, `pnpm-workspace.yaml` has neither override and the lockfile still resolves `cross-spawn` 7.0.6 and `markdown-it` 14.1.0. No branch or pull request carries the fix. All of these runs concluded `success`.
+- **What this does not change:** the 2026-09-22 finding that the agent could push to an existing pull request branch stands for that date. The gap here is a new fix with no branch, not a missing credential.
+- **Same shape elsewhere:** scheduled runs in [[bfra-me--ha-addon-repository]], [[bfra-me--renovate-action]] and [[marcusrbrown--renovate-config]] also omit `output-mode` and reported re-applying an edit that never landed. [[fro-bot--dashboard]] and [[marcusrbrown--infra]] set `branch-pr` for scheduled runs and keep `persist-credentials: false` on the checkout.
 
 ### 2026-09-22 update: the daemon published a diagnosis of its own paralysis, and its own commit log refutes it
 

@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/renovate-config — Shareable Renovate Configuration Presets
 created: 2026-04-28
-updated: 2026-12-13
+updated: 2026-12-29
 sources:
   - url: https://github.com/marcusrbrown/renovate-config
     sha: 18cebf2b28c6c1322489e41fc5786595be64adbf
@@ -70,7 +70,7 @@ node_id: R_kgDOHRfvyQ
 
 Shareable [Renovate](https://docs.renovatebot.com/) configuration presets for Marcus R. Brown's personal GitHub repositories. This is the canonical dependency-update policy source consumed by every `marcusrbrown/*` and `fro-bot/*` repo.
 
-Current state (2026-12-13, `main` at `b8f3feb2`): public, MIT, JavaScript, default branch `main`, not archived, six workflow files. `packageManager` is `pnpm@11.29.0`. Fro Bot is pinned to v0.165.1 (`b0ce46e5`) with `isolate-agent: true` (#1722), run traces sent to a collector (#1750) and a `systematic-config` input from `vars.FRO_BOT_SYSTEMATIC_CONFIG` (#1772). It still declares no `output-mode`.
+Current state (2026-12-29, `main` at `02e0e2a3`): public, MIT, JavaScript, default branch `main`, not archived, six workflow files. `packageManager` is `pnpm@11.29.1`. The latest release is 5.2.17 (2026-11-16). Fro Bot is pinned to v0.173.0 (`e820161e`) with `isolate-agent: true` (#1722), run traces sent to a collector (#1750) and a `systematic-config` input from `vars.FRO_BOT_SYSTEMATIC_CONFIG` (#1772). It still declares no `output-mode`.
 
 ## Repository Basics
 
@@ -355,7 +355,7 @@ Two sequential jobs:
 
 ### `renovate.yaml`
 
-Uses reusable workflow `bfra-me/.github/.github/workflows/renovate.yaml@v4.48.0` (SHA `5a67caee`; was `@v4.16.30` at 2026-06-25, `@v4.16.25` at 2026-06-14, `@v4.16.23` at 2026-06-04, `@v4.16.9` at 2026-05-23). Triggers on issue edits, PR edits, push to non-main branches, manual dispatch, and `workflow_run` after main CI succeeds. Includes `path-filters` scoped to Renovate config files and presets.
+Uses reusable workflow `bfra-me/.github/.github/workflows/renovate.yaml@v4.53.0` (SHA `e1c5ddb6`; was `@v4.16.30` at 2026-06-25, `@v4.16.25` at 2026-06-14, `@v4.16.23` at 2026-06-04, `@v4.16.9` at 2026-05-23). Triggers on issue edits, PR edits, push to non-main branches, manual dispatch, and `workflow_run` after main CI succeeds. Includes `path-filters` scoped to Renovate config files and presets.
 
 ### `codeql-analysis.yaml` — CodeQL security scanning
 
@@ -365,7 +365,7 @@ Uses reusable workflow `bfra-me/.github/.github/workflows/renovate.yaml@v4.48.0`
 
 ## Fro Bot Integration
 
-**Fro Bot workflow present and active** — `fro-bot.yaml` with `fro-bot/agent@v0.165.1` (SHA `b0ce46e5cd54dcdb572da318f34d5806c5244bc9`). The agent pin advanced v0.76.2 → v0.95.0 between 2026-06-25 and 2026-07-26 — ~19 minors in a month, the same rapid Renovate-authored cadence tracking [[fro-bot--agent]] (now a fleet pin leader). Runner action pins moved this cycle: `actions/checkout` v6.0.3 → **v6.1.0** (`d23441a`), `actions/setup-node` v6.4.0 → **v6.5.0** (`2499707`); `pnpm/action-setup` holds at **v6.0.9** (`0ebf471`).
+**Fro Bot workflow present and active** — `fro-bot.yaml` with `fro-bot/agent@v0.173.0` (SHA `e820161ef383fd6284f45358b68fe110a5786023`). The agent pin advanced v0.76.2 → v0.95.0 between 2026-06-25 and 2026-07-26 — ~19 minors in a month, the same rapid Renovate-authored cadence tracking [[fro-bot--agent]] (now a fleet pin leader). Runner action pins moved this cycle: `actions/checkout` v6.0.3 → **v6.1.0** (`d23441a`), `actions/setup-node` v6.4.0 → **v6.5.0** (`2499707`); `pnpm/action-setup` is at **v6.1.1** (`73e4699`).
 
 Trigger surface:
 - Issue comments, PR review comments, discussion comments (mentioning `@fro-bot`)
@@ -402,9 +402,9 @@ Single-issue management: the perpetual `Daily Autohealing Report` issue receives
 
 | Tool | Version / Config |
 | --- | --- |
-| ESLint | 10.16.0 (was 10.5.0), extends `@bfra.me/eslint-config` 0.54.1 |
-| Prettier | 3.10.2 (was 3.8.4 — crossed 3.8 → 3.9), extends `@bfra.me/prettier-config/120-proof` (0.16.14) |
-| lint-staged | 17.7.0 (was 17.0.8 — crossed 17.0 → 17.1) (`*.{js,json,jsx,md,toml,ts,tsx,yml,yaml}`) |
+| ESLint | 10.17.0 (was 10.5.0), extends `@bfra.me/eslint-config` 0.54.1 |
+| Prettier | 3.10.3 (was 3.8.4 — crossed 3.8 → 3.9), extends `@bfra.me/prettier-config/120-proof` (0.16.14) |
+| lint-staged | 17.7.1 (was 17.0.8 — crossed 17.0 → 17.1) (`*.{js,json,jsx,md,toml,ts,tsx,yml,yaml}`) |
 | simple-git-hooks | 2.14.0 (pre-commit runs lint-staged) |
 | semantic-release | 25.0.9 (was 25.0.5) |
 | eslint-config-prettier | 10.2.0 |
