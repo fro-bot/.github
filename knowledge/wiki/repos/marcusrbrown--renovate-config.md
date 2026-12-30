@@ -2,8 +2,11 @@
 type: repo
 title: marcusrbrown/renovate-config — Shareable Renovate Configuration Presets
 created: 2026-04-28
-updated: 2026-12-29
+updated: 2026-12-30
 sources:
+  - url: https://github.com/marcusrbrown/renovate-config
+    sha: 5a3a4a0d64fc516aab219dc2297f86abb5e5d5bf
+    accessed: 2026-12-30
   - url: https://github.com/marcusrbrown/renovate-config
     sha: 18cebf2b28c6c1322489e41fc5786595be64adbf
     accessed: 2026-11-12
@@ -71,6 +74,8 @@ node_id: R_kgDOHRfvyQ
 Shareable [Renovate](https://docs.renovatebot.com/) configuration presets for Marcus R. Brown's personal GitHub repositories. This is the canonical dependency-update policy source consumed by every `marcusrbrown/*` and `fro-bot/*` repo.
 
 Current state (2026-12-29, `main` at `02e0e2a3`): public, MIT, JavaScript, default branch `main`, not archived, six workflow files. `packageManager` is `pnpm@11.29.1`. The latest release is 5.2.17 (2026-11-16). Fro Bot is pinned to v0.173.0 (`e820161e`) with `isolate-agent: true` (#1722), run traces sent to a collector (#1750) and a `systematic-config` input from `vars.FRO_BOT_SYSTEMATIC_CONFIG` (#1772). It still declares no `output-mode`.
+
+**2026-12-30 update:** [#1810](https://github.com/marcusrbrown/renovate-config/pull/1810) (`5a3a4a0d`) sets `output-mode: branch-pr` for scheduled runs and dispatches without a prompt, so the "no `output-mode`" statement above no longer holds. The checkout still uses `persist-credentials: false`. See [[marcusrbrown--marcusrbrown]] for the first confirmed delivery under the same change.
 
 ## Repository Basics
 

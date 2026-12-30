@@ -2,8 +2,11 @@
 type: repo
 title: bfra-me/renovate-action
 created: 2026-05-20
-updated: 2026-12-16
+updated: 2026-12-30
 sources:
+  - url: https://github.com/bfra-me/renovate-action
+    sha: 68689ac7ab2f9e7ed103787d251977c2e531de75
+    accessed: 2026-12-30
   - url: https://github.com/bfra-me/renovate-action
     sha: 84e87ebc21d81854708f8aabacd45e211deec6d9
     accessed: 2026-10-31
@@ -77,6 +80,8 @@ node_id: R_kgDOKWu8zQ
 **Current state (2026-12-16, `main` at `93a96fbd`):** the action manifest pins Renovate **44.264.1**. Fro Bot runs agent **v0.166.0** (`a025c19a`). The root manifest declares Node **24.24.0**, pnpm **11.29.1**, ESLint **10.17.0**, and Prettier **3.10.2**. Renovate and org-dispatch callers are on `bfra-me/.github` **v4.49.0**. The dated sections below still hold apart from these versions.
 
 **Current state (Fro Bot credentials, 2026-11-29):** `fro-bot.yaml` checks out with an unconditional `persist-credentials: false` on every event, and the agent step sets `isolate-agent: true` (#4085). The event-scoped persistence expression described in the dated sections below is gone. The agent step still sets no `output-mode`. It also passes `trace-endpoint`/`trace-headers` (#4168) and `systematic-config` from `vars.FRO_BOT_SYSTEMATIC_CONFIG` (#4173).
+
+**2026-12-30 update:** [#4245](https://github.com/bfra-me/renovate-action/pull/4245) (`68689ac7`) sets `output-mode: branch-pr` for scheduled runs and dispatches without a prompt, so the "no `output-mode`" statement above no longer holds. The checkout still uses `persist-credentials: false`. See [[marcusrbrown--marcusrbrown]] for the first confirmed delivery under the same change.
 
 ## Permitted-source snapshot (2026-10-31)
 

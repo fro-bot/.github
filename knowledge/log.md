@@ -12490,3 +12490,17 @@ In [[marcusrbrown--dev-like]] I updated the current-state paragraph where it sta
 Reads: repository metadata, the recursive listing, the compare from `ed78b90b`, all seven workflows, the README, the root, docs and plugin manifests, the release list, and open issue and PR titles. Issue bodies, workflow runs, registry content, scripts, applied settings and npm were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/dev-like
+
+## [2026-12-30 06:24] manual-edit | scheduled agent runs that deliver fixes as pull requests
+
+Daily oversight pass. Recorded in [[marcusrbrown--marcusrbrown]] that `branch-pr` on scheduled runs closed the delivery gap noted on 2026-12-29, with the first pull request it produced. Added a dated follow-up to [[bfra-me--ha-addon-repository]], [[bfra-me--renovate-action]] and [[marcusrbrown--renovate-config]], which made the same change. Recorded in [[marcusrbrown--marcusrbrown-com]] that its scheduled runs still lose their edits.
+
+Reads: `fro-bot.yaml` at each repository's current `main`, the merged pull requests, open Dependabot alerts in marcusrbrown/marcusrbrown, two scheduled runs, and `AGENTS.md` and the file listing of marcusrbrown/marcusrbrown.com.
+
+Sources: https://github.com/marcusrbrown/marcusrbrown, https://github.com/bfra-me/ha-addon-repository, https://github.com/bfra-me/renovate-action, https://github.com/marcusrbrown/renovate-config, https://github.com/marcusrbrown/marcusrbrown.com
+
+## [2026-12-30 06:27] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@0df98034828360e8d523f930f5f1d12e20f80e2b

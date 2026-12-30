@@ -2,9 +2,12 @@
 type: repo
 title: marcusrbrown/marcusrbrown
 created: 2026-04-18
-updated: 2026-12-29
+updated: 2026-12-30
 node_id: MDEwOlJlcG9zaXRvcnkzMTk5Mjg2NjE=
 sources:
+  - url: https://github.com/marcusrbrown/marcusrbrown
+    sha: b14de853215f63b91df627dffa965d0beb8eff38
+    accessed: 2026-12-30
   - url: https://github.com/marcusrbrown/marcusrbrown
     sha: 670846c726502a0dc8854c898c8fc496fb94b5fb
     accessed: 2026-12-29
@@ -434,6 +437,15 @@ This pin is a single point of failure for dependency automation, and it failed o
 | `jiti`                  | 2.6.1    | TypeScript config loader            |
 
 ## Fro Bot Integration
+
+### 2026-12-30 update: scheduled fixes now arrive as pull requests
+
+This closes the delivery gap described in the 2026-12-29 entry below.
+
+- **Change:** [#1448](https://github.com/marcusrbrown/marcusrbrown/pull/1448) (`63ced5f7`) sets `output-mode: branch-pr` for the fixing runs and leaves the others on `auto`. The checkout still uses `persist-credentials: false`.
+- **Proof of delivery:** the next scheduled run, [52679481030](https://github.com/marcusrbrown/marcusrbrown/actions/runs/52679481030), started at 04:30 UTC on that commit. Three minutes later `fro-bot` opened [#1449](https://github.com/marcusrbrown/marcusrbrown/pull/1449) with the `cross-spawn` and `markdown-it` overrides that earlier runs had lost. It merged at 04:42 UTC (`b14de853`), and no critical or high Dependabot alert was open afterwards.
+- **Same change elsewhere on 2026-12-30:** [[bfra-me--ha-addon-repository]] (#621), [[bfra-me--renovate-action]] (#4245), [[marcusrbrown--renovate-config]] (#1810), [[marcusrbrown--dotfiles]] (#3559) and [[bfra-me--github]] (#3055). When this was written, no scheduled run in those repositories had been checked for a resulting pull request.
+- **Still open:** [[marcusrbrown--marcusrbrown-com]] keeps `auto` on its scheduled runs.
 
 ### 2026-12-29 update: the delivery gap now holds back a security fix
 
