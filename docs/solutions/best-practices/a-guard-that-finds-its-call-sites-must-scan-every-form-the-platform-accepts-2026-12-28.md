@@ -24,8 +24,10 @@ tags:
 
 ## Context
 
-`actions/checkout` leaves the job's token in the local git config unless `persist-credentials` is
-`false`. PR [#4597](https://github.com/fro-bot/.github/pull/4597) added the setting to the 33 of 65
+By default, `actions/checkout` sets up git with the checkout token, so later steps can use it and
+read it. The token is the job's `GITHUB_TOKEN` unless `token:` is set. Since v6, it is stored in a
+file under `$RUNNER_TEMP` that the local git config includes. `persist-credentials: false` turns
+this off. PR [#4597](https://github.com/fro-bot/.github/pull/4597) added the setting to the 33 of 65
 workflow checkouts that lacked it. Its two reviews found three gaps around the change:
 
 - `scripts/merge-data-workflow.test.ts` checked the refs of the two `main` checkouts in
@@ -44,8 +46,9 @@ workflow there is a `.yaml` file and all 65 checkouts set `persist-credentials: 
 ## Guidance
 
 1. **Find the call sites; do not list them by hand.** Parse every workflow, collect each step that
-   uses the action, and report the ones without the override. A new checkout is then covered without
-   an edit to the test.
+   uses the action, and report the ones without the override. A new checkout in a scanned workflow
+   is then covered without an edit to the test. A checkout inside a composite action under
+   `.github/actions/` needs its own scan.
 2. **Match discovery to the platform, not to the files you have.** For workflows, accept both `.yml`
    and `.yaml`. `scripts/data-write-token-guard.test.ts:40` already does.
 3. **Fail on an empty scan.** The guard asserts that it found at least one checkout. That catches a

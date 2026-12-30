@@ -24,14 +24,15 @@ tags:
 
 ## Context
 
-PR [#4372](https://github.com/fro-bot/.github/pull/4372) recorded a 14-day count of knowledge-tool
-use. The tools were called in 89 of 157 counted agent jobs (56.7%), above the 1-in-10 line for
-keeping them. The per-job split differed: 88 of 125 pull request reviews, 0 of 15 Remediate jobs and
-1 of 15 Observe jobs. The PR kept the tools and removed the search duties from the Remediate and
-Observe prompts.
+PR [#4372](https://github.com/fro-bot/.github/pull/4372) recorded the planned 14-day count of
+knowledge-tool use. It was taken after 13.3 days, and the record says the rest could not change the
+result. The tools were called in 89 of 157 counted agent jobs (56.7%), above the 1-in-10 line for
+keeping them. The split by job kind differed: 88 of 125 pull request reviews, 0 of 2 issue jobs,
+0 of 15 Remediate jobs and 1 of 15 Observe jobs. No comment job counted. The PR kept the tools and
+removed the search duties from the Remediate and Observe prompts.
 
 The [first review](https://github.com/fro-bot/.github/pull/4372#pullrequestreview-6095333086) found
-two places where the text did not match the count:
+two places where the text did not match the count or the counting rule:
 
 - The README said the daily passes never called the tools. Observe had, in one job.
 - Rule R10 of the requirements classes both a missing call log and a skipped agent step as unknown.
@@ -46,8 +47,9 @@ Neither changed the result. Commit `068e4462` corrected both, and the
 1. **Quote numerator and denominator per group wherever the decision is explained.** The README now
    says "Remediate called them in 0 of 15 counted jobs and Observe in 1 of 15". Do not round a low
    count down to "never".
-2. **Read the split before acting on the total.** Here the total kept the tools, and the split
-   removed two duties.
+2. **Read the split before acting on the total.** Here the total kept the tools. The operator
+   removed the two duties after looking at the split and at two Remediate fix runs, neither of
+   which made a call.
 3. **Give every excluded category its own count, in the terms of the measurement rule.** A reader
    should be able to go from the rule to the figure without guessing where a group went.
 4. **Say whether the exclusions change the result.** The record states that the verdict stands
@@ -71,7 +73,7 @@ the outcome of such a count.
 | Before review | After review |
 | --- | --- |
 | "found those passes never did" | "found Remediate called them in 0 of 15 counted jobs and Observe in 1 of 15" |
-| 4 unknown, with 101 skipped runs listed apart | Two groups outside the denominator under R10: 4 jobs with a missing call log, 101 runs with a skipped agent step |
+| 4 unknown, with 101 skipped runs listed apart | Two groups outside the denominator under R10: 4 jobs with a missing call log, 101 comment runs with a skipped agent step |
 
 The tests pin both sides of the removal. `scripts/fro-bot-workflow-wiki-handoff.test.ts` checks that
 only the pull request, issue and comment job carries the solutions duty.
