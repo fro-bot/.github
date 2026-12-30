@@ -44,14 +44,12 @@ const gateway = {
   issue: 'fro-bot/.github#3512',
   project: {owner: 'fro-bot', number: 1, gateField: 'gateway Unit Gate'},
   operator: {id: 831617, login: 'marcusrbrown'},
-  evidence: 'gateway',
 }
 const plugins = {
   key: 'opencode-v2',
   issue: 'fro-bot/.github#4200',
   project: {owner: 'marcusrbrown', number: 9, gateField: 'Gate'},
   operator: {id: 5, login: 'someone'},
-  evidence: 'none',
 }
 
 /** A `gh` that answers `gh api` from a config file (or fails) and logs everything else to the stub trace. */

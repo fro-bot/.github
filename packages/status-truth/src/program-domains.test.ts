@@ -766,7 +766,6 @@ function entry(overrides: Record<string, unknown> = {}): Record<string, unknown>
     issue: 'fro-bot/.github#3512',
     project: {owner: 'fro-bot', number: 1, gateField: 'gateway Unit Gate'},
     operator: {id: 831617, login: 'marcusrbrown'},
-    evidence: 'gateway',
     ...overrides,
   }
 }

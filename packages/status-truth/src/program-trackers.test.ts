@@ -24,7 +24,6 @@ function validEntry(overrides: Record<string, unknown> = {}): Record<string, unk
     issue: 'fro-bot/.github#3512',
     project: {owner: 'fro-bot', number: 1, gateField: 'gateway Unit Gate'},
     operator: {id: 831617, login: 'marcusrbrown'},
-    evidence: 'gateway',
     ...overrides,
   }
 }
@@ -49,7 +48,6 @@ describe('parseProgramTrackers: a valid file', () => {
           issue: 'fro-bot/.github#3512',
           project: {owner: 'fro-bot', number: 1, gateField: 'gateway Unit Gate'},
           operator: {id: 831617, login: 'marcusrbrown'},
-          evidence: 'gateway',
         },
       ],
     })
@@ -68,15 +66,12 @@ describe('parseProgramTrackers: a valid file', () => {
     expect('repos' in entryOf()).toBe(false)
   })
 
-  it('accepts the evidence kind none and several programs', () => {
+  it('accepts several programs', () => {
     const config = parseProgramTrackers(
-      configText(validEntry(), validEntry({key: 'opencode-v2', issue: 'fro-bot/.github#4200', evidence: 'none'})),
+      configText(validEntry(), validEntry({key: 'opencode-v2', issue: 'fro-bot/.github#4200'})),
     )
 
-    expect(config.programs.map(program => [program.key, program.evidence])).toEqual([
-      ['gateway', 'gateway'],
-      ['opencode-v2', 'none'],
-    ])
+    expect(config.programs.map(program => program.key)).toEqual(['gateway', 'opencode-v2'])
   })
 
   it('keeps the domain when an entry names one', () => {
@@ -98,7 +93,7 @@ describe('parseProgramTrackers: a valid file', () => {
   it('drops fields it does not read', () => {
     const entry = entryOf({extra: 'x', project: {owner: 'fro-bot', number: 1, gateField: 'G', more: 1}})
 
-    expect(Object.keys(entry).sort()).toEqual(['evidence', 'issue', 'key', 'operator', 'project'])
+    expect(Object.keys(entry).sort()).toEqual(['issue', 'key', 'operator', 'project'])
     expect(Object.keys(entry.project).sort()).toEqual(['gateField', 'number', 'owner'])
   })
 })
@@ -276,18 +271,6 @@ describe('parseProgramTrackers: rejects with a fixed message', () => {
   ])('an operator login that is %s', (_name, login) => {
     expect(() => parseProgramTrackers(configText(validEntry({operator: {id: 1, login}})))).toThrow(
       new Error('programs[0].operator.login is invalid'),
-    )
-  })
-
-  it.each([
-    ['missing', undefined],
-    ['an unknown kind', 'both'],
-    ['uppercase', 'Gateway'],
-    ['a number', 1],
-    ['null', null],
-  ])('evidence that is %s', (_name, evidence) => {
-    expect(() => parseProgramTrackers(configText(validEntry({evidence})))).toThrow(
-      new Error('programs[0].evidence is invalid'),
     )
   })
 
@@ -590,9 +573,7 @@ describe('selectProgram and issueRef', () => {
   // A function, not a constant: a describe-scope call into the module runs at collection, which Stryker
   // counts as static coverage, so every mutant that call reaches would run the whole suite.
   const config = () =>
-    parseProgramTrackers(
-      configText(validEntry(), validEntry({key: 'opencode-v2', issue: 'marcusrbrown/plugins#42', evidence: 'none'})),
-    )
+    parseProgramTrackers(configText(validEntry(), validEntry({key: 'opencode-v2', issue: 'marcusrbrown/plugins#42'})))
 
   it('selects the entry with the key', () => {
     expect(selectProgram(config(), 'opencode-v2').issue).toBe('marcusrbrown/plugins#42')

@@ -10,9 +10,6 @@
 
 import {readFileSync} from 'node:fs'
 
-/** What a program's tracker reads as external evidence: #3512's releases, deploys and health, or none. */
-export type EvidenceKind = 'gateway' | 'none'
-
 /** A repo the operator confirmed for the program, by name and GraphQL node ID. */
 export interface ConfirmedRepo {
   readonly nameWithOwner: string
@@ -26,7 +23,6 @@ export interface ProgramEntry {
   readonly issue: string
   readonly project: {readonly owner: string; readonly number: number; readonly gateField: string}
   readonly operator: {readonly id: number; readonly login: string}
-  readonly evidence: EvidenceKind
   readonly repos?: readonly ConfirmedRepo[]
   /** The key of the domain in `program-domains.json` this program runs in; the file's checks live there. */
   readonly domain?: string
@@ -62,10 +58,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isPositiveSafeInteger(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) > 0
-}
-
-function isEvidenceKind(value: unknown): value is EvidenceKind {
-  return value === 'gateway' || value === 'none'
 }
 
 function matches(pattern: RegExp, value: unknown): value is string {
@@ -125,7 +117,7 @@ function parseEntry(raw: unknown, index: number): ProgramEntry {
   const at = `programs[${index}]`
   if (!isRecord(raw)) throw new Error(`${at} must be an object`)
 
-  const {key, issue, project, operator, evidence, repos, domain, part0, standard} = raw
+  const {key, issue, project, operator, repos, domain, part0, standard} = raw
   if (!matches(/^[a-z0-9][a-z0-9-]*$/, key)) throw new Error(`${at}.key is invalid`)
   if (!matches(/^[\w.-]+\/[\w.-]+#[1-9]\d*$/, issue)) throw new Error(`${at}.issue is invalid`)
 
@@ -140,7 +132,6 @@ function parseEntry(raw: unknown, index: number): ProgramEntry {
   if (!isPositiveSafeInteger(operator.id)) throw new Error(`${at}.operator.id is invalid`)
   if (!matches(/^[a-z0-9-]+$/i, operator.login)) throw new Error(`${at}.operator.login is invalid`)
 
-  if (!isEvidenceKind(evidence)) throw new Error(`${at}.evidence is invalid`)
   if (domain !== undefined && !matches(/^[a-z0-9][a-z0-9-]*$/, domain)) throw new Error(`${at}.domain is invalid`)
 
   const base = {
@@ -148,7 +139,6 @@ function parseEntry(raw: unknown, index: number): ProgramEntry {
     issue,
     project: {owner: project.owner, number: project.number, gateField: project.gateField},
     operator: {id: operator.id, login: operator.login},
-    evidence,
   }
   const confirmed = repos === undefined ? undefined : parseRepos(repos, `${at}.repos`)
   const withRepos = confirmed === undefined ? base : {...base, repos: confirmed}
