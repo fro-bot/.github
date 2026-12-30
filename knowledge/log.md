@@ -12504,3 +12504,19 @@ Sources: https://github.com/marcusrbrown/marcusrbrown, https://github.com/bfra-m
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@0df98034828360e8d523f930f5f1d12e20f80e2b
+
+## [2026-12-30 12:55] ingest | repo:marcusrbrown/esphome.life
+
+Surveyed marcusrbrown/esphome.life and updated the control-plane wiki.
+
+Surveyed marcusrbrown/esphome.life and updated the control-plane wiki.
+
+Repeat survey. `main` moved `c6dfa2af` → `03bce3c8` (5 commits, #450–#454, all by `mrbro-bot[bot]`: four `bfra-me/.github` bumps and one Prettier bump). No material change: default branch `main`, public, not archived, no license, and the same three workflows, with `ci.yaml` unchanged. Renovate is set up. There is still no Fro Bot workflow; the page already says so and names the follow-up draft PR, so nothing was added.
+
+In [[marcusrbrown--esphome-life]] I updated current-state values where they stand: SHA, last push, `bfra-me/.github` v4.49.0 → v4.53.0 and Prettier 3.10.2 → 3.10.3. I also corrected two CI pins in the pipeline description that were stale before this window: `esphome/build-action` v7.4.0 and `github-pages-deploy-action` v4.9.0. Bumped `updated`. No `sources` entry was added and dated sections are unchanged. No topic, entity or comparison page changed.
+
+Three recorded findings still hold at HEAD: `update-repo-settings.yaml` calls the upstream `renovate.yaml`, `publish` reads `esphome-version` from a job that declares no outputs, and ESPHome is pinned at 2025.12.7 in CI and the devcontainer.
+
+Reads: repository metadata, the recursive listing, recent commits, the compare from `c6dfa2af`, all three workflows, `.devcontainer.json` and `docs/readme.md`. `.github/renovate.json5` was read as a compare patch only. Device YAML, static-site content, `settings.yml`, issues, PRs, the Dependency Dashboard, workflow runs and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/esphome.life
