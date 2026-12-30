@@ -239,9 +239,7 @@ function extractCrossRepoNumbers(text: string): Set<string> {
  *
  * Cross-repo references: if a number appears in an owner/repo#N context
  * anywhere in the text, bare #N claims for pr-state/issue-state are skipped
- * to prevent misresolution as current-repo references. rollout-tracker-status
- * is exempt: its grammar ("rollout tracker #N is <state>") is unambiguous and
- * resolves via the rollout board snapshot, which is cross-repo-aware.
+ * to prevent misresolution as current-repo references.
  */
 export function extractStatusTruthClaimsFromText(params: {path: string; text: string}): StatusTruthClaim[] {
   const {path, text} = params
@@ -266,7 +264,7 @@ export function extractStatusTruthClaimsFromText(params: {path: string; text: st
       let sourceRef: string
       let claimedState: string
 
-      if (def.kind === 'pr-state' || def.kind === 'issue-state' || def.kind === 'rollout-tracker-status') {
+      if (def.kind === 'pr-state' || def.kind === 'issue-state') {
         // Groups: [number, state]
         const number = match[1]
         const state = match[2]
@@ -274,9 +272,7 @@ export function extractStatusTruthClaimsFromText(params: {path: string; text: st
         // Skip if this number appears in a cross-repo reference in the same text.
         // This prevents "fro-bot/agent#1033 PR #1033 is open" from producing
         // a bare #1033 that the resolver would treat as a current-repo reference.
-        // rollout-tracker-status is exempt: its grammar is unambiguous and its
-        // resolver is cross-repo-aware via the rollout board snapshot.
-        if (def.kind !== 'rollout-tracker-status' && crossRepoNumbers.has(number)) continue
+        if (crossRepoNumbers.has(number)) continue
         sourceRef = `#${number}`
         claimedState = state.toLowerCase()
       } else if (def.kind === 'release-tag-state') {
@@ -401,7 +397,6 @@ export const DEFAULT_ENABLED_KINDS: readonly ClaimKind[] = [
   'issue-state',
   'release-tag-state',
   'plan-status',
-  'rollout-tracker-status',
 ]
 
 /**

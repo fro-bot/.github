@@ -46,34 +46,11 @@ function buildProposedCorrection(claim: StatusTruthClaim, liveState: string): st
 }
 
 /**
- * Check whether all required sub-resolvers for a compound claim are resolved.
- *
- * Returns true only when every required sub-resolver kind has a `resolved` result
- * in the provided subResolverResults map. Missing or non-resolved sub-resolvers
- * cause the compound claim to be treated as unresolved.
- */
-function compoundSubResolversAllResolved(
-  kind: ClaimKind,
-  subResolverResults: Readonly<Record<string, ResolverResult>> | undefined,
-): boolean {
-  const def = CLAIM_KIND_DEFINITIONS.find(d => d.kind === kind)
-  if (!def?.subResolvers || def.subResolvers.length === 0) return true
-  if (!subResolverResults) return false
-
-  for (const subKind of def.subResolvers) {
-    const subResult = subResolverResults[subKind]
-    if (!subResult || subResult.status !== 'resolved') return false
-  }
-  return true
-}
-
-/**
  * Classify a single claim against its resolver result.
  *
  * Source precedence rules:
  * - Private/unknown identity → unsafe (identity-bearing fields not emitted)
  * - Resolver unavailable → unresolved
- * - Compound: any required sub-resolver not resolved → unresolved
  * - Live state matches claimed state → current
  * - Live state differs from claimed state → drifted
  *
@@ -102,13 +79,8 @@ function classifyClaim(
     return {verdict: 'unresolved', proposalEligible: false}
   }
 
-  const {state: liveState, subResolverResults, resolvedKind} = result
+  const {state: liveState, resolvedKind} = result
   const effectiveKind = resolvedKind ?? claim.kind
-
-  const def = CLAIM_KIND_DEFINITIONS.find(d => d.kind === effectiveKind)
-  if (def?.resolverType === 'compound' && !compoundSubResolversAllResolved(effectiveKind, subResolverResults)) {
-    return {verdict: 'unresolved', proposalEligible: false}
-  }
 
   if (liveState === claim.claimedState) {
     return {verdict: 'current', proposalEligible: false, liveState, effectiveKind}
@@ -118,8 +90,8 @@ function classifyClaim(
   return {verdict: 'drifted', proposalEligible: true, proposedCorrection, liveState, effectiveKind}
 }
 
-/** Resolver type processing order: file-parse → api → compound. */
-const RESOLVER_ORDER: Record<ResolverType, number> = {'file-parse': 0, api: 1, compound: 2}
+/** Resolver type processing order: file-parse → api. */
+const RESOLVER_ORDER: Record<ResolverType, number> = {'file-parse': 0, api: 1}
 
 function resolverTypeForKind(kind: ClaimKind): ResolverType {
   return CLAIM_KIND_DEFINITIONS.find(d => d.kind === kind)?.resolverType ?? 'api'

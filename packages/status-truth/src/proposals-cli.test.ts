@@ -46,7 +46,7 @@ describe('the config', () => {
   })
 })
 
-describe('the preconditions (status-truth.yaml:249: a failed step, with the summary step running if: always())', () => {
+describe('the preconditions (status-truth.yaml: a failed step, with the summary step running if: always())', () => {
   it.each([[undefined], ['']])('STATUS_TRUTH_REPORT_PATH=%j is an error before anything is read', async value => {
     const run = io()
     await expect(runOpen({STATUS_TRUTH_REPORT_PATH: value, STATUS_TRUTH_DRY_RUN: 'true'}, run.sinks)).rejects.toThrow(

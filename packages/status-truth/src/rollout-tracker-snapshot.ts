@@ -70,7 +70,7 @@ export interface ProjectItem {
 }
 
 /** A normalized snapshot item — excludes volatile prose fields. */
-export interface SnapshotItem {
+interface SnapshotItem {
   content_number: number
   content_repo: string
   status: string | null

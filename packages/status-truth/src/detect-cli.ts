@@ -31,7 +31,6 @@ import {
   type DetectOctokitClient,
 } from './detect-live-state.ts'
 import {scanPlanConsistencyFindings} from './detect-plan-consistency.ts'
-import {loadRolloutSnapshot} from './detect-rollout.ts'
 import {
   buildStatusTruthReport,
   selectDetectFailureClass,
@@ -83,7 +82,6 @@ export function buildDetectOctokitOptions(token: string): {
  *   without it, all API claims are classified as unavailable/unresolved)
  * - GITHUB_REPOSITORY: owner/repo for current-repo resolution (optional;
  *   defaults to 'fro-bot/.github')
- * - STATUS_TRUTH_ROLLOUT_SNAPSHOT_PATH: the rollout snapshot written by the pre-detect step (optional)
  *
  * Behavior:
  * - Scans public docs paths (README.md, SECURITY.md, docs/**, knowledge/**,
@@ -152,12 +150,6 @@ export async function runDetect(env: Env, io: DetectIo): Promise<void> {
     let issueScanErrors = 0
     let issueClaims: StatusTruthClaim[] = []
 
-    // Load rollout snapshot (best-effort; absence/failure → null, not a hard error).
-    // The snapshot path is exported by the pre-detect workflow step via env var.
-    // If absent or malformed, rollout-tracker claims remain unresolved (no fake drift).
-    const snapshotPath = env.STATUS_TRUTH_ROLLOUT_SNAPSHOT_PATH
-    const snapshot = await loadRolloutSnapshot({snapshotPath, fileReader})
-
     let resolverResults: Record<string, ResolverResult>
 
     if (token !== undefined && token !== '') {
@@ -182,10 +174,10 @@ export async function runDetect(env: Env, io: DetectIo): Promise<void> {
       issueScanErrors = issueResult.scanErrors
 
       // Resolve all claims (file + issue) against live state.
-      // resolveAllClaims handles file-parse (plan-status) via fileReader, API-backed
-      // claims via octokit, and compound claims via snapshot. No pre-pass needed.
+      // resolveAllClaims handles file-parse (plan-status) via fileReader and API-backed
+      // claims via octokit. No pre-pass needed.
       const allClaims = [...fileClaims, ...issueClaims]
-      const resolved = await resolveAllClaims({claims: allClaims, octokit, owner, repo, fileReader, snapshot})
+      const resolved = await resolveAllClaims({claims: allClaims, octokit, owner, repo, fileReader})
       resolverResults = resolved.resolverResults
       resolveErrors = resolved.resolveErrors
     } else {

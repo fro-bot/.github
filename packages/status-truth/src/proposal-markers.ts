@@ -36,7 +36,6 @@ const KNOWN_CLAIM_KINDS: ReadonlySet<string> = new Set<string>([
   'issue-state',
   'release-tag-state',
   'plan-status',
-  'rollout-tracker-status',
   'plan-consistency',
 ])
 

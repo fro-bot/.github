@@ -4,9 +4,9 @@
  * default dependencies. Nothing is mocked inside the CLI, so a broken shim, runner config, env wiring or output
  * path fails here.
  *
- * `gateway-rollout-tracker.yaml` reads five fields of the snapshot result and `status-truth.yaml` pipes it to
- * `jq -e '.snapshot'`, so a result cut short by an early `process.exit` or a renamed field reads as a failed
- * step, or as a missing field with no error. The tests pin every field a workflow reads.
+ * `gateway-rollout-tracker.yaml` reads five fields of the snapshot result, so a result cut short by an early
+ * `process.exit` or a renamed field reads as a failed step, or as a missing field with no error. The tests pin
+ * every field a workflow reads.
  */
 
 import {Buffer} from 'node:buffer'
@@ -135,7 +135,7 @@ const item = (number: number) => ({
   gate: 'open',
 })
 
-describe('rollout-tracker-snapshot (bun; gateway-rollout-tracker.yaml and status-truth.yaml: no argv)', () => {
+describe('rollout-tracker-snapshot (bun; gateway-rollout-tracker.yaml: no argv)', () => {
   it('prints one JSON line with the five fields the preflight job reads and exits 0', async () => {
     const result = await run('rollout-tracker-snapshot', {env: snapshotEnv([item(1)])})
     expect(result.exitCode).toBe(0)
@@ -152,7 +152,7 @@ describe('rollout-tracker-snapshot (bun; gateway-rollout-tracker.yaml and status
     expect(parsed.pending_mention_ids).toEqual([])
     expect(String(parsed.marker).startsWith('<!-- gateway-rollout-tracker:')).toBe(true)
     expect(parsed.marker_comment_id).toBeNull()
-    // `.snapshot` then `.items | length`: the shape status-truth.yaml pipes to jq.
+    // The snapshot in the result lists the items.
     expect((parsed.snapshot as {items: unknown[]}).items).toHaveLength(1)
   })
 
@@ -303,32 +303,6 @@ describe('status-truth-detect (bun, status-truth.yaml: no argv)', () => {
     expect(kinds).toContain('plan-consistency:drifted')
     expect(kinds).toContain('plan-status:drifted')
     expect(kinds).toContain('pr-state:unresolved')
-  })
-
-  it('reads the rollout snapshot named by STATUS_TRUTH_ROLLOUT_SNAPSHOT_PATH for rollout-tracker claims', async () => {
-    const cwd = checkout({
-      'README.md': 'rollout tracker #3512 is open\n',
-      'snapshot.json': JSON.stringify({
-        items: [{content_number: 3512, content_repo: 'fro-bot/.github', issue_state: 'closed', issue_labels: []}],
-      }),
-    })
-    const result = await runFake('status-truth-detect', [route('GET', `${CONTROL}/issues`, {b: []})], {
-      cwd,
-      env: detectEnv(root, {
-        GITHUB_TOKEN: 'tok-read',
-        STATUS_TRUTH_REPORT_PATH: join(cwd, 'report.json'),
-        STATUS_TRUTH_ROLLOUT_SNAPSHOT_PATH: join(cwd, 'snapshot.json'),
-      }),
-    })
-
-    expect(result.exitCode).toBe(0)
-    const findings = readJson(join(cwd, 'report.json')).findings as {
-      kind: string
-      verdict: string
-      liveState?: string
-    }[]
-    expect(findings).toHaveLength(1)
-    expect(findings[0]).toMatchObject({kind: 'rollout-tracker-status', verdict: 'drifted', liveState: 'closed'})
   })
 
   it('still writes the report, with an execution-failure status, when the issue list fails', async () => {
@@ -526,7 +500,7 @@ const LISTS: readonly FakeRoute[] = [
   route('GET', `${CONTROL}/issues`, {q: 'state=closed', b: EXISTING_CLOSED}),
 ]
 
-/** Every `jq` path of the "Write open summary" step (`status-truth.yaml:266-315`). */
+/** Every `jq` path of the "Write open summary" step (`status-truth.yaml`). */
 const OPEN_COUNT_KEYS = ['opened', 'updated', 'reopened', 'closed', 'suppressed', 'failed'] as const
 const OPEN_PLANNED_KEYS = [
   'sameRunDeduplicated',
@@ -852,7 +826,7 @@ const OPEN_PATH: readonly FakeRoute[] = [
 const ARMED_ENV = {STATUS_TRUTH_PRS_ENABLED: 'true', STATUS_TRUTH_PRS_DISPATCH_INPUT: 'true'}
 const TOKENS = {GITHUB_TOKEN: 'tok-write', STATUS_TRUTH_FETCH_TOKEN: 'tok-fetch'}
 
-/** Every `jq` path of the "Write PR execution summary" step (`status-truth.yaml:448-468`). */
+/** Every `jq` path of the "Write PR execution summary" step (`status-truth.yaml`). */
 const PLANNED_KEYS = [
   'prActionsPlanned',
   'downgradedToProposalOnly',

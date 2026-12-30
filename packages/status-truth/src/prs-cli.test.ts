@@ -26,7 +26,7 @@ describe('the config', () => {
   })
 })
 
-describe('a disarmed run (status-truth.yaml:431 with the dispatch input false)', () => {
+describe('a disarmed run (status-truth.yaml with the dispatch input false)', () => {
   it('prints the counts-only result on stdout, exits 0 and reads no report', async () => {
     const result = await runCli(statusTruthPrsCli(), {
       argv: [],

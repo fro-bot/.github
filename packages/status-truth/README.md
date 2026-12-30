@@ -1,6 +1,6 @@
 # `@fro-bot/status-truth`
 
-The status-truth maintenance loop and the rollout tracker preflight of the Fro Bot control plane. The loop is three steps that `status-truth.yaml` runs in order: `status-truth-detect` scans the public docs and the issues of this repository for claims about pull requests, issues, releases, plans and the rollout tracker, resolves them against live state and writes a sanitized report; `status-truth-proposals` turns that report into proposal issues; `status-truth-prs` opens bounded correction PRs for the claim kinds that have graduated. `rollout-tracker-snapshot` is the preflight of `gateway-rollout-tracker.yaml`, and `status-truth.yaml` pipes it to `jq` for the rollout-tracker claims.
+The status-truth maintenance loop and the rollout tracker preflight of the Fro Bot control plane. The loop is three steps that `status-truth.yaml` runs in order: `status-truth-detect` scans the public docs and the issues of this repository for claims about pull requests, issues, releases and plans, resolves them against live state and writes a sanitized report; `status-truth-proposals` turns that report into proposal issues; `status-truth-prs` opens bounded correction PRs for the claim kinds that have graduated. `rollout-tracker-snapshot` is the preflight of `gateway-rollout-tracker.yaml`.
 
 It depends on `@fro-bot/core` (the Octokit client factory with its no-op logger, the guards, and the goke runner for the four CLI modules), `@fro-bot/privacy` (the public-output gate and the private-token and redacted-ID loaders) and `@fro.bot/wiki-write-core` (the frontmatter splitter that `detect-plan-consistency` reads a plan's block through, and the reader its corrector checks the block with). The package is private and exports `.ts` source with no build step.
 
@@ -12,10 +12,9 @@ Each CLI keeps a `scripts/<name>.ts` entrypoint of six lines: `main` from the pa
 
 | Subpath | Exports | Notes |
 | --- | --- | --- |
-| `@fro-bot/status-truth/report-model` | The claim, finding and report types, `CLAIM_KIND_DEFINITIONS`, `KNOWN_SCHEMA_VERSION`, `KNOWN_FINGERPRINT_VERSION`, `normalizeClaimText`, `computeClaimFingerprint`, `buildStatusTruthReport`, `selectDetectFailureClass`, `isKnownReportVersion`, `validateStatusTruthArtifact` | Shared by detect, proposals and prs. Imports only the snapshot types. |
+| `@fro-bot/status-truth/report-model` | The claim, finding and report types, `CLAIM_KIND_DEFINITIONS`, `KNOWN_SCHEMA_VERSION`, `KNOWN_FINGERPRINT_VERSION`, `normalizeClaimText`, `computeClaimFingerprint`, `buildStatusTruthReport`, `selectDetectFailureClass`, `isKnownReportVersion`, `validateStatusTruthArtifact` | Shared by detect, proposals and prs. Imports nothing from the package. |
 | `@fro-bot/status-truth/detect-classify` | `detectStatusTruthClaims`, `classifyClaim`, `buildProposedCorrection` | Pure verdicts. Imports only `report-model`. |
 | `@fro-bot/status-truth/detect-extract` | `SCAN_GLOB_PATTERNS`, `extractStatusTruthClaimsFromText`, `scanStatusTruthClaims`, `scanIssueStatusTruthClaims`, `isStatusTruthProposalIssue`, the linear matchers (`matchCrossRepoRefs`, `matchCrossRepoPrIssueClaims`, `matchCrossRepoReleaseClaims`, `matchPlanStatusClaims`) and the lister and reader types | Claim extraction and the scans. |
-| `@fro-bot/status-truth/detect-rollout` | `resolveRolloutTrackerClaim`, `isValidSnapshotItem`, `loadRolloutSnapshot` | Depends on the snapshot types and never on `detect-live-state`. |
 | `@fro-bot/status-truth/detect-live-state` | `DetectOctokitClient`, `listCurrentRepoIssues`, `listCurrentRepoIssueComments`, `proveRepoPublic`, `resolveClaimLiveState`, `resolveFileParseClaims`, `resolveAllClaims` | Read-only resolution against the current repository. |
 | `@fro-bot/status-truth/detect-plan-consistency` | `resolvePlanStatusClaim`, `parsePlanUnitCheckboxes`, `buildPlanConsistencyClaim`, `resolvePlanConsistencyVerdict`, `correctPlanConsistencyStatusLine`, `reverifyPlanConsistencyCorrection`, `scanPlanConsistencyFindings` | The plan-status detector accepts only `complete`. `status-truth-prs` writes with the corrector. |
 | `@fro-bot/status-truth/detect-cli` | `runDetect`, `buildDetectOctokitOptions`, `statusTruthDetectCli`, `main` | The production composition and the goke CLI. |
@@ -43,7 +42,7 @@ Each command declares `readOnly`, a static capability: `true` unless the command
 | `status-truth-detect` | `status-truth.yaml`: no argv | Bun | `true` | The report file, uploaded `if: always()`, and the summary keys `.status .scan_complete .counts.{total,current,drifted,unresolved,unsafe,proposal_eligible}`; a counts-only line on stdout. A missing `STATUS_TRUTH_REPORT_PATH`, a malformed `GITHUB_REPOSITORY` and an unwritable report print one message and exit 1. |
 | `status-truth-proposals` | `status-truth.yaml`: no argv, job `if: always()` | Bun | `false` | The result file `.dryRun .labelGateFailed .counts.* .plannedCounts.* .outcomeCounts.* .plannedCountsByKind .outcomeCountsByKind`, also printed on stdout. Exit 1 on a missing report path, an unreadable, unparsable or invalid report, a token-load failure, a missing token on a live run, and a failed issue fetch on a live run. |
 | `status-truth-prs` | `status-truth.yaml`: no argv, only on a manual dispatch | Bun | `false` | The result file `.armed .dryRun .plannedCounts.* .executedCounts.* .terminalFingerprint* .error`, also printed on stdout. The exit code is 1 on an early failure, with a closed-vocabulary `error`. |
-| `rollout-tracker-snapshot` | `gateway-rollout-tracker.yaml`: `RESULT="$(...)"` under `set -euo pipefail`; `status-truth.yaml`: `... 2>file \| jq -e '.snapshot'` inside an `if` | Bun | `true` | One JSON line on stdout: `.should_comment .reason .pending_mention_ids .marker .marker_comment_id .operator_comment_ids .bootstrap_repos .bootstrap_blocked .public_items .program.{key,issue,repo,project_url,operator_login} .domain.bootstrap_instructions .domain.goal_instructions` (the last two only for a program with a `domain`) for the job outputs, and `.snapshot` for the rollout-tracker claims. The exit code is set without `process.exit`, so a result of any size is delivered whole through a pipe. A failed Project, visibility or comment read exits 1 with an empty stdout. |
+| `rollout-tracker-snapshot` | `gateway-rollout-tracker.yaml`: `RESULT="$(...)"` under `set -euo pipefail` | Bun | `true` | One JSON line on stdout: `.should_comment .reason .pending_mention_ids .marker .marker_comment_id .operator_comment_ids .bootstrap_repos .bootstrap_blocked .public_items .program.{key,issue,repo,project_url,operator_login} .domain.bootstrap_instructions .domain.goal_instructions` (the last two only for a program with a `domain`) for the job outputs, and `.snapshot`. The exit code is set without `process.exit`, so a result of any size is delivered whole through a pipe. A failed Project, visibility or comment read exits 1 with an empty stdout. |
 
 Every CLI declares one root command with no positional and no option. Any argument, `--help` and `--help=false` included, is a usage error: exit 1, usage on stderr, and nothing is read or written. Before the runner an argument was ignored and the step ran.
 
@@ -56,8 +55,6 @@ A thrown error prints its message and exits 1; no stack trace reaches stderr.
 `program-trackers.json` at the repository root maps each cross-repo program to its tracker issue, its Project and its operator. `rollout-tracker-snapshot` reads the entry named by `ROLLOUT_TRACKER_PROGRAM` from the file at `ROLLOUT_TRACKER_CONFIG` (default: the committed file). There is no default program. An unset or empty name, a missing file, malformed JSON, a duplicate key or issue, a bad field or an unknown program key prints `rollout-tracker-snapshot: FATAL — program config: <fixed message>` and exits 1 before any read.
 
 An empty `programs` array is valid: it is what closing out the last program leaves. The fan-out job then logs `program-trackers.json lists no program; nothing to dispatch` and succeeds, and an explicit request for a removed program still fails with `unknown program key`. The operator is matched by numeric user ID when a comment carries one (the relay routes by ID, and a login can change case); the login, compared ignoring case, is the fallback for a comment with no ID. When a bootstrap is due, the preflight reads `program-trackers.json` from the tracker repository's default branch through the contents API (`ROLLOUT_TRACKER_DEFAULT_CONFIG` replaces the read in tests) and keeps only the repos that branch still confirms for the same program key, by name and node ID. A re-run of an old revision therefore cannot bootstrap a program that has been removed since. A failed or unparsable read exits 1 with `failed to read the default-branch program config`.
-
-`status-truth.yaml` passes `ROLLOUT_TRACKER_PROGRAM=gateway` itself. When that key is gone from the config (a closed-out program), the snapshot step prints `program gateway is not in program-trackers.json; rollout-tracker claims are skipped` and produces no snapshot, so those claims stay unresolved and no proposal is made. This is the existing unavailable-snapshot path with a different log line; the consumer has no separate "closed" verdict.
 
 | Field      | Meaning                                                                             |
 | ---------- | ----------------------------------------------------------------------------------- |
@@ -210,7 +207,6 @@ C4Component
     Component(extract, "detect-extract", "TypeScript", "Scan globs, claim grammars, file and issue scans")
     Component(live, "detect-live-state", "TypeScript", "Current-repo PR, issue and release resolution")
     Component(planc, "detect-plan-consistency", "TypeScript", "Plan-status and plan-consistency resolvers, corrector")
-    Component(rollout, "detect-rollout", "TypeScript", "Rollout-tracker resolver and snapshot loader")
     Component(pexec, "proposal-exec", "TypeScript", "Label gate, issue fetch, action executor")
     Component(labels, "proposal-labels", "TypeScript", "Outcome label vocabulary, required labels")
     Component(markers, "proposal-markers", "TypeScript", "Hidden body markers, kind recovery, cooldown")
@@ -242,19 +238,14 @@ C4Component
   Rel(detectcli, extract, "imports")
   Rel(detectcli, live, "imports")
   Rel(detectcli, planc, "imports")
-  Rel(detectcli, rollout, "imports")
   Rel(detectcli, model, "imports")
   Rel(extract, model, "imports")
   Rel(live, extract, "imports")
   Rel(live, planc, "imports")
-  Rel(live, rollout, "imports")
   Rel(live, model, "imports")
   Rel(planc, extract, "imports")
   Rel(planc, model, "imports")
   Rel(planc, wwc, "imports")
-  Rel(rollout, extract, "imports")
-  Rel(rollout, model, "imports")
-  Rel(rollout, snapshot, "imports")
   Rel(snapshot, programs, "imports")
   Rel(snapshot, goals, "imports")
   Rel(domains, programs, "imports")
@@ -272,7 +263,6 @@ C4Component
   Rel(proposalscli, pplan, "imports")
   Rel(proposalscli, model, "imports")
   Rel(prscli, prs, "imports")
-  Rel(model, snapshot, "imports")
   Rel(snapshotcli, snapshot, "imports")
   Rel(prs, model, "imports")
   Rel(prs, planc, "imports")
@@ -299,19 +289,14 @@ C4Component
   UpdateRelStyle(detectcli, extract, $offsetX="-60", $offsetY="-20")
   UpdateRelStyle(detectcli, live, $offsetX="-30", $offsetY="10")
   UpdateRelStyle(detectcli, planc, $offsetX="0", $offsetY="-10")
-  UpdateRelStyle(detectcli, rollout, $offsetX="30", $offsetY="20")
   UpdateRelStyle(detectcli, model, $offsetX="60", $offsetY="0")
   UpdateRelStyle(extract, model, $offsetX="90", $offsetY="30")
   UpdateRelStyle(live, extract, $offsetX="-60", $offsetY="-20")
   UpdateRelStyle(live, planc, $offsetX="-30", $offsetY="10")
-  UpdateRelStyle(live, rollout, $offsetX="0", $offsetY="-10")
   UpdateRelStyle(live, model, $offsetX="30", $offsetY="20")
   UpdateRelStyle(planc, extract, $offsetX="60", $offsetY="0")
   UpdateRelStyle(planc, model, $offsetX="90", $offsetY="30")
   UpdateRelStyle(planc, wwc, $offsetX="-40", $offsetY="-30")
-  UpdateRelStyle(rollout, extract, $offsetX="-60", $offsetY="-20")
-  UpdateRelStyle(rollout, model, $offsetX="-30", $offsetY="10")
-  UpdateRelStyle(rollout, snapshot, $offsetX="0", $offsetY="-10")
   UpdateRelStyle(pexec, outcomes, $offsetX="30", $offsetY="20")
   UpdateRelStyle(pexec, pplan, $offsetX="60", $offsetY="0")
   UpdateRelStyle(pexec, labels, $offsetX="90", $offsetY="30")
@@ -326,7 +311,6 @@ C4Component
   UpdateRelStyle(proposalscli, pplan, $offsetX="0", $offsetY="-10")
   UpdateRelStyle(proposalscli, model, $offsetX="30", $offsetY="20")
   UpdateRelStyle(prscli, prs, $offsetX="60", $offsetY="0")
-  UpdateRelStyle(model, snapshot, $offsetX="90", $offsetY="30")
   UpdateRelStyle(snapshotcli, snapshot, $offsetX="-60", $offsetY="-20")
   UpdateRelStyle(prs, model, $offsetX="-30", $offsetY="10")
   UpdateRelStyle(prs, planc, $offsetX="0", $offsetY="-10")
