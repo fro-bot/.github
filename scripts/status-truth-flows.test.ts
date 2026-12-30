@@ -101,17 +101,7 @@ async function run(
 
 // ─── rollout-tracker-snapshot ────────────────────────────────────────────────────────────────────
 
-const SIGNAL_ENV = {
-  ROLLOUT_TRACKER_RELEASES_JSON: JSON.stringify({agent: {tag_name: 'v1.2.3'}, dashboard: {tag_name: 'v4.5.6'}}),
-  ROLLOUT_TRACKER_DEPLOYS_JSON: JSON.stringify({
-    gateway: {workflow_runs: [{id: 100, head_sha: 'sha-gateway'}]},
-    dashboard: {workflow_runs: [{id: 101, head_sha: 'sha-dashboard'}]},
-    router: {workflow_runs: [{id: 102, head_sha: 'sha-router'}]},
-  }),
-  ROLLOUT_TRACKER_HEALTH_JSON: JSON.stringify({contractVersion: '2026.10'}),
-}
-
-/** A program config with the `gateway` program the CLI selects by default. */
+/** A program config with the `gateway` program `snapshotEnv` names. */
 function programConfig(): string {
   const path = join(root, 'program-trackers.json')
   const entry = {
@@ -119,7 +109,6 @@ function programConfig(): string {
     issue: 'fro-bot/.github#3512',
     project: {owner: 'fro-bot', number: 1, gateField: 'gateway Unit Gate'},
     operator: {id: 831617, login: 'marcusrbrown'},
-    evidence: 'gateway',
   }
   writeFileSync(path, JSON.stringify({programs: [entry]}))
   return path
@@ -127,8 +116,8 @@ function programConfig(): string {
 
 function snapshotEnv(items: readonly unknown[], extra: Readonly<Record<string, string | undefined>> = {}) {
   return {
-    ...SIGNAL_ENV,
     ROLLOUT_TRACKER_CONFIG: programConfig(),
+    ROLLOUT_TRACKER_PROGRAM: 'gateway',
     ROLLOUT_TRACKER_ITEMS_JSON: JSON.stringify(items),
     ROLLOUT_TRACKER_VISIBILITY_JSON: JSON.stringify({'fro-bot/.github': 'public'}),
     ROLLOUT_TRACKER_ISSUES_JSON: '[]',
@@ -169,15 +158,12 @@ describe('rollout-tracker-snapshot (bun; gateway-rollout-tracker.yaml and status
 
   it('delivers a result of more than 300 KB complete when it is piped (no process.exit on the success path)', async () => {
     const items = Array.from({length: 900}, (_, index) => item(1000 + index))
-    // The marker no longer carries the snapshot, so two long external signals (each in its own env
-    // var, under the 128 KiB per-variable limit on Linux) lift the result past 300 KB.
+    // The marker no longer carries the snapshot, so one long issue label (in its own env var, under
+    // the 128 KiB per-variable limit on Linux) lifts the result past 300 KB.
+    const labelled = {number: 1000, repo: 'fro-bot/.github', state: 'open', title: 'a', closed_at: null}
     const result = await run('rollout-tracker-snapshot', {
       env: snapshotEnv(items, {
-        ROLLOUT_TRACKER_RELEASES_JSON: JSON.stringify({
-          agent: {tag_name: `v${'1'.repeat(100_000)}`},
-          dashboard: {tag_name: 'v4.5.6'},
-        }),
-        ROLLOUT_TRACKER_HEALTH_JSON: JSON.stringify({contractVersion: '2'.repeat(100_000)}),
+        ROLLOUT_TRACKER_ISSUES_JSON: JSON.stringify([{...labelled, labels: ['1'.repeat(100_000)]}]),
       }),
     })
     expect(result.exitCode).toBe(0)
@@ -187,15 +173,15 @@ describe('rollout-tracker-snapshot (bun; gateway-rollout-tracker.yaml and status
     expect(parsed.snapshot.items).toHaveLength(900)
   })
 
-  it('fails with a FATAL line, exit 1 and an empty stdout when a signal read fails, so `jq -e` fails the `if`', async () => {
+  it('fails with a FATAL line, exit 1 and an empty stdout when a read fails, so `jq -e` fails the `if`', async () => {
+    // A visibility fixture without the item's repo fails that read.
     const result = await run('rollout-tracker-snapshot', {
-      env: snapshotEnv([item(1)], {ROLLOUT_TRACKER_HEALTH_JSON: '{nope'}),
+      env: snapshotEnv([item(1)], {ROLLOUT_TRACKER_VISIBILITY_JSON: '{}'}),
     })
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toBe('')
-    expect(result.stderr).toContain('rollout-tracker-snapshot: FATAL — failed to read external signals: ')
-    expect(result.stderr).toContain(
-      'rollout-tracker-snapshot: refusing to treat a signal read failure as no-drift; exiting 1\n',
+    expect(result.stderr).toBe(
+      'rollout-tracker-snapshot: FATAL — failed to read repository visibility; refusing to treat an access failure as no-drift; exiting 1\n',
     )
   })
 

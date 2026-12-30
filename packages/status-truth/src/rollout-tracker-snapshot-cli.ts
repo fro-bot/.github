@@ -1,6 +1,6 @@
 /**
  * The `scripts/rollout-tracker-snapshot.ts` entrypoint on the goke runner. It takes no argument: one
- * root command reads the Project, the tracked issues, the tracker comments and the external signals,
+ * root command reads the Project, the tracked issues and the tracker comments,
  * and prints the preflight result as one JSON line on stdout. The two workflows that run it read that
  * line: `gateway-rollout-tracker.yaml` takes five fields from `RESULT="$(...)"`, and `status-truth.yaml`
  * pipes it to `jq -e '.snapshot'`. Any argument, `--help` included, is a usage error and reads nothing.

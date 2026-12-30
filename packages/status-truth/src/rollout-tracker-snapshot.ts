@@ -26,7 +26,6 @@ import {
   selectProgram,
   type CommentEvent,
   type ConfirmedRepo,
-  type EvidenceKind,
   type ProgramEntry,
 } from './program-trackers.ts'
 import {
@@ -82,36 +81,12 @@ export interface SnapshotItem {
   issue_labels: string[]
 }
 
-/** The latest successful run of an infra deploy workflow. */
-export interface DeployRun {
-  run_id: number
-  head_sha: string
-}
-
-/**
- * Upstream signals that change the rollout state without touching a tracked
- * issue: the latest agent and dashboard releases, the latest successful infra
- * deploy run of each deploy workflow, and the dashboard health contract.
- */
-export interface ExternalSignals {
-  agent_release: string
-  dashboard_release: string
-  deploy_gateway: DeployRun
-  deploy_dashboard: DeployRun
-  deploy_router: DeployRun
-  contract_version: string
-}
-
-/** The `external` of a program whose evidence is issue and PR state alone: it reads nothing outside GitHub. */
-export type NoExternalSignals = Record<string, never>
-
 /** The full rollout snapshot — only stable, gate-relevant fields. */
 export interface RolloutSnapshot {
   items: SnapshotItem[]
-  external: ExternalSignals | NoExternalSignals
   /**
    * The answers of a domain program's parts that a receipt or an authentic accept settled, by repo. Present only for a
-   * program with a `domain`, so the snapshot, and its hash, of a program without one is what it was before.
+   * program with a `domain`; the snapshot of a program without one has no `answers` key.
    */
   answers?: {repo: string; answer: string}[]
 }
@@ -185,7 +160,6 @@ export interface PreflightResult extends CommentDecision {
     repo: string
     project_url: string
     operator_login: string
-    evidence: EvidenceKind
   }
   /** Present only for a program that runs in a domain: the brief, the part issues and who is ineligible. */
   domain?: DomainPreflight
@@ -204,7 +178,7 @@ export interface PartIssue {
 
 /**
  * What the preflight reads for a program that runs in a domain. A program with no domain has no `domain` in its
- * result at all, so its output is the line it printed before domains existed.
+ * result at all.
  */
 export interface DomainPreflight {
   /** The domain's key, from the program's config. */
@@ -278,15 +252,6 @@ export interface TrackerComment {
   /** When the comment was created (ISO 8601). Read for an operator's revision request; a comment without it is no request. */
   created_at?: string
 }
-
-const RELEASE_REPOS = {agent: 'fro-bot/agent', dashboard: 'fro-bot/dashboard'} as const
-const INFRA_REPO = 'marcusrbrown/infra'
-const DEPLOY_WORKFLOWS = {
-  gateway: 'deploy-gateway.yaml',
-  dashboard: 'deploy-dashboard.yaml',
-  router: 'deploy.yaml',
-} as const
-const DEFAULT_HEALTH_URL = 'https://dashboard.fro.bot/operator/health'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -402,7 +367,6 @@ function filterSupportedProjectItems(items: ProjectItem[]): ProjectItem[] {
 export function buildSnapshot(
   items: ProjectItem[],
   issues: IssueState[],
-  external: ExternalSignals | NoExternalSignals,
   answers?: RolloutSnapshot['answers'],
 ): RolloutSnapshot {
   // Build a lookup map: "repo#number" → IssueState
@@ -435,7 +399,7 @@ export function buildSnapshot(
     return a.content_number - b.content_number
   })
 
-  return {items: snapshotItems, external, ...(answers === undefined ? {} : {answers})}
+  return {items: snapshotItems, ...(answers === undefined ? {} : {answers})}
 }
 
 /**
@@ -454,7 +418,6 @@ export function hashSnapshot(snapshot: RolloutSnapshot): string {
  * every new wake input is copied explicitly.
  */
 function toGatingEvidence(snapshot: RolloutSnapshot): RolloutSnapshot {
-  const {external} = snapshot
   return {
     items: snapshot.items.map(item => ({
       content_number: item.content_number,
@@ -466,24 +429,10 @@ function toGatingEvidence(snapshot: RolloutSnapshot): RolloutSnapshot {
       issue_closed_at: null,
       issue_labels: [],
     })),
-    external: hasExternalSignals(external)
-      ? {
-          agent_release: external.agent_release,
-          dashboard_release: external.dashboard_release,
-          deploy_gateway: {run_id: external.deploy_gateway.run_id, head_sha: external.deploy_gateway.head_sha},
-          deploy_dashboard: {run_id: external.deploy_dashboard.run_id, head_sha: external.deploy_dashboard.head_sha},
-          deploy_router: {run_id: external.deploy_router.run_id, head_sha: external.deploy_router.head_sha},
-          contract_version: external.contract_version,
-        }
-      : {},
     ...(snapshot.answers === undefined
       ? {}
       : {answers: snapshot.answers.map(entry => ({repo: entry.repo, answer: entry.answer}))}),
   }
-}
-
-function hasExternalSignals(external: ExternalSignals | NoExternalSignals): external is ExternalSignals {
-  return 'agent_release' in external
 }
 
 /**
@@ -797,124 +746,10 @@ export function decideComment(
   }
 }
 
-// ─── External signals ─────────────────────────────────────────────────────────
+// ─── Repository reads ─────────────────────────────────────────────────────────
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-function requireNonEmptyString(value: unknown, what: string): string {
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error(`${what} is missing or empty`)
-  }
-  return value
-}
-
-/** Parse a `releases/latest` API response into its tag. */
-export function parseReleaseTag(raw: unknown, what: string): string {
-  if (!isRecord(raw)) throw new Error(`${what} response is not an object`)
-  return requireNonEmptyString(raw.tag_name, `${what} tag_name`)
-}
-
-/** Parse a workflow `runs?status=success&per_page=1` API response into its newest run. */
-export function parseDeployRun(raw: unknown, what: string): DeployRun {
-  if (!isRecord(raw) || !Array.isArray(raw.workflow_runs)) throw new Error(`${what} response has no workflow_runs`)
-  const run: unknown = raw.workflow_runs[0]
-  if (!isRecord(run)) throw new Error(`${what} has no successful run`)
-  if (typeof run.id !== 'number' || !Number.isInteger(run.id) || run.id <= 0) {
-    throw new Error(`${what} run id is missing or invalid`)
-  }
-  return {run_id: run.id, head_sha: requireNonEmptyString(run.head_sha, `${what} head_sha`)}
-}
-
-/** Parse the dashboard `/operator/health` response into its contract version. */
-export function parseContractVersion(raw: unknown): string {
-  if (!isRecord(raw)) throw new Error('health response is not an object')
-  return requireNonEmptyString(raw.contractVersion, 'health contractVersion')
-}
-
-function parseFixtureJson(name: string, value: string): unknown {
-  try {
-    return JSON.parse(value)
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
-    throw new Error(`failed to parse ${name}: ${detail}`, {cause: error})
-  }
-}
-
-function fixtureMember(fixture: unknown, key: string, name: string): unknown {
-  if (!isRecord(fixture)) throw new Error(`${name} is not an object`)
-  return fixture[key]
-}
-
-function ghApiJson(endpoint: string): unknown {
-  const raw = execFileSync('gh', ['api', endpoint], {
-    encoding: 'utf8',
-    maxBuffer: 16 * 1024 * 1024,
-    timeout: 30_000,
-  })
-  return JSON.parse(raw)
-}
-
-async function fetchHealth(url: string): Promise<unknown> {
-  const response = await fetch(url, {signal: AbortSignal.timeout(30_000)})
-  if (!response.ok) throw new Error(`health endpoint returned HTTP ${response.status}`)
-  return response.json()
-}
-
-/**
- * Read the external signals. Any read failure, unparseable response or empty
- * value throws; a failed read must never look like "nothing changed".
- *
- * Fixture env vars carry the API response shapes and replace the network reads:
- *   ROLLOUT_TRACKER_RELEASES_JSON — {agent, dashboard}: `releases/latest` responses
- *   ROLLOUT_TRACKER_DEPLOYS_JSON  — {gateway, dashboard, router}: workflow `runs` responses
- *   ROLLOUT_TRACKER_HEALTH_JSON   — the `/operator/health` response
- *   ROLLOUT_TRACKER_HEALTH_URL    — health endpoint override for the live read; defaults to production
- */
-export async function loadExternalSignals(env: NodeJS.ProcessEnv): Promise<ExternalSignals> {
-  const releasesFixture =
-    env.ROLLOUT_TRACKER_RELEASES_JSON === undefined
-      ? undefined
-      : parseFixtureJson('ROLLOUT_TRACKER_RELEASES_JSON', env.ROLLOUT_TRACKER_RELEASES_JSON)
-  const deploysFixture =
-    env.ROLLOUT_TRACKER_DEPLOYS_JSON === undefined
-      ? undefined
-      : parseFixtureJson('ROLLOUT_TRACKER_DEPLOYS_JSON', env.ROLLOUT_TRACKER_DEPLOYS_JSON)
-  const healthFixture =
-    env.ROLLOUT_TRACKER_HEALTH_JSON === undefined
-      ? undefined
-      : parseFixtureJson('ROLLOUT_TRACKER_HEALTH_JSON', env.ROLLOUT_TRACKER_HEALTH_JSON)
-
-  const release = (key: keyof typeof RELEASE_REPOS): string => {
-    const what = `${RELEASE_REPOS[key]} latest release`
-    const raw =
-      releasesFixture === undefined
-        ? ghApiJson(`repos/${RELEASE_REPOS[key]}/releases/latest`)
-        : fixtureMember(releasesFixture, key, 'ROLLOUT_TRACKER_RELEASES_JSON')
-    return parseReleaseTag(raw, what)
-  }
-  const deploy = (key: keyof typeof DEPLOY_WORKFLOWS): DeployRun => {
-    const what = `${INFRA_REPO} ${DEPLOY_WORKFLOWS[key]}`
-    const raw =
-      deploysFixture === undefined
-        ? ghApiJson(`repos/${INFRA_REPO}/actions/workflows/${DEPLOY_WORKFLOWS[key]}/runs?status=success&per_page=1`)
-        : fixtureMember(deploysFixture, key, 'ROLLOUT_TRACKER_DEPLOYS_JSON')
-    return parseDeployRun(raw, what)
-  }
-
-  return {
-    agent_release: release('agent'),
-    dashboard_release: release('dashboard'),
-    deploy_gateway: deploy('gateway'),
-    deploy_dashboard: deploy('dashboard'),
-    deploy_router: deploy('router'),
-    contract_version: parseContractVersion(
-      healthFixture === undefined
-        ? await fetchHealth(env.ROLLOUT_TRACKER_HEALTH_URL ?? DEFAULT_HEALTH_URL)
-        : healthFixture,
-    ),
-  }
 }
 
 /** What the preflight needs to know about a repo: whether its items may be shown, and whether it takes issues. */
@@ -1013,11 +848,6 @@ function readDefaultBranchConfig(repo: string, env: Env): string {
     ['api', '-H', 'Accept: application/vnd.github.raw', `repos/${repo}/contents/program-trackers.json`],
     {encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe']},
   )
-}
-
-/** The external signals a program's evidence kind reads: #3512's releases, deploys and health, or nothing. */
-async function loadEvidence(kind: EvidenceKind, env: NodeJS.ProcessEnv): Promise<ExternalSignals | NoExternalSignals> {
-  return kind === 'gateway' ? loadExternalSignals(env) : {}
 }
 
 /**
@@ -1608,9 +1438,9 @@ export interface SnapshotIo {
  * Outputs JSON to stdout: { should_comment, reason, hash, snapshot, pending_mention_ids, last_mention_id, marker, marker_comment_id }
  * Returns 1 if the program's Project access fails (fail loudly, not silently).
  *
- * The tracker issue, Project, gate field, operator and evidence kind come from the program entry in
- * `program-trackers.json`. A bad or missing config, or an unknown program, returns 1 before any read.
- *   ROLLOUT_TRACKER_PROGRAM     — the program key; empty or unset selects `gateway`
+ * The tracker issue, Project, gate field and operator come from the program entry in
+ * `program-trackers.json`. No program name, a bad or missing config, or an unknown program returns 1 before any read.
+ *   ROLLOUT_TRACKER_PROGRAM     — the program key; required
  *   ROLLOUT_TRACKER_CONFIG      — path of the config file; defaults to the committed `program-trackers.json`
  *   ROLLOUT_TRACKER_DEFAULT_CONFIG — the text of the default branch's program-trackers.json, in place of the
  *                                   contents API read that a bootstrap needs
@@ -1624,8 +1454,6 @@ export interface SnapshotIo {
  *   ROLLOUT_TRACKER_COMMENTS_JSON — JSON array of {id, author: {login}, body} tracker issue comments;
  *                                   supplies both the marker body and the pending operator
  *                                   mentions, and takes precedence over ROLLOUT_TRACKER_COMMENT_BODY
- *   ROLLOUT_TRACKER_RELEASES_JSON / _DEPLOYS_JSON / _HEALTH_JSON — external signal API responses
- *                                   (see loadExternalSignals)
  *   ROLLOUT_TRACKER_COMMENT_ID  — numeric ID of the comment that dispatched the run, or empty; it is
  *                                   pending only when the program's operator wrote it (see scanOperatorMentions)
  *   ROLLOUT_TRACKER_COMMENT_EVENT — `created`, `edited` or empty: the event that dispatched that comment
@@ -1648,13 +1476,11 @@ export interface SnapshotIo {
 export async function runRolloutTrackerSnapshot(env: Env, io: SnapshotIo): Promise<number> {
   let entry: ProgramEntry
   try {
+    const requested = env.ROLLOUT_TRACKER_PROGRAM
+    if (requested === undefined || requested === '') throw new Error('no program named')
     const configPath =
       env.ROLLOUT_TRACKER_CONFIG ?? fileURLToPath(new URL('../../../program-trackers.json', import.meta.url))
-    const requested = env.ROLLOUT_TRACKER_PROGRAM
-    entry = selectProgram(
-      loadProgramTrackers(configPath),
-      requested === undefined || requested === '' ? 'gateway' : requested,
-    )
+    entry = selectProgram(loadProgramTrackers(configPath), requested)
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
     io.stderr(`rollout-tracker-snapshot: FATAL — program config: ${detail}\n`)
@@ -1849,16 +1675,6 @@ export async function runRolloutTrackerSnapshot(env: Env, io: SnapshotIo): Promi
     latestCommentBody = env.ROLLOUT_TRACKER_COMMENT_BODY
   }
 
-  let external: ExternalSignals | NoExternalSignals
-  try {
-    external = await loadEvidence(entry.evidence, env)
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
-    io.stderr(`rollout-tracker-snapshot: FATAL — failed to read external signals: ${detail}\n`)
-    io.stderr('rollout-tracker-snapshot: refusing to treat a signal read failure as no-drift; exiting 1\n')
-    return 1
-  }
-
   const previousMarker = extractPreviousMarker(latestCommentBody)
   const {pendingIds, lastMentionId} = scanOperatorMentions(comments, previousMarker, entry, trigger)
   // A run can be built from an old revision (a re-run of a partial bootstrap), so the authority to file
@@ -1923,13 +1739,13 @@ export async function runRolloutTrackerSnapshot(env: Env, io: SnapshotIo): Promi
           env,
         )
   // A domain program's evidence adds what its parts' receipts and authentic accepts settled; any other program's
-  // snapshot, and so its hash, is what it was before answers existed.
+  // snapshot carries no answers.
   const settled: ReadonlySet<string> = new Set(['accepted', 'declined', 'countered', 'completed', 'failed'])
   const answers = planned?.domain.parts
     .filter(part => settled.has(part.state))
     .map(part => ({repo: part.repo, answer: part.state}))
     .toSorted((left, right) => left.repo.localeCompare(right.repo))
-  const snapshot = buildSnapshot(items, issues, external, answers)
+  const snapshot = buildSnapshot(items, issues, answers)
   // A domain run that is stopped (the brief, the registry, the part issues or the goals cannot be read) knows no
   // answers, so its snapshot would drop them and move the hash: it carries the last hash through instead, and the
   // run that recovers compares like with like. With no marker to carry, the computed hash stands.
@@ -1984,7 +1800,6 @@ export async function runRolloutTrackerSnapshot(env: Env, io: SnapshotIo): Promi
       repo: trackerRepo,
       project_url: projectUrl,
       operator_login: entry.operator.login,
-      evidence: entry.evidence,
     },
     ...(planned === undefined ? {} : {domain: planned.domain}),
   }

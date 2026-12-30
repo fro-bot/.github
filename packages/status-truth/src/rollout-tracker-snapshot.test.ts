@@ -1,6 +1,5 @@
 // Import types from the module under test
 import type {
-  ExternalSignals,
   IssueState,
   MarkerData,
   PreflightResult,
@@ -10,7 +9,6 @@ import type {
 } from './rollout-tracker-snapshot.ts'
 import {execFileSync} from 'node:child_process'
 import {chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
-import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import process from 'node:process'
@@ -19,7 +17,7 @@ import {buildMarkerComment} from '@fro-bot/dispatch/dispatch-marker'
 import {buildResultMarker, hashNonce} from '@fro-bot/dispatch/dispatch-receipts'
 import {evaluateExpression} from '@fro-bot/test-kit/workflow-expression'
 import {runStepWithStubs} from '@fro-bot/test-kit/workflow-step'
-import {afterAll, afterEach, describe, expect, it, vi} from 'vitest'
+import {afterAll, describe, expect, it, vi} from 'vitest'
 import {parse, stringify} from 'yaml'
 import {parseProgramTrackers, selectProgram, type CommentEvent} from './program-trackers.ts'
 import {
@@ -101,7 +99,6 @@ function programEntry(overrides: Record<string, unknown> = {}): Record<string, u
     issue: 'fro-bot/.github#3512',
     project: {owner: 'fro-bot', number: 1, gateField: 'gateway Unit Gate'},
     operator: {id: 831617, login: 'marcusrbrown'},
-    evidence: 'gateway',
     ...overrides,
   }
 }
@@ -112,6 +109,7 @@ const GATEWAY_ENTRY = selectProgram(parseProgramTrackers(JSON.stringify({program
 // A run reads this file, not the committed one, unless a test names another config.
 const GATEWAY_CONFIG = writeConfig([programEntry()])
 vi.stubEnv('ROLLOUT_TRACKER_CONFIG', GATEWAY_CONFIG)
+vi.stubEnv('ROLLOUT_TRACKER_PROGRAM', 'gateway')
 afterAll(() => {
   vi.unstubAllEnvs()
 })
@@ -124,30 +122,6 @@ function scan(
 ): ReturnType<typeof scanOperatorMentions> {
   const resolved = typeof trigger === 'number' ? {id: trigger, event: '' as const} : trigger
   return scanOperatorMentions(comments, previousMarker, GATEWAY_ENTRY, resolved)
-}
-
-function successRuns(id: number, headSha: string): {workflow_runs: {id: number; head_sha: string}[]} {
-  return {workflow_runs: [{id, head_sha: headSha}]}
-}
-
-/** API-shaped fixtures for the external signals; `EXTERNAL` is what they parse to. */
-const SIGNAL_FIXTURES = {
-  releases: {agent: {tag_name: 'v0.125.2'}, dashboard: {tag_name: '2026.10.68'}},
-  deploys: {
-    gateway: successRuns(38698076821, '3453e7a0'),
-    dashboard: successRuns(39739344361, '9d1c2b4f'),
-    router: successRuns(39700000001, '7a6b5c4d'),
-  },
-  health: {ok: true, contractVersion: '1.13.0'},
-}
-
-const EXTERNAL: ExternalSignals = {
-  agent_release: 'v0.125.2',
-  dashboard_release: '2026.10.68',
-  deploy_gateway: {run_id: 38698076821, head_sha: '3453e7a0'},
-  deploy_dashboard: {run_id: 39739344361, head_sha: '9d1c2b4f'},
-  deploy_router: {run_id: 39700000001, head_sha: '7a6b5c4d'},
-  contract_version: '1.13.0',
 }
 
 interface CliResult {
@@ -217,7 +191,6 @@ interface FixtureParams {
   issues: IssueState[]
   commentBody?: string
   comments?: TrackerComment[]
-  signals?: Partial<typeof SIGNAL_FIXTURES>
   /** The dispatching comment ID, as the workflow passes `inputs.comment_id`. */
   triggerCommentId?: string
   /** The event kind that dispatched it, as the workflow passes `inputs.comment_event`. */
@@ -242,7 +215,6 @@ function visibilityFixture(
 }
 
 function fixtureEnv(params: FixtureParams): Record<string, string | undefined> {
-  const signals = {...SIGNAL_FIXTURES, ...params.signals}
   return {
     ROLLOUT_TRACKER_COMMENT_BODY: params.commentBody ?? '',
     ROLLOUT_TRACKER_COMMENT_ID: params.triggerCommentId,
@@ -251,9 +223,6 @@ function fixtureEnv(params: FixtureParams): Record<string, string | undefined> {
     ROLLOUT_TRACKER_ISSUES_JSON: JSON.stringify(params.issues),
     ROLLOUT_TRACKER_ITEMS_JSON: JSON.stringify(params.items),
     ROLLOUT_TRACKER_VISIBILITY_JSON: visibilityFixture(params.items, params.visibility),
-    ROLLOUT_TRACKER_RELEASES_JSON: JSON.stringify(signals.releases),
-    ROLLOUT_TRACKER_DEPLOYS_JSON: JSON.stringify(signals.deploys),
-    ROLLOUT_TRACKER_HEALTH_JSON: JSON.stringify(signals.health),
   }
 }
 
@@ -263,10 +232,6 @@ async function runCliFixture(params: FixtureParams): Promise<PreflightResult> {
   return JSON.parse(result.stdout) as PreflightResult
 }
 
-function markerFor(decision: PreflightResult): string {
-  return decision.marker
-}
-
 // ─── buildSnapshot ────────────────────────────────────────────────────────────
 
 describe('buildSnapshot', () => {
@@ -274,7 +239,7 @@ describe('buildSnapshot', () => {
     const items: ProjectItem[] = [makeProjectItem()]
     const issues: IssueState[] = [makeIssueState()]
 
-    const snapshot = buildSnapshot(items, issues, EXTERNAL)
+    const snapshot = buildSnapshot(items, issues)
 
     expect(snapshot).toBeDefined()
     expect(snapshot.items).toHaveLength(1)
@@ -297,7 +262,7 @@ describe('buildSnapshot', () => {
       }),
     ]
 
-    const snapshot = buildSnapshot(items, issues, EXTERNAL)
+    const snapshot = buildSnapshot(items, issues)
 
     expect(snapshot.items[0]).toMatchObject({
       content_number: 929,
@@ -315,7 +280,7 @@ describe('buildSnapshot', () => {
     ]
     const issues: IssueState[] = []
 
-    const snapshot = buildSnapshot(items, issues, EXTERNAL)
+    const snapshot = buildSnapshot(items, issues)
 
     expect(snapshot.items[0]?.content_number).toBe(907)
     expect(snapshot.items[1]?.content_number).toBe(929)
@@ -326,7 +291,7 @@ describe('buildSnapshot', () => {
     const items: ProjectItem[] = [makeProjectItem()]
     const issues: IssueState[] = [makeIssueState({title: 'Some prose title that changes'})]
 
-    const snapshot = buildSnapshot(items, issues, EXTERNAL)
+    const snapshot = buildSnapshot(items, issues)
 
     // title should NOT appear in snapshot items (volatile prose)
     expect(JSON.stringify(snapshot)).not.toContain('Some prose title that changes')
@@ -338,7 +303,6 @@ describe('buildSnapshot', () => {
 describe('hashSnapshot', () => {
   it('produces a stable hex string for the same snapshot', () => {
     const snapshot: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           content_number: 907,
@@ -362,7 +326,6 @@ describe('hashSnapshot', () => {
 
   it('produces different hashes for different issue states', () => {
     const base: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           content_number: 907,
@@ -387,7 +350,6 @@ describe('hashSnapshot', () => {
       issue_labels: [],
     }
     const changed: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           ...baseItem,
@@ -401,7 +363,6 @@ describe('hashSnapshot', () => {
 
   it('is stable regardless of object key insertion order (sorted keys)', () => {
     const a: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           content_number: 907,
@@ -417,7 +378,6 @@ describe('hashSnapshot', () => {
     }
     // Same data, different key order in the object literal
     const b: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           issue_state: 'open',
@@ -437,7 +397,6 @@ describe('hashSnapshot', () => {
 
   it('closure/state change affects hash', () => {
     const open: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           content_number: 907,
@@ -462,7 +421,6 @@ describe('hashSnapshot', () => {
       issue_labels: [],
     }
     const closed: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           ...openItem,
@@ -477,7 +435,6 @@ describe('hashSnapshot', () => {
 
   it('does not change hash for Project field-only drift', () => {
     const base: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           content_number: 24,
@@ -494,7 +451,6 @@ describe('hashSnapshot', () => {
     const baseItem = base.items[0]
     if (baseItem === undefined) throw new Error('missing base item')
     const fieldOnlyDrift: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           ...baseItem,
@@ -510,7 +466,6 @@ describe('hashSnapshot', () => {
 
   it('does not change hash for issue label-only drift', () => {
     const base: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           content_number: 24,
@@ -527,7 +482,6 @@ describe('hashSnapshot', () => {
     const baseItem = base.items[0]
     if (baseItem === undefined) throw new Error('missing base item')
     const labelOnlyDrift: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           ...baseItem,
@@ -633,7 +587,6 @@ describe('selectLatestMarkerCommentBody', () => {
 
 describe('decideComment', () => {
   const baseSnapshot: RolloutSnapshot = {
-    external: EXTERNAL,
     items: [
       {
         content_number: 907,
@@ -671,7 +624,6 @@ describe('decideComment', () => {
 
   it('different hash from previous marker => should_comment:true', () => {
     const oldSnapshot: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           content_number: 907,
@@ -696,7 +648,6 @@ describe('decideComment', () => {
       issue_labels: [],
     }
     const newSnapshot: RolloutSnapshot = {
-      external: EXTERNAL,
       items: [
         {
           ...oldItem,
@@ -781,8 +732,8 @@ describe('rollout-tracker-snapshot CLI fixture path', () => {
 // ─── Live reads through gh ────────────────────────────────────────────────────
 
 // Fake `gh` that answers `gh api` by endpoint so the live reads run for real: tracker comments come
-// from a fixture file as one JSON object per line (what the script's `--jq` produces), releases and
-// deploy runs from env. An endpoint the preflight is not expected to read fails the call.
+// from a fixture file as one JSON object per line (what the script's `--jq` produces). An endpoint the
+// preflight is not expected to read fails the call.
 const FAKE_GH = [
   '#!/bin/sh',
   'if [ "$1" != api ]; then echo "unexpected gh command: $*" >&2; exit 1; fi',
@@ -820,8 +771,7 @@ const FAKE_GH = [
   '    [ -n "$FAKE_GH_LOOKUP_FAIL" ] && { echo "HTTP 502" >&2; exit 1; }',
   '    cat "$FAKE_GH_LOOKUP_FILE"; exit 0 ;;',
   'esac',
-  // A repository visibility read: `gh api repos/<owner>/<repo> --jq .visibility`. It is answered before the
-  // blanket API failure below, so a test can fail the signal reads and leave the visibility reads alone.
+  // A repository visibility read: `gh api repos/<owner>/<repo> --jq .visibility`.
   'case "$2" in',
   '  repos/*/*/*) ;;',
   '  repos/*/*)',
@@ -844,13 +794,7 @@ const FAKE_GH = [
   '    [ -n "$FAKE_GH_FAIL" ] && { echo "HTTP 502" >&2; exit 1; }',
   '    cat "$FAKE_GH_COMMENTS_FILE"; exit 0 ;;',
   'esac',
-  '[ -n "$FAKE_GH_API_FAIL" ] && { echo "HTTP 502" >&2; exit 1; }',
   'case "$2" in',
-  '  repos/fro-bot/agent/releases/latest) printf "%s" "$FAKE_GH_AGENT_RELEASE" ;;',
-  '  repos/fro-bot/dashboard/releases/latest) printf "%s" "$FAKE_GH_DASHBOARD_RELEASE" ;;',
-  '  repos/marcusrbrown/infra/actions/workflows/deploy-gateway.yaml/runs*) printf "%s" "$FAKE_GH_GATEWAY_RUNS" ;;',
-  '  repos/marcusrbrown/infra/actions/workflows/deploy-dashboard.yaml/runs*) printf "%s" "$FAKE_GH_DASHBOARD_RUNS" ;;',
-  '  repos/marcusrbrown/infra/actions/workflows/deploy.yaml/runs*) printf "%s" "$FAKE_GH_ROUTER_RUNS" ;;',
   '  *) echo "unexpected endpoint: $2" >&2; exit 1 ;;',
   'esac',
 ].join('\n')
@@ -864,9 +808,6 @@ interface FakeGhParams {
   /** Raw comment lines, for a payload the script must reject. */
   rawCommentLines?: string
   fail?: boolean
-  apiFail?: boolean
-  agentRelease?: unknown
-  gatewayRuns?: unknown
   /** The text the default branch's `program-trackers.json` holds; defaults to the file named by `extraEnv`. */
   defaultConfig?: string
   /** Fails the default-branch config read. */
@@ -977,18 +918,10 @@ async function runCliWithFakeGh(params: FakeGhParams): Promise<
       FAKE_GH_VIS_NOISSUES: (visibility.noIssues ?? []).join(' '),
       ROLLOUT_TRACKER_VISIBILITY_JSON: undefined,
       FAKE_GH_FAIL: params.fail === true ? '1' : '',
-      FAKE_GH_API_FAIL: params.apiFail === true ? '1' : '',
-      FAKE_GH_AGENT_RELEASE: JSON.stringify(params.agentRelease ?? SIGNAL_FIXTURES.releases.agent),
-      FAKE_GH_DASHBOARD_RELEASE: JSON.stringify(SIGNAL_FIXTURES.releases.dashboard),
-      FAKE_GH_GATEWAY_RUNS: JSON.stringify(params.gatewayRuns ?? SIGNAL_FIXTURES.deploys.gateway),
-      FAKE_GH_DASHBOARD_RUNS: JSON.stringify(SIGNAL_FIXTURES.deploys.dashboard),
-      FAKE_GH_ROUTER_RUNS: JSON.stringify(SIGNAL_FIXTURES.deploys.router),
       ROLLOUT_TRACKER_COMMENT_BODY: undefined,
       ROLLOUT_TRACKER_COMMENTS_JSON: undefined,
       ROLLOUT_TRACKER_ISSUES_JSON: JSON.stringify(params.issues),
       ROLLOUT_TRACKER_ITEMS_JSON: JSON.stringify(params.items),
-      // Health is the only read that is not served through `gh`; the fixture keeps the run offline.
-      ROLLOUT_TRACKER_HEALTH_JSON: JSON.stringify(SIGNAL_FIXTURES.health),
       ...params.extraEnv,
     })
     return {
@@ -1075,66 +1008,15 @@ describe('rollout-tracker-snapshot live comment fetch', () => {
   })
 })
 
-describe('rollout-tracker-snapshot live external signal reads', () => {
+// ─── The snapshot hash ────────────────────────────────────────────────────────
+
+describe('the snapshot hash', () => {
   const items = [makeProjectItem({content_number: 24, content_repo: 'fro-bot/dashboard'})]
   const issues = [makeIssueState({number: 24, repo: 'fro-bot/dashboard', state: 'open'})]
-
-  it('reads releases and deploy runs through gh api and records them in the snapshot', async () => {
-    const result = await runCliWithFakeGh({items, issues})
-
-    expect(result.status).toBe(0)
-    const decision = JSON.parse(result.stdout) as PreflightResult
-    expect(decision.snapshot.external).toEqual(EXTERNAL)
-  })
-
-  it('exits non-zero with empty stdout when gh api fails', async () => {
-    // A subprocess: a failed read ends the process with a non-zero code and nothing on stdout.
-    const result = await runCliWithFakeGh({items, issues, apiFail: true, runner: runCliSubprocess})
-
-    expect(result.status).not.toBe(0)
-    expect(result.stdout).toBe('')
-    expect(result.stderr).toContain('FATAL')
-    expect(result.stderr).toContain('external signals')
-  })
-
-  it('exits non-zero when no successful deploy run exists', async () => {
-    const result = await runCliWithFakeGh({items, issues, gatewayRuns: {workflow_runs: []}})
-
-    expect(result.status).not.toBe(0)
-    expect(result.stdout).toBe('')
-    expect(result.stderr).toContain('deploy-gateway.yaml has no successful run')
-  })
-
-  it('exits non-zero when a release has an empty tag', async () => {
-    const result = await runCliWithFakeGh({items, issues, agentRelease: {tag_name: ''}})
-
-    expect(result.status).not.toBe(0)
-    expect(result.stdout).toBe('')
-    expect(result.stderr).toContain('fro-bot/agent latest release tag_name is missing or empty')
-  })
-})
-
-// ─── External signals: hash and fail-closed reads ─────────────────────────────
-
-describe('external signals in the hash', () => {
-  const items = [makeProjectItem({content_number: 24, content_repo: 'fro-bot/dashboard'})]
-  const issues = [makeIssueState({number: 24, repo: 'fro-bot/dashboard', state: 'open'})]
-  const baseHash = hashSnapshot(buildSnapshot(items, issues, EXTERNAL))
+  const baseHash = hashSnapshot(buildSnapshot(items, issues))
 
   it('hashes the same inputs to the same value', () => {
-    expect(hashSnapshot(buildSnapshot(items, issues, {...EXTERNAL}))).toBe(baseHash)
-  })
-
-  it.each<[string, Partial<ExternalSignals>]>([
-    ['agent release', {agent_release: 'v0.126.0'}],
-    ['dashboard release', {dashboard_release: '2026.10.69'}],
-    ['gateway deploy run id', {deploy_gateway: {run_id: 38698076822, head_sha: '3453e7a0'}}],
-    ['gateway deploy head sha', {deploy_gateway: {run_id: 38698076821, head_sha: 'ffffffff'}}],
-    ['dashboard deploy run id', {deploy_dashboard: {run_id: 39739344362, head_sha: '9d1c2b4f'}}],
-    ['router deploy run id', {deploy_router: {run_id: 39700000002, head_sha: '7a6b5c4d'}}],
-    ['contract version', {contract_version: '1.14.0'}],
-  ])('changes the hash when the %s changes', (_name, change) => {
-    expect(hashSnapshot(buildSnapshot(items, issues, {...EXTERNAL, ...change}))).not.toBe(baseHash)
+    expect(hashSnapshot(buildSnapshot(items, issues))).toBe(baseHash)
   })
 
   it('leaves the hash unchanged for a Project field change on its own', () => {
@@ -1148,37 +1030,20 @@ describe('external signals in the hash', () => {
       }),
     ]
 
-    expect(hashSnapshot(buildSnapshot(drifted, issues, EXTERNAL))).toBe(baseHash)
+    expect(hashSnapshot(buildSnapshot(drifted, issues))).toBe(baseHash)
   })
 
-  it('wakes on a marker written before external signals existed', () => {
+  it('wakes on an old marker whose hash differs', () => {
     const legacyMarker = {hash: 'a'.repeat(64), snapshot: {items: []}}
     const body = `<!-- ${MARKER_PREFIX}${JSON.stringify(legacyMarker)} -->`
     const previous = extractPreviousMarker(body)
-    const snapshot = buildSnapshot(items, issues, EXTERNAL)
+    const snapshot = buildSnapshot(items, issues)
 
     const decision = decideComment(snapshot, hashSnapshot(snapshot), previous, [])
 
     expect(previous).not.toBeNull()
     expect(decision.should_comment).toBe(true)
     expect(decision.reason).toContain('gating transition detected')
-  })
-
-  it('wakes through the CLI when a deploy run moves after the last marker', async () => {
-    const seeded = await runCliFixture({items, issues})
-    const marker = markerFor(seeded)
-
-    const unchanged = await runCliFixture({items, issues, commentBody: marker})
-    expect(unchanged.should_comment).toBe(false)
-
-    const redeployed = await runCliFixture({
-      items,
-      issues,
-      commentBody: marker,
-      signals: {deploys: {...SIGNAL_FIXTURES.deploys, dashboard: successRuns(39739344999, 'abcdef01')}},
-    })
-    expect(redeployed.should_comment).toBe(true)
-    expect(redeployed.hash).not.toBe(seeded.hash)
   })
 
   it('prints the full snapshot as JSON from fixtures alone', async () => {
@@ -1193,131 +1058,11 @@ describe('external signals in the hash', () => {
 
       expect(result.status).toBe(0)
       const decision = JSON.parse(result.stdout) as PreflightResult
-      expect(decision.snapshot.external).toEqual(EXTERNAL)
+      expect(Object.keys(decision.snapshot)).toEqual(['items'])
       expect(decision.hash).toMatch(/^[0-9a-f]{64}$/)
     } finally {
       rmSync(dir, {recursive: true, force: true})
     }
-  })
-})
-
-describe('health endpoint read', () => {
-  const items = [makeProjectItem({content_number: 24, content_repo: 'fro-bot/dashboard'})]
-  const issues = [makeIssueState({number: 24, repo: 'fro-bot/dashboard', state: 'open'})]
-  const servers: ReturnType<typeof createServer>[] = []
-
-  afterEach(async () => {
-    await Promise.all(
-      servers.splice(0).map(
-        async server =>
-          new Promise<void>(done => {
-            server.close(() => {
-              done()
-            })
-          }),
-      ),
-    )
-  })
-
-  async function serve(status: number, body: string): Promise<string> {
-    const server = createServer((_request, response) => {
-      response.statusCode = status
-      response.setHeader('content-type', 'application/json')
-      response.end(body)
-    })
-    servers.push(server)
-    await new Promise<void>(ready => {
-      server.listen(0, '127.0.0.1', () => {
-        ready()
-      })
-    })
-    const address = server.address()
-    if (address === null || typeof address === 'string') throw new Error('server has no port')
-    return `http://127.0.0.1:${address.port}/operator/health`
-  }
-
-  function liveHealthEnv(url: string): Record<string, string | undefined> {
-    return {...fixtureEnv({items, issues}), ROLLOUT_TRACKER_HEALTH_JSON: undefined, ROLLOUT_TRACKER_HEALTH_URL: url}
-  }
-
-  it('reads the contract version from the configured endpoint', async () => {
-    const url = await serve(200, JSON.stringify({ok: true, contractVersion: '1.14.0'}))
-
-    const result = await runCliRaw(liveHealthEnv(url))
-
-    expect(result.status).toBe(0)
-    expect((JSON.parse(result.stdout) as PreflightResult).snapshot.external.contract_version).toBe('1.14.0')
-  })
-
-  it('fails closed on a 503', async () => {
-    const url = await serve(503, '{"ok":false}')
-
-    const result = await runCliRaw(liveHealthEnv(url))
-
-    expect(result.status).not.toBe(0)
-    expect(result.stdout).toBe('')
-    expect(result.stderr).toContain('FATAL')
-    expect(result.stderr).toContain('HTTP 503')
-  })
-
-  it('fails closed on a 200 with no contract version', async () => {
-    const url = await serve(200, '{"ok":true}')
-
-    const result = await runCliRaw(liveHealthEnv(url))
-
-    expect(result.status).not.toBe(0)
-    expect(result.stdout).toBe('')
-    expect(result.stderr).toContain('health contractVersion is missing or empty')
-  })
-
-  it('fails closed when nothing is listening', async () => {
-    const url = await serve(200, '{}')
-    await new Promise<void>(closed => {
-      servers.pop()?.close(() => {
-        closed()
-      })
-    })
-
-    const result = await runCliRaw(liveHealthEnv(url))
-
-    expect(result.status).not.toBe(0)
-    expect(result.stdout).toBe('')
-    expect(result.stderr).toContain('FATAL')
-  })
-})
-
-describe('external signal reads fail closed', () => {
-  const items = [makeProjectItem({content_number: 24, content_repo: 'fro-bot/dashboard'})]
-  const issues = [makeIssueState({number: 24, repo: 'fro-bot/dashboard', state: 'open'})]
-
-  const cases: [string, Record<string, string>][] = [
-    [
-      'an agent release with no tag',
-      {ROLLOUT_TRACKER_RELEASES_JSON: JSON.stringify({agent: {}, dashboard: {tag_name: 'x'}})},
-    ],
-    [
-      'a dashboard release with an empty tag',
-      {ROLLOUT_TRACKER_RELEASES_JSON: JSON.stringify({agent: {tag_name: 'x'}, dashboard: {tag_name: ' '}})},
-    ],
-    [
-      'a deploy workflow with no successful run',
-      {ROLLOUT_TRACKER_DEPLOYS_JSON: JSON.stringify({...SIGNAL_FIXTURES.deploys, router: {workflow_runs: []}})},
-    ],
-    [
-      'a deploy run with no head sha',
-      {ROLLOUT_TRACKER_DEPLOYS_JSON: JSON.stringify({...SIGNAL_FIXTURES.deploys, gateway: {workflow_runs: [{id: 1}]}})},
-    ],
-    ['a health response with no contractVersion', {ROLLOUT_TRACKER_HEALTH_JSON: JSON.stringify({ok: true})}],
-    ['a health response with an empty contractVersion', {ROLLOUT_TRACKER_HEALTH_JSON: '{"contractVersion":""}'}],
-    ['an unparseable release fixture', {ROLLOUT_TRACKER_RELEASES_JSON: 'not json'}],
-  ]
-
-  it.each(cases)('ends with empty stdout and a non-zero exit for %s', async (_name, override) => {
-    const result = await runCliRaw({...fixtureEnv({items, issues}), ...override})
-
-    expect(result.status).not.toBe(0)
-    expect(result.stdout).toBe('')
-    expect(result.stderr).toContain('rollout-tracker-snapshot:')
   })
 })
 
@@ -1580,7 +1325,7 @@ describe('marker round trip', () => {
     makeProjectItem({content_number: 24, content_repo: 'fro-bot/dashboard', gate: 'blocked --> see <b>&</b>'}),
   ]
   const issues = [makeIssueState({number: 24, repo: 'fro-bot/dashboard', state: 'open'})]
-  const snapshot = buildSnapshot(items, issues, EXTERNAL)
+  const snapshot = buildSnapshot(items, issues)
   const hash = hashSnapshot(snapshot)
 
   it('keeps text containing --> from closing the HTML comment', () => {
@@ -1634,7 +1379,7 @@ describe('marker round trip', () => {
 })
 
 describe('decideComment with pending operator mentions', () => {
-  const snapshot = buildSnapshot([makeProjectItem()], [makeIssueState()], EXTERNAL)
+  const snapshot = buildSnapshot([makeProjectItem()], [makeIssueState()])
   const hash = hashSnapshot(snapshot)
   const previous: MarkerData = {hash, last_mention_id: 0}
 
@@ -1946,7 +1691,6 @@ describe('pending operator mentions through the CLI', () => {
     const parsed = extractPreviousMarker(result.marker)
 
     expect(parsed).toEqual({hash: result.hash, last_mention_id: 77})
-    expect(result.snapshot.external).toEqual(EXTERNAL)
   })
 })
 
@@ -1962,19 +1706,19 @@ describe('buildSnapshot — gate field from live gh project shape', () => {
     // We test the normalisation contract by verifying that a ProjectItem whose
     // gate is set (as the normaliser should produce) flows through correctly.
     const item: ProjectItem = makeProjectItem({gate: 'Unit Gate'})
-    const snapshot = buildSnapshot([item], [], EXTERNAL)
+    const snapshot = buildSnapshot([item], [])
     expect(snapshot.items[0]?.gate).toBe('Unit Gate')
   })
 
   it('gate is null when raw "gateway Unit Gate" field is absent or null', () => {
     const item: ProjectItem = makeProjectItem({gate: null})
-    const snapshot = buildSnapshot([item], [], EXTERNAL)
+    const snapshot = buildSnapshot([item], [])
     expect(snapshot.items[0]?.gate).toBeNull()
   })
 
   it('gate value is preserved in the snapshot but does not affect comment hash by itself', () => {
-    const withGate = buildSnapshot([makeProjectItem({gate: 'Unit Gate'})], [], EXTERNAL)
-    const withoutGate = buildSnapshot([makeProjectItem({gate: null})], [], EXTERNAL)
+    const withGate = buildSnapshot([makeProjectItem({gate: 'Unit Gate'})], [])
+    const withoutGate = buildSnapshot([makeProjectItem({gate: null})], [])
     expect(withGate.items[0]?.gate).toBe('Unit Gate')
     expect(hashSnapshot(withGate)).toBe(hashSnapshot(withoutGate))
   })
@@ -2048,27 +1792,15 @@ describe('buildSnapshot — MERGED PR state', () => {
       closed_at: '2026-06-10T00:00:00Z',
     })
     const item = makeProjectItem({content_number: 929, content_repo: 'fro-bot/agent'})
-    const snapshot = buildSnapshot([item], [issue], EXTERNAL)
+    const snapshot = buildSnapshot([item], [issue])
     expect(snapshot.items[0]?.issue_state).toBe('merged')
   })
 
   it('merged state produces a different hash than open or closed', () => {
     const base = makeProjectItem({content_number: 929, content_repo: 'fro-bot/agent'})
-    const openSnap = buildSnapshot(
-      [base],
-      [makeIssueState({number: 929, repo: 'fro-bot/agent', state: 'open'})],
-      EXTERNAL,
-    )
-    const closedSnap = buildSnapshot(
-      [base],
-      [makeIssueState({number: 929, repo: 'fro-bot/agent', state: 'closed'})],
-      EXTERNAL,
-    )
-    const mergedSnap = buildSnapshot(
-      [base],
-      [makeIssueState({number: 929, repo: 'fro-bot/agent', state: 'merged'})],
-      EXTERNAL,
-    )
+    const openSnap = buildSnapshot([base], [makeIssueState({number: 929, repo: 'fro-bot/agent', state: 'open'})])
+    const closedSnap = buildSnapshot([base], [makeIssueState({number: 929, repo: 'fro-bot/agent', state: 'closed'})])
+    const mergedSnap = buildSnapshot([base], [makeIssueState({number: 929, repo: 'fro-bot/agent', state: 'merged'})])
     expect(hashSnapshot(mergedSnap)).not.toBe(hashSnapshot(openSnap))
     expect(hashSnapshot(mergedSnap)).not.toBe(hashSnapshot(closedSnap))
   })
@@ -2163,7 +1895,7 @@ describe('Project-derived state: fro-bot/agent#931', () => {
     const issues: IssueState[] = [
       makeIssueState({number: 931, repo: 'fro-bot/agent', state: 'merged', closed_at: '2026-06-17T00:00:00Z'}),
     ]
-    const snapshot = buildSnapshot(items, issues, EXTERNAL)
+    const snapshot = buildSnapshot(items, issues)
     expect(snapshot.items[0]?.issue_state).toBe('merged')
     expect(snapshot.items[0]?.content_number).toBe(931)
   })
@@ -2190,7 +1922,7 @@ describe('unsupported Project items excluded from snapshot', () => {
       makeProjectItem({content_number: 929, content_repo: 'fro-bot/agent'}),
     ]
     const issues: IssueState[] = [makeIssueState({number: 929, repo: 'fro-bot/agent', state: 'open'})]
-    const snapshot = buildSnapshot(items, issues, EXTERNAL)
+    const snapshot = buildSnapshot(items, issues)
     // The item with empty repo must not appear in the snapshot
     expect(snapshot.items.every(i => i.content_repo !== '')).toBe(true)
     expect(snapshot.items).toHaveLength(1)
@@ -2210,7 +1942,7 @@ describe('unsupported Project items excluded from snapshot', () => {
       makeProjectItem({content_number: 929, content_repo: 'fro-bot/agent'}),
     ]
     const issues: IssueState[] = [makeIssueState({number: 929, repo: 'fro-bot/agent', state: 'open'})]
-    const snapshot = buildSnapshot(items, issues, EXTERNAL)
+    const snapshot = buildSnapshot(items, issues)
     expect(snapshot.items.every(i => i.content_number !== 0)).toBe(true)
     expect(snapshot.items).toHaveLength(1)
     expect(snapshot.items[0]?.content_number).toBe(929)
@@ -2456,17 +2188,7 @@ describe('gateway-rollout-tracker.yaml mention mode', () => {
     })
 
     it('names every evidence source', () => {
-      for (const source of [
-        'linked issues and pull requests',
-        'fro-bot/agent',
-        'fro-bot/dashboard',
-        'marcusrbrown/infra',
-        'Deploy Gateway',
-        'Deploy Dashboard',
-        'deploy.yaml router',
-        'https://dashboard.fro.bot/operator/health',
-        'acceptance-run results',
-      ]) {
+      for (const source of ['linked issues and pull requests', 'acceptance-run results']) {
         expect(flat).toContain(source)
       }
     })
@@ -2782,7 +2504,7 @@ describe('the marker stays under the GitHub comment limit', () => {
 // ─── Program config ───────────────────────────────────────────────────────────
 
 describe('the program config in a snapshot run', () => {
-  // The #3512-shaped fixture and its output as the snapshot printed it before the config existed.
+  // The #3512-shaped fixture and its output as a run prints it.
   const goldenItems = [
     {id: 'PVTI_1', content_number: 907, content_repo: 'fro-bot/agent', status: 'Done', readiness: null, gate: 'Unit 2'},
     {
@@ -2834,17 +2556,8 @@ describe('the program config in a snapshot run', () => {
     {id: 103, author: {login: 'marcusrbrown'}, body: 'no mention here'},
     {id: 104, author: {login: 'marcusrbrown'}, body: '@fro-bot another'},
   ]
-  const goldenSignals = {
-    releases: {agent: {tag_name: 'v0.136.4'}, dashboard: {tag_name: '2026.10.80'}},
-    deploys: {
-      gateway: {workflow_runs: [{id: 42450423239, head_sha: 'aaaa'}]},
-      dashboard: {workflow_runs: [{id: 42450423240, head_sha: 'bbbb'}]},
-      router: {workflow_runs: [{id: 42450423241, head_sha: 'cccc'}]},
-    },
-    health: {ok: true, contractVersion: '1.15.0'},
-  }
   const goldenStdout =
-    '{"should_comment":true,"reason":"gating transition detected — hash changed from deadbeef to e81328e4; operator mention pending (2)","hash":"e81328e4b86d316e8cee53afc629fda1dc992920c711f1c48e69c6a5ddff7f3d","snapshot":{"items":[{"content_number":3512,"content_repo":"fro-bot/.github","status":"In Progress","readiness":null,"gate":"G4c","issue_state":"open","issue_closed_at":null,"issue_labels":[]},{"content_number":907,"content_repo":"fro-bot/agent","status":"Done","readiness":null,"gate":"Unit 2","issue_state":"merged","issue_closed_at":"2026-10-01T00:00:00Z","issue_labels":["x"]},{"content_number":24,"content_repo":"fro-bot/dashboard","status":"In Progress","readiness":"blocked","gate":"Gateway stage 3","issue_state":"open","issue_closed_at":null,"issue_labels":[]},{"content_number":1712,"content_repo":"marcusrbrown/infra","status":"Todo","readiness":null,"gate":null,"issue_state":"closed","issue_closed_at":"2026-10-30T00:00:00Z","issue_labels":[]}],"external":{"agent_release":"v0.136.4","dashboard_release":"2026.10.80","deploy_gateway":{"run_id":42450423239,"head_sha":"aaaa"},"deploy_dashboard":{"run_id":42450423240,"head_sha":"bbbb"},"deploy_router":{"run_id":42450423241,"head_sha":"cccc"},"contract_version":"1.15.0"}},"pending_mention_ids":[101,104],"last_mention_id":104,"marker":"<!-- gateway-rollout-tracker:{\\"hash\\":\\"e81328e4b86d316e8cee53afc629fda1dc992920c711f1c48e69c6a5ddff7f3d\\",\\"last_mention_id\\":104} -->","marker_comment_id":100}\n'
+    '{"should_comment":true,"reason":"gating transition detected — hash changed from deadbeef to c1e7c455; operator mention pending (2)","hash":"c1e7c45596fe2114432fd5d0cabefc3ff2f515799ecb16213b528aba095452b7","snapshot":{"items":[{"content_number":3512,"content_repo":"fro-bot/.github","status":"In Progress","readiness":null,"gate":"G4c","issue_state":"open","issue_closed_at":null,"issue_labels":[]},{"content_number":907,"content_repo":"fro-bot/agent","status":"Done","readiness":null,"gate":"Unit 2","issue_state":"merged","issue_closed_at":"2026-10-01T00:00:00Z","issue_labels":["x"]},{"content_number":24,"content_repo":"fro-bot/dashboard","status":"In Progress","readiness":"blocked","gate":"Gateway stage 3","issue_state":"open","issue_closed_at":null,"issue_labels":[]},{"content_number":1712,"content_repo":"marcusrbrown/infra","status":"Todo","readiness":null,"gate":null,"issue_state":"closed","issue_closed_at":"2026-10-30T00:00:00Z","issue_labels":[]}]},"pending_mention_ids":[101,104],"last_mention_id":104,"marker":"<!-- gateway-rollout-tracker:{\\"hash\\":\\"c1e7c45596fe2114432fd5d0cabefc3ff2f515799ecb16213b528aba095452b7\\",\\"last_mention_id\\":104} -->","marker_comment_id":100}\n'
 
   function goldenEnv(extra: Record<string, string | undefined> = {}): Record<string, string | undefined> {
     return {
@@ -2854,11 +2567,8 @@ describe('the program config in a snapshot run', () => {
       ROLLOUT_TRACKER_COMMENTS_JSON: JSON.stringify(goldenComments),
       ROLLOUT_TRACKER_COMMENT_BODY: undefined,
       ROLLOUT_TRACKER_COMMENT_ID: undefined,
-      ROLLOUT_TRACKER_PROGRAM: undefined,
+      ROLLOUT_TRACKER_PROGRAM: 'gateway',
       ROLLOUT_TRACKER_CONFIG: GATEWAY_CONFIG,
-      ROLLOUT_TRACKER_RELEASES_JSON: JSON.stringify(goldenSignals.releases),
-      ROLLOUT_TRACKER_DEPLOYS_JSON: JSON.stringify(goldenSignals.deploys),
-      ROLLOUT_TRACKER_HEALTH_JSON: JSON.stringify(goldenSignals.health),
       ...extra,
     }
   }
@@ -2887,14 +2597,13 @@ describe('the program config in a snapshot run', () => {
       repo: 'fro-bot/.github',
       project_url: 'https://github.com/users/fro-bot/projects/1',
       operator_login: 'marcusrbrown',
-      evidence: 'gateway',
     })
   })
 
   it("prints #3512's whole preflight line byte for byte, with no field a domain program adds", () => {
     const result = runCliSubprocess(goldenEnv())
     const tail =
-      ',"bootstrap_repos":[],"bootstrap_blocked":[],"public_items":[{"item_id":"PVTI_4","repo":"fro-bot/.github","number":3512},{"item_id":"PVTI_1","repo":"fro-bot/agent","number":907},{"item_id":"PVTI_2","repo":"fro-bot/dashboard","number":24},{"item_id":"PVTI_3","repo":"marcusrbrown/infra","number":1712}],"operator_comment_ids":[101,103,104],"program":{"key":"gateway","issue":"fro-bot/.github#3512","repo":"fro-bot/.github","project_url":"https://github.com/users/fro-bot/projects/1","operator_login":"marcusrbrown","evidence":"gateway"}}\n'
+      ',"bootstrap_repos":[],"bootstrap_blocked":[],"public_items":[{"item_id":"PVTI_4","repo":"fro-bot/.github","number":3512},{"item_id":"PVTI_1","repo":"fro-bot/agent","number":907},{"item_id":"PVTI_2","repo":"fro-bot/dashboard","number":24},{"item_id":"PVTI_3","repo":"marcusrbrown/infra","number":1712}],"operator_comment_ids":[101,103,104],"program":{"key":"gateway","issue":"fro-bot/.github#3512","repo":"fro-bot/.github","project_url":"https://github.com/users/fro-bot/projects/1","operator_login":"marcusrbrown"}}\n'
 
     expect(result.status).toBe(0)
     expect(result.stdout).toBe(`${goldenStdout.slice(0, -2)}${tail}`)
@@ -2915,11 +2624,21 @@ describe('the program config in a snapshot run', () => {
     ])
   })
 
-  it('selects the gateway program when ROLLOUT_TRACKER_PROGRAM is empty or unset', async () => {
-    expect(withoutProgram((await runCliRaw(goldenEnv({ROLLOUT_TRACKER_PROGRAM: ''}))).stdout)).toBe(goldenStdout)
+  it.each([
+    ['unset', undefined],
+    ['empty', ''],
+  ])('exits 1 with a fixed message when ROLLOUT_TRACKER_PROGRAM is %s, before any read', async (_name, program) => {
+    // A config path that does not exist: reading it would change the message.
+    const result = await runCliRaw(
+      goldenEnv({ROLLOUT_TRACKER_CONFIG: join(configRoot, 'absent.json'), ROLLOUT_TRACKER_PROGRAM: program}),
+    )
+
+    expect(result.status).toBe(1)
+    expect(result.stdout).toBe('')
+    expect(result.stderr).toBe('rollout-tracker-snapshot: FATAL — program config: no program named\n')
   })
 
-  it("reports the selected program's issue, repo, project URL, operator login and evidence kind", async () => {
+  it("reports the selected program's issue, repo, project URL, and operator login", async () => {
     const config = writeConfig([
       programEntry(),
       programEntry({
@@ -2927,7 +2646,6 @@ describe('the program config in a snapshot run', () => {
         issue: 'marcusrbrown/plugins#42',
         project: {owner: 'marcusrbrown', number: 9, gateField: 'Gate'},
         operator: {id: 5, login: 'octocat'},
-        evidence: 'none',
       }),
     ])
 
@@ -2939,7 +2657,6 @@ describe('the program config in a snapshot run', () => {
       repo: 'marcusrbrown/plugins',
       project_url: 'https://github.com/users/marcusrbrown/projects/9',
       operator_login: 'octocat',
-      evidence: 'none',
     })
   })
 
@@ -2950,7 +2667,6 @@ describe('the program config in a snapshot run', () => {
         key: 'plugins',
         issue: 'marcusrbrown/plugins#42',
         operator: {id: 5, login: 'octocat'},
-        evidence: 'gateway',
       }),
     ])
 
@@ -3004,51 +2720,6 @@ describe('the program config in a snapshot run', () => {
     expect(result.stderr).toBe(`rollout-tracker-snapshot: FATAL — program config: ${message}\n`)
   })
 
-  it('gives an empty external and makes no external read for evidence none', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'rollout-tracker-nogh-'))
-    try {
-      const calls = join(dir, 'calls.log')
-      writeFileSync(join(dir, 'gh'), `#!/bin/sh\necho "$*" >> '${calls}'\nexit 1\n`)
-      chmodSync(join(dir, 'gh'), 0o755)
-      const config = writeConfig([programEntry({evidence: 'none'})])
-
-      const result = await runCliRaw(
-        goldenEnv({
-          PATH: `${dir}:${process.env.PATH ?? ''}`,
-          ROLLOUT_TRACKER_CONFIG: config,
-          ROLLOUT_TRACKER_RELEASES_JSON: undefined,
-          ROLLOUT_TRACKER_DEPLOYS_JSON: undefined,
-          ROLLOUT_TRACKER_HEALTH_JSON: undefined,
-          ROLLOUT_TRACKER_HEALTH_URL: 'http://127.0.0.1:1/never',
-        }),
-      )
-
-      expect(result.status).toBe(0)
-      const decision = JSON.parse(result.stdout) as PreflightResult
-      expect(decision.snapshot.external).toEqual({})
-      expect(decision.snapshot.items).toHaveLength(4)
-      expect(() => readFileSync(calls, 'utf8')).toThrow()
-    } finally {
-      rmSync(dir, {recursive: true, force: true})
-    }
-  })
-
-  it('hashes an empty external deterministically and differently from a populated one', async () => {
-    const none = writeConfig([programEntry({evidence: 'none'})])
-    const withoutSignals = goldenEnv({
-      ROLLOUT_TRACKER_CONFIG: none,
-      ROLLOUT_TRACKER_RELEASES_JSON: undefined,
-      ROLLOUT_TRACKER_DEPLOYS_JSON: undefined,
-      ROLLOUT_TRACKER_HEALTH_JSON: undefined,
-    })
-
-    const first = JSON.parse((await runCliRaw(withoutSignals)).stdout) as PreflightResult
-    const second = JSON.parse((await runCliRaw(withoutSignals)).stdout) as PreflightResult
-
-    expect(first.hash).toBe(second.hash)
-    expect(first.hash).not.toBe('e81328e4b86d316e8cee53afc629fda1dc992920c711f1c48e69c6a5ddff7f3d')
-  })
-
   it("reads the Project, the owner and the gate field from the program's entry", async () => {
     const dir = mkdtempSync(join(tmpdir(), 'rollout-tracker-project-cfg-'))
     try {
@@ -3073,7 +2744,6 @@ describe('the program config in a snapshot run', () => {
           key: 'octo',
           issue: 'octo/repo#9',
           project: {owner: 'octo', number: 7, gateField: 'Phase Gate'},
-          evidence: 'none',
         }),
       ])
 
@@ -3117,7 +2787,6 @@ describe('the program config in a snapshot run', () => {
           key: 'octo',
           issue: 'octo/repo#9',
           project: {owner: 'octo', number: 7, gateField: 'G'},
-          evidence: 'none',
         }),
       ])
 
@@ -3408,7 +3077,6 @@ function bootstrapConfig(repos: readonly {nameWithOwner: string; nodeId: string}
       key: 'plugins',
       issue: 'fro-bot/.github#4200',
       project: {owner: 'marcusrbrown', number: 9, gateField: 'Gate'},
-      evidence: 'none',
       ...(repos === undefined ? {} : {repos}),
     }),
   ])
@@ -3710,7 +3378,7 @@ describe('operator login case in the preflight', () => {
 })
 
 describe('decideComment with a bootstrap list', () => {
-  const snapshot: RolloutSnapshot = {items: [], external: {}}
+  const snapshot: RolloutSnapshot = {items: []}
   const repo = {nameWithOwner: 'marcusrbrown/plugin-b', nodeId: 'R_b'}
   const previous = {hash: 'h'.repeat(64), last_mention_id: 0}
 
@@ -3939,7 +3607,6 @@ describe('bootstrap authority on the default branch', () => {
           issue: 'fro-bot/.github#4200',
           project: {owner: 'marcusrbrown', number: 9, gateField: 'Gate'},
           operator: {id: 831617, login: 'marcusrbrown'},
-          evidence: 'none',
           ...(repos === undefined ? {} : {repos}),
         },
       ],
@@ -4170,7 +3837,6 @@ describe('a domain program: part issues with the brief', () => {
         key: 'harness',
         issue: 'fro-bot/.github#5000',
         project: {owner: 'fro-bot', number: 9, gateField: 'Gate'},
-        evidence: 'none',
         domain: 'harness-tools',
         repos: [systematic, spaceBus, dashboard],
         part0: [systematic.nameWithOwner, spaceBus.nameWithOwner],
@@ -6120,9 +5786,9 @@ describe('a domain program: part issues with the brief', () => {
       })
 
       it('adds no answers to a program with no domain', () => {
-        expect(hashSnapshot({items: [], external: {}, answers: []})).not.toBe(hashSnapshot({items: [], external: {}}))
-        expect(hashSnapshot({items: [], external: {}, answers: [{repo: 'a/b', answer: 'accepted'}]})).not.toBe(
-          hashSnapshot({items: [], external: {}, answers: []}),
+        expect(hashSnapshot({items: [], answers: []})).not.toBe(hashSnapshot({items: []}))
+        expect(hashSnapshot({items: [], answers: [{repo: 'a/b', answer: 'accepted'}]})).not.toBe(
+          hashSnapshot({items: [], answers: []}),
         )
       })
     })
@@ -6850,7 +6516,7 @@ describe('a domain program: part issues with the brief', () => {
       })
 
       it('is not a rule for a program with no domain: decideComment takes no digest for it', () => {
-        const snapshot = {items: [], external: {}}
+        const snapshot = {items: []}
         const marker = {hash: 'h', last_mention_id: 0, domain_digest: 'a'.repeat(64)}
 
         expect(decideComment(snapshot, 'h', marker, []).should_comment).toBe(false)
@@ -6869,7 +6535,7 @@ describe('a domain program: part issues with the brief', () => {
     })
 
     describe('the wake for a revision hand-over', () => {
-      const snapshot = {items: [], external: {}}
+      const snapshot = {items: []}
       const marker = {hash: 'h', last_mention_id: 0}
       const wake = {transitions: 0, revisions: 2, digest: 'b'.repeat(64), attention: 0}
 

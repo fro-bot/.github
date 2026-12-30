@@ -1725,7 +1725,6 @@ describe('parseRevisionRequests', () => {
             issue: 'fro-bot/.github#5000',
             project: {owner: 'fro-bot', number: 9, gateField: 'Gate'},
             operator: {id: 831617, login: 'marcusrbrown'},
-            evidence: 'none',
           },
         ],
       }),

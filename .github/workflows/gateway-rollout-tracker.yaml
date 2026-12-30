@@ -87,14 +87,12 @@ jobs:
           fi
 
   # ── Preflight: deterministic snapshot + idempotency gate ──────────────────
-  # Reads the GitHub Project, tracked issue states, the latest agent and
-  # dashboard releases, the latest successful infra deploy runs and the
-  # dashboard health contract, builds a stable hash, and compares it to the
-  # hash embedded in the latest @fro-bot tracker marker. Outputs
-  # should_comment=true when the hash changed or an operator @fro-bot comment
-  # has an ID above the mention baseline; the comment that dispatched the run
-  # counts too when it is above the baseline. It also outputs those
-  # pending comment IDs, the complete marker the agent writes and the ID of
+  # Reads the GitHub Project and tracked issue states, builds a stable hash,
+  # and compares it to the hash embedded in the latest @fro-bot tracker
+  # marker. Outputs should_comment=true when the hash changed or an operator
+  # @fro-bot comment has an ID above the mention baseline; the comment that
+  # dispatched the run counts too when it is above the baseline. It also
+  # outputs those pending comment IDs, the complete marker the agent writes and the ID of
   # the latest marker comment (the in-place edit target). A failed read fails
   # the job.
   preflight:
@@ -119,7 +117,6 @@ jobs:
       tracker_repo: ${{ steps.snapshot.outputs.tracker_repo }}
       project_url: ${{ steps.snapshot.outputs.project_url }}
       operator_login: ${{ steps.snapshot.outputs.operator_login }}
-      evidence: ${{ steps.snapshot.outputs.evidence }}
       domain_bootstrap: ${{ steps.snapshot.outputs.domain_bootstrap }}
       domain_goals: ${{ steps.snapshot.outputs.domain_goals }}
       domain_answers: ${{ steps.snapshot.outputs.domain_answers }}
@@ -187,7 +184,6 @@ jobs:
           TRACKER_REPO="$(echo "$RESULT" | jq -r '.program.repo')"
           PROJECT_URL="$(echo "$RESULT" | jq -r '.program.project_url')"
           OPERATOR_LOGIN="$(echo "$RESULT" | jq -r '.program.operator_login')"
-          EVIDENCE="$(echo "$RESULT" | jq -r '.program.evidence')"
           DOMAIN_BOOTSTRAP="$(echo "$RESULT" | jq -r '.domain.bootstrap_instructions // ""')"
           DOMAIN_GOALS="$(echo "$RESULT" | jq -r '.domain.goal_instructions // ""')"
           DOMAIN_ANSWERS="$(echo "$RESULT" | jq -r '.domain.answer_instructions // ""')"
@@ -205,7 +201,6 @@ jobs:
             echo "tracker_repo=${TRACKER_REPO}"
             echo "project_url=${PROJECT_URL}"
             echo "operator_login=${OPERATOR_LOGIN}"
-            echo "evidence=${EVIDENCE}"
             echo "domain_bootstrap<<DOMAIN_BOOTSTRAP_TEXT"
             echo "${DOMAIN_BOOTSTRAP}"
             echo "DOMAIN_BOOTSTRAP_TEXT"
@@ -249,8 +244,7 @@ jobs:
         ${{ needs.preflight.outputs.tracker_issue }} (title, body and comments)
         and the GitHub Project at ${{ needs.preflight.outputs.project_url }}.
         Keep both equal to live state. The program's operator is
-        ${{ needs.preflight.outputs.operator_login }}. The evidence kind is
-        ${{ needs.preflight.outputs.evidence }}.
+        ${{ needs.preflight.outputs.operator_login }}.
 
         Operator comments to answer. Answer exactly the pending mention IDs
         and no others, and fetch each one by ID before acting on it
@@ -275,11 +269,6 @@ jobs:
 
         Evidence. Verify every claim against what you can read:
         - state of the linked issues and pull requests;
-        - when the evidence kind is gateway:
-          - the latest releases of fro-bot/agent and fro-bot/dashboard;
-          - the latest successful marcusrbrown/infra runs of Deploy Gateway,
-            Deploy Dashboard and the deploy.yaml router;
-          - https://dashboard.fro.bot/operator/health (contractVersion);
         - the acceptance-run results the operator posts on
           ${{ needs.preflight.outputs.tracker_issue }}.
         Use the Project items in the public item set as the tracked rollout

@@ -60,7 +60,6 @@ The start run creates an issue and a Project before confirmation. That costs at 
 | `issue` | `owner/repo#n` of the tracker issue. It lives in `fro-bot/.github`, because the relay and the content job only see this repository's comments |
 | `project` | `owner`, `number` and the `gateField` name of the free-text gate column |
 | `operator` | Numeric `id` and `login` of the one person whose comments drive the program |
-| `evidence` | `gateway` for #3512's releases, deploys and health contract. `none` for a program whose evidence is issue and PR state |
 | `repos` | Optional. The confirmed repos (`nameWithOwner`, `nodeId`) that bootstrap files issues in |
 | `domain` | Optional. The key of a domain in `program-domains.json`. A program with a domain files fixed part issues and dispatches through goals, see [Domain programs and their goals](#domain-programs-and-their-goals) |
 | `part0` | Optional, and only with a `domain`. The confirmed repos, as `owner/repo`, whose first ask is Part 0 (adopting dispatch-to-pull-request routing) |

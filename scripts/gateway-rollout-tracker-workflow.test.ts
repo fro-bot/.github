@@ -284,7 +284,6 @@ describe('gateway-rollout-tracker.yaml: the preflight job', () => {
       ['tracker_repo', '.program.repo'],
       ['project_url', '.program.project_url'],
       ['operator_login', '.program.operator_login'],
-      ['evidence', '.program.evidence'],
       ['operator_comment_ids', '.operator_comment_ids'],
       ['bootstrap_repos', '.bootstrap_repos'],
       ['bootstrap_blocked', '.bootstrap_blocked'],
@@ -311,7 +310,7 @@ describe('gateway-rollout-tracker.yaml: the prompt is templated from the preflig
   const flat = prompt.replaceAll(/\s+/g, ' ')
 
   it('names the tracker issue, the Project, the operator and the repository from preflight outputs', () => {
-    for (const output of ['program', 'tracker_issue', 'tracker_repo', 'project_url', 'operator_login', 'evidence']) {
+    for (const output of ['program', 'tracker_issue', 'tracker_repo', 'project_url', 'operator_login']) {
       expect(flat).toContain(expr(`needs.preflight.outputs.${output}`))
     }
   })
@@ -327,10 +326,6 @@ describe('gateway-rollout-tracker.yaml: the prompt is templated from the preflig
   it('reads the program skill by path before acting', () => {
     expect(flat).toContain('Read .agents/skills/cross-repo-program/SKILL.md before you act.')
   })
-
-  it('limits the external evidence to programs whose evidence kind is gateway', () => {
-    expect(flat).toContain('when the evidence kind is gateway')
-  })
 })
 
 describe('gateway-rollout-tracker.yaml: the prompt of a program with no domain', () => {
@@ -342,7 +337,6 @@ describe('gateway-rollout-tracker.yaml: the prompt of a program with no domain',
     'needs.preflight.outputs.tracker_repo': 'fro-bot/.github',
     'needs.preflight.outputs.project_url': 'https://github.com/users/fro-bot/projects/1',
     'needs.preflight.outputs.operator_login': 'marcusrbrown',
-    'needs.preflight.outputs.evidence': 'gateway',
     'needs.preflight.outputs.pending_mention_ids': '[101,104]',
     'needs.preflight.outputs.reason': 'operator mention pending (2)',
     'needs.preflight.outputs.operator_comment_ids': '[101,103,104]',
@@ -369,11 +363,11 @@ describe('gateway-rollout-tracker.yaml: the prompt of a program with no domain',
     })
   }
 
-  it('renders byte for byte as it did before the domain duty existed', () => {
+  it('renders byte for byte with no domain text', () => {
     const rendered = render(String(update?.with?.prompt ?? ''))
 
     expect(createHash('sha256').update(rendered).digest('hex')).toBe(
-      '045a89fe881f2726213611235b615284dc32bb46ae9d50ae35222678e282f1b5',
+      '40241f1f4c6ee6b308323f9fd6f174646e47bafd4a72de39901d57ea692d7d23',
     )
   })
 })
@@ -400,7 +394,6 @@ describe('gateway-rollout-tracker.yaml: the domain bootstrap duty', () => {
         repo: 'fro-bot/.github',
         project_url: 'https://github.com/users/fro-bot/projects/9',
         operator_login: 'marcusrbrown',
-        evidence: 'none',
       },
       ...extra,
     })
@@ -487,7 +480,6 @@ describe('gateway-rollout-tracker.yaml: the domain goal duty', () => {
         repo: 'fro-bot/.github',
         project_url: 'https://github.com/users/fro-bot/projects/9',
         operator_login: 'marcusrbrown',
-        evidence: 'none',
       },
       ...extra,
     })
@@ -546,7 +538,6 @@ describe('gateway-rollout-tracker.yaml: the domain answer duty', () => {
         repo: 'fro-bot/.github',
         project_url: 'https://github.com/users/fro-bot/projects/9',
         operator_login: 'marcusrbrown',
-        evidence: 'none',
       },
       ...extra,
     })

@@ -1570,14 +1570,19 @@ const TRACKER_ISSUE = 4000
 const OPERATOR_ID = 831617
 const STRANGER_ID = 4242
 
-/** The exclusion group the cross-repo-program skill tells a start run to add, filled in for the fixture program. */
-function documentedExclusion(): string {
+/** The exclusion group the cross-repo-program skill documents, with one clause for each program; empty with none. */
+function documentedExclusion(programs: readonly {readonly issue: number; readonly operator: number}[]): string {
+  if (programs.length === 0) return ''
   const skill = readFileSync(resolve(import.meta.dirname, '../.agents/skills/cross-repo-program/SKILL.md'), 'utf8')
+  const clause = '(github.event.issue.number == <n> && github.event.sender.id == <operator id>)'
   const group = [...skill.matchAll(/```yaml\n([\s\S]*?)```/g)]
     .map(match => match[1] ?? '')
-    .find(block => block.includes('<operator id>'))
+    .find(block => block.includes(clause))
   if (group === undefined) throw new Error('the skill documents no exclusion group')
-  return group.replace('<n>', String(TRACKER_ISSUE)).replace('<operator id>', String(OPERATOR_ID))
+  const clauses = programs.map(({issue, operator}) =>
+    clause.replace('<n>', String(issue)).replace('<operator id>', String(operator)),
+  )
+  return group.replace(clause, clauses.join(' || '))
 }
 
 function commentEvent(fixture: {
@@ -1627,7 +1632,7 @@ function issuesEvent(fixture: {
 describe('fro-bot.yaml content-trigger job: issues-branch trust and checkout credential scope', () => {
   const contentJob = froBotParsed.jobs['fro-bot']
   const contentIf = String(contentJob?.if ?? '')
-  const exclusionIf = `${documentedExclusion()} ${contentIf}`
+  const exclusionIf = `${documentedExclusion([{issue: TRACKER_ISSUE, operator: OPERATOR_ID}])} ${contentIf}`
   const checkoutStep = contentJob?.steps?.find(step => step.name === 'Checkout repository')
 
   it('configuration contract: full if predicate matches expected condition (whitespace-normalized)', () => {
@@ -1635,7 +1640,14 @@ describe('fro-bot.yaml content-trigger job: issues-branch trust and checkout cre
     // guard placement drift (right clause text, wrong branch) and an unsafe `|| true`
     // bypass appended to one clause — neither a substring/contains check on a single
     // clause would detect either. This is a static string comparison, not a live GHA evaluation.
-    const expectedIf = `
+    // The exclusion group comes from program-trackers.json, so a program's start or closeout needs no edit here.
+    const {programs} = parseProgramTrackers(
+      readFileSync(resolve(import.meta.dirname, '../program-trackers.json'), 'utf8'),
+    )
+    const exclusion = documentedExclusion(
+      programs.map(entry => ({issue: issueRef(entry).number, operator: entry.operator.id})),
+    )
+    const expectedIf = `${exclusion}
       (
         github.event.pull_request == null ||
         (
