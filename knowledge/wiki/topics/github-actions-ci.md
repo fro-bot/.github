@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-28
+updated: 2026-12-30
 sources:
+  - url: https://github.com/bfra-me/renovate-action/blob/68689ac7ab2f9e7ed103787d251977c2e531de75/.github/workflows/fro-bot.yaml
+    sha: 68689ac7ab2f9e7ed103787d251977c2e531de75
+    accessed: 2026-12-30
   - url: https://github.com/bfra-me/ha-addon-repository/blob/cd0b14ca4f61049c78d7f0294ef281e0a32370b7/.github/workflows/fro-bot.yaml
     sha: cd0b14ca4f61049c78d7f0294ef281e0a32370b7
     accessed: 2026-12-28
@@ -958,6 +961,11 @@ the agent step, which still takes `FRO_BOT_PAT` as `github-token` and sets no
 admitted event, including the two comment families that used to keep it. The
 2026-10-18 analysis was accurate for `1fedb47e`. This survey read only the
 workflow, so it does not show whether scheduled autoheal still pushes.
+
+**Update (2026-12-30, `main` at `68689ac7`):** the delivery half changed in
+#4245. The agent step now sets `output-mode: branch-pr` for `schedule` and for
+a `workflow_dispatch` without a prompt, and `auto` for everything else.
+Checkout still never persists credentials. I read the workflow, not a run.
 
 Source: [Fro Bot workflow](https://github.com/bfra-me/renovate-action/blob/1fedb47e67fdf65dea1f3acc7590b4e0761fe28a/.github/workflows/fro-bot.yaml).
 
@@ -2870,6 +2878,8 @@ _2026-12-23:_ [[marcusrbrown--tokentoilet]] closed the gap described above in #1
 _2026-12-24:_ [[marcusrbrown--dotfiles]] added the same identity check in #3503 (`57ad687f`). Before that, its `issue_comment` runs checked out `refs/pull/N/head` with no fork check, because the job-level condition cannot see a pull request on that event. The step reads the head repository and head SHA in one API call, refuses a repository that is not this one (including an empty name), and outputs the SHA. The checkout uses that SHA and no longer the moving `refs/pull/N/head` ref, so a push after the check does not change what is checked out. I read the workflow, not a run. Source: [dotfiles@30d16e5e](https://github.com/marcusrbrown/.dotfiles/blob/30d16e5ec87304c786df9fe0caff95a1a093c19e/.github/workflows/fro-bot.yaml).
 
 _2026-12-28:_ [[bfra-me--ha-addon-repository]] made the same change in #619 (`cd0b14ca`): identity comparison in both the job condition and the comment step, and a checkout of the SHA the step read instead of `refs/pull/N/head`. Before it, that repository's `issue_comment` runs also had no fork check. I read the workflow, not a run. Source: [ha-addon-repository@cd0b14ca](https://github.com/bfra-me/ha-addon-repository/blob/cd0b14ca4f61049c78d7f0294ef281e0a32370b7/.github/workflows/fro-bot.yaml).
+
+_2026-12-30:_ [[bfra-me--renovate-action]] shows that the job-level form fails open too. Its condition used `!github.event.pull_request.head.repo.fork`. When the fork has been deleted, the head repository is null, the negation is true, and per the pull request an inline `@fro-bot` review comment could check out the fork's commit. #4221 (`a268926f`, merged 2026-12-22) compares `head.repo.full_name` with `github.repository` instead, which a null cannot satisfy. That repository needs no comment-step lookup, because its job condition excludes `issue_comment` on pull requests. I read the workflow and the pull request description, not a run. Source: [renovate-action@68689ac7](https://github.com/bfra-me/renovate-action/blob/68689ac7ab2f9e7ed103787d251977c2e531de75/.github/workflows/fro-bot.yaml).
 
 ### The Control Plane Fails Its Own Delivery Lint (2026-09-08)
 
