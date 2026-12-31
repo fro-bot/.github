@@ -983,6 +983,49 @@ env:
        category, except issues labeled `attention-tracking`: create, label, edit,
        comment on and close those under the attention rules in the output section.
 
+       WAITING SECURITY FIXES
+       `fro-bot` cannot approve its own pull requests, so its security fixes
+       wait for the operator. For every repository above that `gh repo view`
+       confirms PUBLIC in this run and that is not archived, list the open,
+       non-draft PRs that `fro-bot` authored against the default branch, with
+       their changed files, and drop each one that changes no manifest, lockfile
+       or override. For the rest, take the packages whose version the PR's own
+       diff changes, and list every version of each in two lockfiles (the
+       manifest pins where there is no lockfile): the default branch's today,
+       and the one merging would produce, read at `refs/pull/<number>/merge`. A
+       PR with a conflict, or whose merge result does not have the PR's head as
+       its second parent, has none: use its head, and never call it ready. Ask
+       GitHub which critical and high advisories affect each side, skipping
+       withdrawn ones and reading every page of
+       `gh api "advisories?ecosystem=npm&per_page=100&affects=<package>@<version>,..."`
+       with that lockfile's ecosystem. The PR fixes an advisory that affects the
+       default branch's versions and none of the merged ones. The merge result
+       can lag behind the default branch: when its first parent is not that
+       branch's head, the advisory counts as fixed only if every affected copy
+       on the default branch today, by lockfile entry and not only by version,
+       was already in that parent's lockfile. Never judge by the PR's text or by
+       Dependabot alerts alone: some lockfiles get no alerts.
+       A PR that fixes at least one is ready when it merges without a conflict
+       and every check and commit status on its head has finished and none
+       failed. A required check that has not reported is unfinished. Each ready
+       PR is one item under "Awaiting you" ending "key: <PR URL> —
+       security-fix-waiting". It names the highest severity, the number of
+       advisories it fixes, the PR's age in days and the step: review and merge
+       it. Only when GitHub reports its `mergeStateStatus` as BEHIND is the step
+       to comment `@fro-bot` asking for a branch update first, because some
+       repositories stop counting the operator's approval after they push. When
+       a newer ready PR in the same repository fixes all the same advisories,
+       list only that one and say which PR it replaces. List critical fixes
+       first, then the oldest, at most 10, then one line with the number left
+       out, if any. Under Oversight, one line links each PR that fixes an
+       advisory but is not ready, and each PR, ready or not, that leaves an
+       affected copy of a package it changes, with the highest severity and the
+       reason: a conflict, a failing or unfinished check, or the copy that
+       stays. A repository whose PRs, checks or lockfiles cannot be read is
+       could-not-check: name it, and drop none of its earlier items. These items
+       follow the attention rules in the output section and the PUBLIC-ONLY
+       REPORT RULE.
+
        STALE DEPENDENCIES
        Check every repository above that `gh repo view` confirms PUBLIC in this run,
        that is not archived and that has a Renovate workflow and a Renovate

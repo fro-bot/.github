@@ -2792,6 +2792,83 @@ describe('fro-bot.yaml wiki context in the rendered prompts', () => {
   })
 })
 
+describe('fro-bot.yaml waiting security fixes in Oversight', () => {
+  const env = froBotParsed.env as Record<string, string>
+  const categories = flat(env.OBSERVE_CATEGORIES ?? '')
+  const oversight = categories.slice(categories.indexOf('5. OVERSIGHT'), categories.indexOf('6. CROSS-PROJECT'))
+  const waiting = oversight.slice(oversight.indexOf('WAITING SECURITY FIXES'), oversight.indexOf('STALE DEPENDENCIES'))
+
+  it('sits in category 5, between the Detect list and the stale-dependency check', () => {
+    expect(waiting).toContain('WAITING SECURITY FIXES')
+    expect(oversight.indexOf('WAITING SECURITY FIXES')).toBeGreaterThan(oversight.indexOf('Detect:'))
+    expect(waiting.length).toBeLessThan(3000)
+  })
+
+  it('reads only public, non-archived repositories and the fro-bot PRs that change dependencies', () => {
+    expect(waiting).toContain('`gh repo view` confirms PUBLIC in this run and that is not archived')
+    expect(waiting).toContain('the open, non-draft PRs that `fro-bot` authored against the default branch')
+    expect(waiting).toContain('drop each one that changes no manifest, lockfile or override')
+  })
+
+  it('decides what a PR fixes from what merging it would leave, not from its text or the alerts', () => {
+    expect(waiting).toContain(
+      "the packages whose version the PR's own diff changes, and list every version of each in two lockfiles",
+    )
+    expect(waiting).toContain(
+      "the default branch's today, and the one merging would produce, read at `refs/pull/<number>/merge`",
+    )
+    expect(waiting).toContain(
+      '`gh api "advisories?ecosystem=npm&per_page=100&affects=<package>@<version>,..."` with that lockfile\'s ecosystem',
+    )
+    expect(waiting).toContain(
+      "fixes an advisory that affects the default branch's versions and none of the merged ones",
+    )
+    expect(waiting).toContain(
+      "Never judge by the PR's text or by Dependabot alerts alone: some lockfiles get no alerts",
+    )
+  })
+
+  it('credits a lagging merge result only for copies it already knew about', () => {
+    expect(waiting).toContain(
+      "when its first parent is not that branch's head, the advisory counts as fixed only if every affected copy on the default branch today, by lockfile entry and not only by version, was already in that parent's lockfile",
+    )
+  })
+
+  it('never calls a PR ready with a conflict or while a required check is missing', () => {
+    expect(waiting).toContain(
+      "A PR with a conflict, or whose merge result does not have the PR's head as its second parent, has none: use its head, and never call it ready",
+    )
+    expect(waiting).toContain(
+      'ready when it merges without a conflict and every check and commit status on its head has finished and none failed. A required check that has not reported is unfinished',
+    )
+  })
+
+  it('makes each ready PR an "Awaiting you" item with a stable key, its severity and its age', () => {
+    expect(waiting).toContain('one item under "Awaiting you" ending "key: <PR URL> — security-fix-waiting"')
+    expect(waiting).toContain("the highest severity, the number of advisories it fixes, the PR's age in days")
+  })
+
+  it('asks for a branch update only when GitHub requires one, and has Fro Bot do it', () => {
+    expect(waiting).toContain(
+      'Only when GitHub reports its `mergeStateStatus` as BEHIND is the step to comment `@fro-bot` asking for a branch update first',
+    )
+  })
+
+  it('caps the list without hiding the fixes it leaves out', () => {
+    expect(waiting).toContain(
+      'List critical fixes first, then the oldest, at most 10, then one line with the number left out, if any',
+    )
+    expect(waiting).toContain(
+      'Under Oversight, one line links each PR that fixes an advisory but is not ready, and each PR, ready or not, that leaves an affected copy of a package it changes, with the highest severity and the reason',
+    )
+  })
+
+  it('never reads an unreadable repository as having nothing waiting', () => {
+    expect(waiting).toContain('cannot be read is could-not-check: name it, and drop none of its earlier items')
+    expect(waiting).toContain('the attention rules in the output section and the PUBLIC-ONLY REPORT RULE')
+  })
+})
+
 describe('fro-bot.yaml stale-dependency check in Oversight', () => {
   const env = froBotParsed.env as Record<string, string>
   const categories = flat(env.OBSERVE_CATEGORIES ?? '')
