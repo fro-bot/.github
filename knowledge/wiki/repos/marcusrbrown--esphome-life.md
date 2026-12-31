@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/esphome.life
 created: 2026-04-18
-updated: 2026-12-30
+updated: 2026-12-31
 sources:
   - url: https://github.com/marcusrbrown/esphome.life
     sha: 32138381e60aff308ebba61b3702068fa72bd753
@@ -413,6 +413,8 @@ and the `Renovate` step runs only when `steps.filter.outputs.changes == 'true'` 
 The new finding is in that exception. **The mislabeled workflow is invisible to the filter that the workflow it calls uses to decide whether to run.** `update-repo-settings.yaml` is not in `default_path_filters`, and the caller does not set the `path-filters` input the upstream workflow exposes. The practical consequence is an inversion: a merge that changes *only* the mis-pathed file is the one case that costs nothing, while every Renovate PR that touches `renovate.yaml` or `renovate.json5` — which is what Renovate's PRs in this repo almost always touch — triggers the duplicate pass. **The wrong workflow is self-triggering by construction:** the bot's own output is the input that makes the misconfiguration fire.
 
 Measured over the survey window (2026-08-27 → 2026-09-14, run numbers 1275 → 1303): **29 `Update Repo Settings` runs, 28 of which executed a full Renovate pass**, none of which applied `.github/settings.yml`.
+
+**2026-12-31 — the introducing commit is found.** Finding 3 above stopped at 2025-07-27 without reaching the origin. The wrong path came in with [`7b36b0f`](https://github.com/marcusrbrown/esphome.life/commit/7b36b0fe3dde91b404a2cf6de57ecfd816c20e46) ("ci(renovate): modernize (#147)", 2025-06-02), which replaced a correct `update-repo-settings.yaml@adace02 # v2.3.1` target with `renovate.yaml@6b6336a # v3.0.1`. The caller was therefore right before that commit, and has been wrong for almost 19 months. At `10d5730` it still calls `renovate.yaml` (v4.54.0), and [run 52901792316](https://github.com/marcusrbrown/esphome.life/actions/runs/52901792316) passed with a `Renovate` step and no settings step. The live repository description and the four required checks on `main` match `.github/settings.yml`; the other settings were not compared.
 
 ### Branch Protection
 

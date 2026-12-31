@@ -12534,3 +12534,15 @@ In [[bfra-me--renovate-action]] I updated current-state values where they stand:
 Reads: repository metadata, the recursive listing, the latest releases, the compare from `93a96fbd` with patches for workflows and manifests, `fro-bot.yaml`, `action.yaml`, `package.json`, and the #4221 description. `renovate.json5` and `docker/entrypoint.sh` changed by one line each and were not read. Issues, workflow runs and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/bfra-me/renovate-action
+
+## [2026-12-31 06:22] manual-edit | repo:marcusrbrown/esphome.life
+
+Added a dated note to [[marcusrbrown--esphome-life]] naming the commit that pointed the "Update Repo Settings" workflow at the Renovate reusable workflow: `7b36b0f` (#147, 2025-06-02). Earlier surveys had not reached the origin. Also reconfirmed the wrong target at `10d5730` from the workflow file and its latest run.
+
+Sources: https://github.com/marcusrbrown/esphome.life/commit/7b36b0fe3dde91b404a2cf6de57ecfd816c20e46, https://github.com/marcusrbrown/esphome.life/actions/runs/52901792316
+
+## [2026-12-31 06:24] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@c90194ccd578ff23a82a5c847484dc311f1f556d
