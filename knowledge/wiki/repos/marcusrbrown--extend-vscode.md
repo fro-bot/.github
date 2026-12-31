@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/extend-vscode
 created: 2026-04-18
-updated: 2026-12-16
+updated: 2026-12-31
 sources:
   - url: https://github.com/marcusrbrown/extend-vscode
     sha: a4dcbbb175828a60855053d778fd21903a3d73d6
@@ -75,9 +75,12 @@ related:
   - github-actions-ci
   - probot-settings
 node_id: MDEwOlJlcG9zaXRvcnkzMTMzNjg1OTU=
+archived: 2026-12-31
 ---
 
 # marcusrbrown/extend-vscode
+
+This repository is archived and no longer surveyed; its page is kept for reference.
 
 Modular toolkit for building VS Code extensions. Provides typed abstractions for commands, webviews, tree views, status bar, tasks, telemetry, configuration, and logging — targeting both Node.js and Web (browser) extension hosts.
 
@@ -188,7 +191,7 @@ and [workflow directory](https://github.com/marcusrbrown/extend-vscode/tree/3c1d
 - **Purpose:** Reference extension + reusable toolkit for VS Code extension development
 - **Default branch:** `main`
 - **Created:** 2020-11-16
-- **Last push:** 2026-12-15T08:28:18Z (re-verified 2026-12-16; repo id `313368595`, `private: false`, not a fork, not archived)
+- **Last push:** 2026-12-31T04:23:26Z (re-verified 2026-12-31; repo id `313368595`, `private: false`, not a fork, not archived)
 - **Version:** 0.1.0 (pre-release, semantic-release configured — **still zero tags, zero GitHub releases** as of 2026-09-15. The earlier "never fired" gloss is superseded: `publish.yaml` has run **233 times** and succeeded end-to-end on three of them. See the 2026-09-15 delta.)
 - **License:** MIT
 - **Engine:** VS Code `^1.102.0` (unchanged across all seventeen surveys, while `@types/vscode` has advanced to **1.150.0** — see 2026-09-15 delta)
@@ -233,7 +236,7 @@ The extension builds for both Node.js (`out/node/`) and Web (`out/web/`) via `ts
 | --- | --- | --- |
 | TypeScript | `tsconfig.json` (extends `@bfra.me/tsconfig`) | Target ES2020, bundler resolution, noEmit |
 | tsup | `tsup.config.ts` | Dual node/web outputs |
-| ESLint | `eslint.config.ts` (`@bfra.me/eslint-config` 0.51.0) | Includes prettier, no-only-tests, node-dependencies |
+| ESLint | `eslint.config.ts` (`@bfra.me/eslint-config` 0.54.0) | Includes prettier, no-only-tests, node-dependencies |
 | Prettier | `.prettierrc.yaml` | Formatting |
 | Vitest | `vitest.config.ts`, `vitest.config.web.ts` | Unit (Node) + web tests, coverage via `@vitest/coverage-v8` |
 | Playwright | `visual-test.config.ts` | Visual regression tests |
