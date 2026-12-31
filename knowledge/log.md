@@ -12534,3 +12534,61 @@ In [[bfra-me--renovate-action]] I updated current-state values where they stand:
 Reads: repository metadata, the recursive listing, the latest releases, the compare from `93a96fbd` with patches for workflows and manifests, `fro-bot.yaml`, `action.yaml`, `package.json`, and the #4221 description. `renovate.json5` and `docker/entrypoint.sh` changed by one line each and were not read. Issues, workflow runs and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/bfra-me/renovate-action
+
+## [2026-12-31 06:22] manual-edit | repo:marcusrbrown/esphome.life
+
+Added a dated note to [[marcusrbrown--esphome-life]] naming the commit that pointed the "Update Repo Settings" workflow at the Renovate reusable workflow: `7b36b0f` (#147, 2025-06-02). Earlier surveys had not reached the origin. Also reconfirmed the wrong target at `10d5730` from the workflow file and its latest run.
+
+Sources: https://github.com/marcusrbrown/esphome.life/commit/7b36b0fe3dde91b404a2cf6de57ecfd816c20e46, https://github.com/marcusrbrown/esphome.life/actions/runs/52901792316
+
+## [2026-12-31 06:24] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@c90194ccd578ff23a82a5c847484dc311f1f556d
+
+## [2026-12-31 10:11] ingest | repo:marcusrbrown/saturn-devkit
+
+Surveyed marcusrbrown/saturn-devkit and updated the control-plane wiki.
+
+First survey of marcusrbrown/saturn-devkit. Created [[marcusrbrown--saturn-devkit]] from `main` at `4cd1494a`: a public, MIT-licensed Rust tool that reads, writes and runs programs on a Sega Saturn over a USB DataLink, plus SH-2 programs for the console. The repository was created today and has three commits, one workflow (`ci.yaml`) and no releases.
+
+There is no Fro Bot workflow, so the page records a follow-up draft PR. Renovate is not on `main`; open PR #2 adds its config file but no workflow.
+
+In [[github-actions-ci]] I added a dated note on rebuilding committed binaries and comparing them byte for byte, a row in the repository list, and the matching `sources` and `related` entries. No entity or comparison page changed.
+
+Reads: repository metadata, the recursive listing, commit, branch, PR and workflow run lists, the file list of PR #2, both READMEs, `Cargo.toml`, `.gitignore` and `ci.yaml`. Rust and assembly source, the build script and `docs/` were not read. The corrections context was empty. No target code was run.
+
+Sources: https://github.com/marcusrbrown/saturn-devkit
+
+## [2026-12-31 13:13] ingest | repo:fro-bot/fro-bot.github.io
+
+Verified the target; no wiki page changed.
+
+Repeat survey of fro-bot/fro-bot.github.io: verified and not changed. `main` is still at `3e44653c`, the single 2026-02-09 commit, and the complete tree is still one `CNAME` file. The repository is public, not archived, has no license, and still has GitHub Pages on.
+
+[[fro-bot--fro-bot-github-io]] is untouched. It already records that there is no Fro Bot workflow and that a separate draft PR is recommended. No topic, entity or comparison page changed.
+
+Reads: repository metadata, the commit list and the recursive listing. There is no README, manifest or workflow file to read. The contents of `CNAME`, DNS, the TLS certificate, redirects, Pages settings and issues were not checked, so the page's dated findings on those are not reconfirmed. In particular, the last measured certificate expired on 2026-11-06 and its renewal has not been verified. The corrections context was empty.
+
+Sources: https://github.com/fro-bot/fro-bot.github.io
+
+## [2026-12-31 13:15] ingest | repo:marcusrbrown/extend-vscode
+
+Surveyed marcusrbrown/extend-vscode and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/extend-vscode. `main` moved `170c1a12` → `90d08995` in seven Renovate commits (#600–#606), which touched only `package.json`, `pnpm-lock.yaml` and two workflow pins: `typescript-eslint` 8.75.0 → 8.77.0 and `bfra-me/.github` v4.49.0 → v4.54.0. Both callers still use the matching upstream workflow paths.
+
+No material change, so no dated note: public, MIT, TypeScript, not archived, default branch `main`, pnpm 10.34.5, version `0.1.0`, `engines.vscode` `^1.102.0`, no tags or releases, and the same six workflows. Renovate is still set up. There is still no Fro Bot workflow, which the page already records.
+
+In [[marcusrbrown--extend-vscode]] I corrected two undated lines in place: the last push, and `@bfra.me/eslint-config` in the tooling table (0.51.0 → 0.54.0, stale since before this window). Bumped `updated`. No `sources` entry was added and dated sections are unchanged. No topic, entity or comparison page changed.
+
+Reads: repository metadata, the recursive listing, the compare from `170c1a12`, README, `package.json`, `pnpm-workspace.yaml`, `.node-version` and all six workflows. `renovate.json5`, `settings.yml`, source, issues, PRs, workflow runs and applied settings were not checked. The corrections context was empty. No target code was run.
+
+Sources: https://github.com/marcusrbrown/extend-vscode
+
+## [2026-12-31 22:07] manual-edit | repo:marcusrbrown/extend-vscode
+
+Archived `marcusrbrown/extend-vscode`. Its page carries the archive date and notice; surveys skip it.
+
+Sources: none
