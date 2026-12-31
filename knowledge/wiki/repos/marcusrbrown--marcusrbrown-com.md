@@ -2,9 +2,12 @@
 type: repo
 title: marcusrbrown/marcusrbrown.com
 created: 2026-07-13
-updated: 2026-12-19
+updated: 2026-12-30
 node_id: R_kgDOPOkk2A
 sources:
+  - url: https://github.com/marcusrbrown/marcusrbrown.com
+    sha: 5e46e8877c2cba9bcbde042664d98276bfacd796
+    accessed: 2026-12-30
   - url: https://github.com/marcusrbrown/marcusrbrown.com
     sha: 389552270f1093250ad104a1160f53bba91693f1
     accessed: 2026-07-13
@@ -62,6 +65,8 @@ related:
 Personal brand site for Marcus R. Brown ("Principal Software Engineer"). Single-page React 19 landing site deployed to [[github-pages]] at [marcusrbrown.com](https://marcusrbrown.com). Simpler than [[marcusrbrown--marcusrbrown-github-io]] (the full developer portfolio at mrbro.dev) — no routing, no theme system, no blog.
 
 **Current state:** `main` at `3202a610`; Fro Bot pinned to `fro-bot/agent` **v0.167.1** (`d2a51a03`) with `isolate-agent: 'true'` and no `omo-providers` input; pnpm **11.29.1**; Renovate preset `#5.2.17` via `bfra-me/.github` **v4.50.0**; `pnpm/action-setup` v6.1.1; the workspace declares **18** overrides (adds `zod@<4.6.6` and `cross-spawn: '>=7.1.0 <8'`; `minimatch` range widened to `>=7.0.0 <11.0.1`). The `Run Fro Bot` step now passes an explicit `output-mode` (`branch-pr` for a prompted non-review dispatch, otherwise `auto`), a tiered `model` (`FRO_BOT_MODEL_REVIEW` / `FRO_BOT_MODEL_ACT`, each falling back to `FRO_BOT_MODEL`), and a `trace-endpoint`; the dated sections below that say the caller has no explicit `output-mode` describe earlier commits. The step also passes `systematic-config` and backs sessions up to S3 (`s3-backup: 'true'`, static `FRO_BOT_S3_*` keys), and the job queues on a `fro-bot-action-session-store` concurrency group under a 45-minute `timeout-minutes`. The comment-trigger fork preflight now compares `.head.repo.full_name` with the repository, so the jq `//` admission defect in the 2026-11-01 section describes earlier commits.
+
+**2026-12-30 finding: scheduled fixes do not land.** At `5e46e887`, `output-mode` is `branch-pr` only for a prompted dispatch outside review mode, so both crons use `auto`, and no step after `Run Fro Bot` commits anything. The scheduled run [52671791719](https://github.com/marcusrbrown/marcusrbrown.com/actions/runs/52671791719) logged `outputMode: auto` and passed. Its report, and earlier ones, claim a corrected test path in `AGENTS.md`, but `main` still names `src/hooks/UseScrollReveal.test.ts` (the file is `src/hooks/__tests__/UseScrollReveal.test.tsx`) and no open pull request carries the fix. [[marcusrbrown--marcusrbrown]] had the same gap and closed it with `branch-pr` on its scheduled fixing runs.
 
 ## Bounded source snapshot (2026-11-01)
 

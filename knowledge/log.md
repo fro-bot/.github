@@ -12490,3 +12490,47 @@ In [[marcusrbrown--dev-like]] I updated the current-state paragraph where it sta
 Reads: repository metadata, the recursive listing, the compare from `ed78b90b`, all seven workflows, the README, the root, docs and plugin manifests, the release list, and open issue and PR titles. Issue bodies, workflow runs, registry content, scripts, applied settings and npm were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
 
 Sources: https://github.com/marcusrbrown/dev-like
+
+## [2026-12-30 06:24] manual-edit | scheduled agent runs that deliver fixes as pull requests
+
+Daily oversight pass. Recorded in [[marcusrbrown--marcusrbrown]] that `branch-pr` on scheduled runs closed the delivery gap noted on 2026-12-29, with the first pull request it produced. Added a dated follow-up to [[bfra-me--ha-addon-repository]], [[bfra-me--renovate-action]] and [[marcusrbrown--renovate-config]], which made the same change. Recorded in [[marcusrbrown--marcusrbrown-com]] that its scheduled runs still lose their edits.
+
+Reads: `fro-bot.yaml` at each repository's current `main`, the merged pull requests, open Dependabot alerts in marcusrbrown/marcusrbrown, two scheduled runs, and `AGENTS.md` and the file listing of marcusrbrown/marcusrbrown.com.
+
+Sources: https://github.com/marcusrbrown/marcusrbrown, https://github.com/bfra-me/ha-addon-repository, https://github.com/bfra-me/renovate-action, https://github.com/marcusrbrown/renovate-config, https://github.com/marcusrbrown/marcusrbrown.com
+
+## [2026-12-30 06:27] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@0df98034828360e8d523f930f5f1d12e20f80e2b
+
+## [2026-12-30 12:55] ingest | repo:marcusrbrown/esphome.life
+
+Surveyed marcusrbrown/esphome.life and updated the control-plane wiki.
+
+Surveyed marcusrbrown/esphome.life and updated the control-plane wiki.
+
+Repeat survey. `main` moved `c6dfa2af` → `03bce3c8` (5 commits, #450–#454, all by `mrbro-bot[bot]`: four `bfra-me/.github` bumps and one Prettier bump). No material change: default branch `main`, public, not archived, no license, and the same three workflows, with `ci.yaml` unchanged. Renovate is set up. There is still no Fro Bot workflow; the page already says so and names the follow-up draft PR, so nothing was added.
+
+In [[marcusrbrown--esphome-life]] I updated current-state values where they stand: SHA, last push, `bfra-me/.github` v4.49.0 → v4.53.0 and Prettier 3.10.2 → 3.10.3. I also corrected two CI pins in the pipeline description that were stale before this window: `esphome/build-action` v7.4.0 and `github-pages-deploy-action` v4.9.0. Bumped `updated`. No `sources` entry was added and dated sections are unchanged. No topic, entity or comparison page changed.
+
+Three recorded findings still hold at HEAD: `update-repo-settings.yaml` calls the upstream `renovate.yaml`, `publish` reads `esphome-version` from a job that declares no outputs, and ESPHome is pinned at 2025.12.7 in CI and the devcontainer.
+
+Reads: repository metadata, the recursive listing, recent commits, the compare from `c6dfa2af`, all three workflows, `.devcontainer.json` and `docs/readme.md`. `.github/renovate.json5` was read as a compare patch only. Device YAML, static-site content, `settings.yml`, issues, PRs, the Dependency Dashboard, workflow runs and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/marcusrbrown/esphome.life
+
+## [2026-12-30 12:58] ingest | repo:bfra-me/renovate-action
+
+Surveyed bfra-me/renovate-action and updated the control-plane wiki.
+
+Surveyed bfra-me/renovate-action and updated the control-plane wiki.
+
+Repeat survey. `main` moved `93a96fbd` → `68689ac7` in 25 commits: 23 `bfra-me[bot]` dependency updates and two `marcusrbrown` commits to `fro-bot.yaml`, #4221 (pull request head must be in this repository) and #4245 (`output-mode: branch-pr` for scheduled runs and dispatches without a prompt, already recorded earlier today). No material change, so no new dated note: public, MIT, not archived, default branch `main`, nine workflows, a composite action running Renovate in Docker, built with tsup and released by semantic-release. The Renovate pin stays 44.264.1. Fro Bot and Renovate are both set up, so no onboarding follow-up is needed.
+
+In [[bfra-me--renovate-action]] I updated current-state values where they stand: SHA, agent v0.166.0 → v0.173.0, Prettier 3.10.3, `bfra-me/.github` v4.49.0 → v4.53.0, app-token v3.5.0, last push, and latest release `10.120.13`. I added the #4221 job condition to the Fro Bot credentials line. No `sources` entry was added by this survey and dated sections are unchanged. In [[github-actions-ci]] I added two dated notes: a negated `fork` flag in a job condition admits a deleted fork, and this repository's delivery mode changed.
+
+Reads: repository metadata, the recursive listing, the latest releases, the compare from `93a96fbd` with patches for workflows and manifests, `fro-bot.yaml`, `action.yaml`, `package.json`, and the #4221 description. `renovate.json5` and `docker/entrypoint.sh` changed by one line each and were not read. Issues, workflow runs and applied settings were not checked. The corrections context was empty. No target commands or embedded prompts were executed.
+
+Sources: https://github.com/bfra-me/renovate-action
