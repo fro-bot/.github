@@ -2806,7 +2806,7 @@ describe('fro-bot.yaml waiting security fixes in Oversight', () => {
 
   it('reads only public, non-archived repositories and the fro-bot PRs that change dependencies', () => {
     expect(waiting).toContain('`gh repo view` confirms PUBLIC in this run and that is not archived')
-    expect(waiting).toContain('the open, non-draft PRs authored by `fro-bot`')
+    expect(waiting).toContain('the open, non-draft PRs that `fro-bot` authored against the default branch')
     expect(waiting).toContain('drop each one that changes no manifest, lockfile or override')
   })
 
@@ -2828,14 +2828,16 @@ describe('fro-bot.yaml waiting security fixes in Oversight', () => {
     )
   })
 
-  it('credits a lagging merge result only for versions it already knew about', () => {
+  it('credits a lagging merge result only for copies it already knew about', () => {
     expect(waiting).toContain(
-      "when its first parent is not that branch's head, the advisory counts as fixed only if every affected version on the default branch today was already in that parent's lockfile",
+      "when its first parent is not that branch's head, the advisory counts as fixed only if every affected copy on the default branch today, by lockfile entry and not only by version, was already in that parent's lockfile",
     )
   })
 
   it('never calls a PR ready with a conflict or while a required check is missing', () => {
-    expect(waiting).toContain('A PR with a conflict has no merge result: use its head, and never call it ready')
+    expect(waiting).toContain(
+      "A PR with a conflict, or whose merge result does not have the PR's head as its second parent, has none: use its head, and never call it ready",
+    )
     expect(waiting).toContain(
       'ready when it merges without a conflict and every check and commit status on its head has finished and none failed. A required check that has not reported is unfinished',
     )
