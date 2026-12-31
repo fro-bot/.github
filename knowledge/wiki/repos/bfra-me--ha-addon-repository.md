@@ -2,8 +2,11 @@
 type: repo
 title: bfra-me/ha-addon-repository
 created: 2026-05-20
-updated: 2026-12-28
+updated: 2026-12-30
 sources:
+  - url: https://github.com/bfra-me/ha-addon-repository
+    sha: 75c838da0677f26c2e2408de77165e6495e367df
+    accessed: 2026-12-30
   - url: https://github.com/bfra-me/ha-addon-repository
     sha: 0a163c3fa8846704103658142fa742f40d165743
     accessed: 2026-05-20
@@ -75,6 +78,8 @@ Template repository for a Home Assistant add-on repository. GitHub template (`is
 This is the bfra-me ecosystem's add-on counterpart to Marcus's runtime [[marcusrbrown--ha-config]] — where ha-config consumes add-ons and integrations, this repo defines the scaffolding for building and publishing new ones.
 
 Current state (checked 2026-12-28 at `cd0b14ca`): Fro Bot runs `fro-bot/agent` **v0.164.0** with `isolate-agent: true` (#607), plus `trace-endpoint`/`trace-headers` (#613) and `systematic-config` (#614) inputs, and both reusable `bfra-me/.github` callers are at **v4.46.0** (#615). The job is now three steps: a check that refuses pull requests from other repositories on comment triggers (#619), the checkout, and `Run Fro Bot`, with no `output-mode` input and no persistence step. The `Lint` path's Prettier gate now runs **3.10.2** (#617) and the add-on linter is v2.21.3 (#609).
+
+**2026-12-30 update:** [#621](https://github.com/bfra-me/ha-addon-repository/pull/621) (`4c3783a9`) sets `output-mode: branch-pr` for scheduled runs, so the "no `output-mode`" statement above no longer holds. The checkout still uses `persist-credentials: false`. See [[marcusrbrown--marcusrbrown]] for the first confirmed delivery under the same change. The agent pin is now v0.173.0 (#620).
 
 ## 2026-11-13 — Three commits, two files, one input deleted
 
