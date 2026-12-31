@@ -12572,3 +12572,17 @@ Repeat survey of fro-bot/fro-bot.github.io: verified and not changed. `main` is 
 Reads: repository metadata, the commit list and the recursive listing. There is no README, manifest or workflow file to read. The contents of `CNAME`, DNS, the TLS certificate, redirects, Pages settings and issues were not checked, so the page's dated findings on those are not reconfirmed. In particular, the last measured certificate expired on 2026-11-06 and its renewal has not been verified. The corrections context was empty.
 
 Sources: https://github.com/fro-bot/fro-bot.github.io
+
+## [2026-12-31 13:15] ingest | repo:marcusrbrown/extend-vscode
+
+Surveyed marcusrbrown/extend-vscode and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/extend-vscode. `main` moved `170c1a12` → `90d08995` in seven Renovate commits (#600–#606), which touched only `package.json`, `pnpm-lock.yaml` and two workflow pins: `typescript-eslint` 8.75.0 → 8.77.0 and `bfra-me/.github` v4.49.0 → v4.54.0. Both callers still use the matching upstream workflow paths.
+
+No material change, so no dated note: public, MIT, TypeScript, not archived, default branch `main`, pnpm 10.34.5, version `0.1.0`, `engines.vscode` `^1.102.0`, no tags or releases, and the same six workflows. Renovate is still set up. There is still no Fro Bot workflow, which the page already records.
+
+In [[marcusrbrown--extend-vscode]] I corrected two undated lines in place: the last push, and `@bfra.me/eslint-config` in the tooling table (0.51.0 → 0.54.0, stale since before this window). Bumped `updated`. No `sources` entry was added and dated sections are unchanged. No topic, entity or comparison page changed.
+
+Reads: repository metadata, the recursive listing, the compare from `170c1a12`, README, `package.json`, `pnpm-workspace.yaml`, `.node-version` and all six workflows. `renovate.json5`, `settings.yml`, source, issues, PRs, workflow runs and applied settings were not checked. The corrections context was empty. No target code was run.
+
+Sources: https://github.com/marcusrbrown/extend-vscode
