@@ -983,6 +983,38 @@ env:
        category, except issues labeled `attention-tracking`: create, label, edit,
        comment on and close those under the attention rules in the output section.
 
+       WAITING SECURITY FIXES
+       `fro-bot` cannot approve its own pull requests, so its security fixes wait
+       for the operator. For every repository above that `gh repo view` confirms
+       PUBLIC in this run and that is not archived, list the open, non-draft PRs
+       authored by `fro-bot` with their changed files, and drop each one that
+       changes no manifest, lockfile or override. For the rest, take the packages
+       whose version the PR's own diff changes, and list every version of each in
+       the default branch's lockfile today and in the lockfile on the PR's head
+       (the manifest pins where there is no lockfile). Ask GitHub which critical
+       and high advisories affect each side, reading every page of
+       `gh api "advisories?ecosystem=npm&per_page=100&affects=<package>@<version>,..."`
+       with that lockfile's ecosystem. The PR fixes an advisory that affects the
+       default branch's versions and none of the head's. Never judge by the PR's
+       text or by Dependabot alerts alone: some lockfiles get no alerts.
+       A PR that fixes at least one is ready when it has no merge conflict and
+       every check and commit status on its head has finished and none failed. Each
+       ready PR is one item under "Awaiting you" ending "key: <PR URL> —
+       security-fix-waiting". It names the highest severity, the number of
+       advisories it fixes, the PR's age in days and the step: review and merge it.
+       Only when GitHub reports its `mergeStateStatus` as BEHIND is the step to
+       comment `@fro-bot` asking for a branch update first, because some
+       repositories stop counting the operator's approval after they push. When a
+       newer ready PR in the same repository fixes all the same advisories, list
+       only that one and say which PR it replaces. List critical fixes first, then
+       the oldest, at most 10, then one line with the number left out, if any.
+       Under Oversight, link in one line the other PRs that fix an advisory, or
+       that remove only some of the copies it affects, each with its reason: a
+       conflict, a failing or unfinished check, or an affected copy that stays. A
+       repository whose PRs, checks or lockfiles cannot be read is could-not-check:
+       name it, and drop none of its earlier items. These items follow the
+       attention rules in the output section and the PUBLIC-ONLY REPORT RULE.
+
        STALE DEPENDENCIES
        Check every repository above that `gh repo view` confirms PUBLIC in this run,
        that is not archived and that has a Renovate workflow and a Renovate
