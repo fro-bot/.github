@@ -12560,3 +12560,15 @@ In [[github-actions-ci]] I added a dated note on rebuilding committed binaries a
 Reads: repository metadata, the recursive listing, commit, branch, PR and workflow run lists, the file list of PR #2, both READMEs, `Cargo.toml`, `.gitignore` and `ci.yaml`. Rust and assembly source, the build script and `docs/` were not read. The corrections context was empty. No target code was run.
 
 Sources: https://github.com/marcusrbrown/saturn-devkit
+
+## [2026-12-31 13:13] ingest | repo:fro-bot/fro-bot.github.io
+
+Verified the target; no wiki page changed.
+
+Repeat survey of fro-bot/fro-bot.github.io: verified and not changed. `main` is still at `3e44653c`, the single 2026-02-09 commit, and the complete tree is still one `CNAME` file. The repository is public, not archived, has no license, and still has GitHub Pages on.
+
+[[fro-bot--fro-bot-github-io]] is untouched. It already records that there is no Fro Bot workflow and that a separate draft PR is recommended. No topic, entity or comparison page changed.
+
+Reads: repository metadata, the commit list and the recursive listing. There is no README, manifest or workflow file to read. The contents of `CNAME`, DNS, the TLS certificate, redirects, Pages settings and issues were not checked, so the page's dated findings on those are not reconfirmed. In particular, the last measured certificate expired on 2026-11-06 and its renewal has not been verified. The corrections context was empty.
+
+Sources: https://github.com/fro-bot/fro-bot.github.io
