@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-30
+updated: 2026-12-31
 sources:
+  - url: https://github.com/marcusrbrown/saturn-devkit/blob/4cd1494a62f11629b2a6ad83eac92aae24c75e90/.github/workflows/ci.yaml
+    sha: 4cd1494a62f11629b2a6ad83eac92aae24c75e90
+    accessed: 2026-12-31
   - url: https://github.com/bfra-me/renovate-action/blob/68689ac7ab2f9e7ed103787d251977c2e531de75/.github/workflows/fro-bot.yaml
     sha: 68689ac7ab2f9e7ed103787d251977c2e531de75
     accessed: 2026-12-30
@@ -506,6 +509,7 @@ tags:
     detection-mapping,
   ]
 related:
+  - marcusrbrown--saturn-devkit
   - marcusrbrown--panthea
   - marcusrbrown--sparkle
   - marcusrbrown--dotfiles
@@ -535,6 +539,19 @@ related:
 ---
 
 # GitHub Actions CI
+
+## Rebuild a committed binary and compare it byte for byte (2026-12-31)
+
+[[marcusrbrown--saturn-devkit]] commits small SH-2 program images (`saturn/*.prg`) next to their assembly source. Its `saturn-programs` job rebuilds them into `$RUNNER_TEMP` and runs `cmp` against each committed file, so an image that does not match its source fails the job.
+
+Two details matter when copying this:
+
+- **The loop follows the committed files.** It iterates over `saturn/*.prg`, so a program that the build script produces but nobody committed is not reported. Comparing the two file lists as well would catch that.
+- **The assembler version is part of the check.** The job runs on `ubuntu-24.04`, not `ubuntu-latest`, but installs `binutils-sh-elf` without a version. A package update that changes the output would fail the job with no source change.
+
+I read the workflow file and saw that CI passed at this commit. I did not read the build script or test either case.
+
+Sources: [ci.yaml @4cd1494a](https://github.com/marcusrbrown/saturn-devkit/blob/4cd1494a62f11629b2a6ad83eac92aae24c75e90/.github/workflows/ci.yaml).
 
 ## An agent that cannot build the project needs a named source of evidence (2026-12-28)
 
@@ -1512,6 +1529,7 @@ Cross-cutting CI/CD patterns observed across Marcus's repositories in the Fro Bo
 - [[fro-bot--agent]] — Path-filtered Setup → Lint, Build (dist/ drift detection + CI SBOM as of v0.75.0), Test, Test Action (live self-referencing PR review), Dependency Review, Release (semantic-release via `next` → `release` PR flow), CodeQL, Scorecard; plus fenced `harness-release.yaml` (read-only build job / OIDC trusted-publish). **Bun-based workspace CI as of the 2026-06-24 survey** (migrated off pnpm; `packageManager: bun@1.3.14`, `bun.lock`), joining [[marcusrbrown--systematic]] / [[marcusrbrown--infra]] in the Bun-CI cohort
 - [[marcusrbrown--containers]] — Multi-arch container builds, Python/Dockerfile linting, Trivy security scanning
 - [[marcusrbrown--voussoir]] — Swift tests, app build and engine check in one `macos-latest` job; Fro Bot on Linux; Renovate and settings sync through [[bfra-me--github]]
+- [[marcusrbrown--saturn-devkit]] — Rust format, lint and hardware-free tests on `macos-latest`; SH-2 program rebuild and byte comparison on `ubuntu-24.04`; no Fro Bot workflow (2026-12-31)
 - [[marcusrbrown--ha-config]] — YAML lint, Remark lint, Prettier, Home Assistant config validation
 - [[marcusrbrown--github]] — Prettier-only CI, Renovate with event-driven triggers, Probot settings sync
 - [[marcusrbrown--systematic]] — **8 committed workflows** (2026-09-21), all `state: active`: `main.yaml` (521 lines — Build with **seven** generated-artifact drift gates, Typecheck with three required tsconfig scopes, Lint, Test, **Host Contract**, Registry, Docs Build, Release, Publish Claude Code Plugin), `docs.yaml` (`release: [published]` → Astro/Starlight build → cross-repo force-push to `fro-bot/systematic:gh-pages` under a `fro-bot`-scoped App token), `fro-bot.yaml` (732 lines / 38 KB, **two-mode**, single `30 3` cron with a day-gated Sunday category, agent **v0.113.2**, conditional `output-mode: branch-pr`), `renovate.yaml` + `update-repo-settings.yaml` (`bfra-me/.github` reusable callers @ **v4.31.0**), `codeql-analysis.yaml`, `scorecard.yaml`, `copilot-setup-steps.yaml`. Required contexts on `main`: `[Build, Docs Build, Fro Bot, Typecheck, Lint, Test, Registry, Release, Analyze (typescript), CodeQL, Renovate / Renovate]`, `enforce_admins: true`, `required_linear_history: true`, `required_pull_request_reviews: null` — note `Host Contract` is absent from the list and binds only through `Release`'s `needs:`. Source of the 2026-09-21 findings below on non-lying required jobs, advisory-first gate promotion, and cross-channel lag measurement

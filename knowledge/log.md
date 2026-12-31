@@ -12546,3 +12546,17 @@ Sources: https://github.com/marcusrbrown/esphome.life/commit/7b36b0fe3dde91b404a
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@c90194ccd578ff23a82a5c847484dc311f1f556d
+
+## [2026-12-31 10:11] ingest | repo:marcusrbrown/saturn-devkit
+
+Surveyed marcusrbrown/saturn-devkit and updated the control-plane wiki.
+
+First survey of marcusrbrown/saturn-devkit. Created [[marcusrbrown--saturn-devkit]] from `main` at `4cd1494a`: a public, MIT-licensed Rust tool that reads, writes and runs programs on a Sega Saturn over a USB DataLink, plus SH-2 programs for the console. The repository was created today and has three commits, one workflow (`ci.yaml`) and no releases.
+
+There is no Fro Bot workflow, so the page records a follow-up draft PR. Renovate is not on `main`; open PR #2 adds its config file but no workflow.
+
+In [[github-actions-ci]] I added a dated note on rebuilding committed binaries and comparing them byte for byte, a row in the repository list, and the matching `sources` and `related` entries. No entity or comparison page changed.
+
+Reads: repository metadata, the recursive listing, commit, branch, PR and workflow run lists, the file list of PR #2, both READMEs, `Cargo.toml`, `.gitignore` and `ci.yaml`. Rust and assembly source, the build script and `docs/` were not read. The corrections context was empty. No target code was run.
+
+Sources: https://github.com/marcusrbrown/saturn-devkit
