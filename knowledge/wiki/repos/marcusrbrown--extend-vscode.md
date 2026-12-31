@@ -75,9 +75,12 @@ related:
   - github-actions-ci
   - probot-settings
 node_id: MDEwOlJlcG9zaXRvcnkzMTMzNjg1OTU=
+archived: 2026-12-31
 ---
 
 # marcusrbrown/extend-vscode
+
+This repository is archived and no longer surveyed; its page is kept for reference.
 
 Modular toolkit for building VS Code extensions. Provides typed abstractions for commands, webviews, tree views, status bar, tasks, telemetry, configuration, and logging — targeting both Node.js and Web (browser) extension hosts.
 

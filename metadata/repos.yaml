@@ -81,7 +81,7 @@ repos:
   - owner: marcusrbrown
     name: extend-vscode
     added: 2026-04-18
-    onboarding_status: onboarded
+    onboarding_status: archived
     last_survey_at: 2026-12-31
     last_survey_status: success
     has_fro_bot_workflow: false

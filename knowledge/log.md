@@ -12586,3 +12586,9 @@ In [[marcusrbrown--extend-vscode]] I corrected two undated lines in place: the l
 Reads: repository metadata, the recursive listing, the compare from `170c1a12`, README, `package.json`, `pnpm-workspace.yaml`, `.node-version` and all six workflows. `renovate.json5`, `settings.yml`, source, issues, PRs, workflow runs and applied settings were not checked. The corrections context was empty. No target code was run.
 
 Sources: https://github.com/marcusrbrown/extend-vscode
+
+## [2026-12-31 22:07] manual-edit | repo:marcusrbrown/extend-vscode
+
+Archived `marcusrbrown/extend-vscode`. Its page carries the archive date and notice; surveys skip it.
+
+Sources: none
