@@ -55,6 +55,22 @@
       matchPackageNames: ['typescript'],
       allowedVersions: '<6.1.0',
     },
+    {
+      // cross-spawn 8 is an ES module without a default export. execa, which Stryker uses, and the MCP SDK both
+      // import the default one and ask for 7. Lift this when nothing in bun.lock asks for 7 anymore.
+      description: 'Keep the cross-spawn override on 7, the major its requesters need',
+      matchDepTypes: ['overrides'],
+      matchPackageNames: ['cross-spawn'],
+      allowedVersions: '<8',
+    },
+    {
+      // Only postcss uses nanoid, and it asks for 3. Nothing in CI would notice a newer major. Lift this when
+      // postcss moves on.
+      description: 'Keep the nanoid override on 3, the major postcss needs',
+      matchDepTypes: ['overrides'],
+      matchPackageNames: ['nanoid'],
+      allowedVersions: '<4',
+    },
   ],
   postUpgradeTasks: {
     commands: ['bun run bootstrap', 'bun run fix'],
