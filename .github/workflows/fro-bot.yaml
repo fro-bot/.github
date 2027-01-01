@@ -527,15 +527,15 @@ env:
     of `>>`, ahead of any `|` stage) add `&&` and the repository filter, then `&& <job_attribute> !=
     "<self_job>"`, then one `&& resource.service.name != "<excluded>"` for each entry of `exclude_services`.
     The job filter drops this job's own traces, and the service filters drop the excluded services. The
-    repository filter is either `<repository_attribute> = "<repo>"` for each confirmed repository, joined with
-    `||` inside parentheses, or one regex `<repository_attribute> =~ "(<repo>|<repo>)"` over the confirmed list
-    with each literal dot written `[.]` (for example `fro-bot/[.]github`) and never `\.`. `<repo>` is the full
-    `owner/name` that the attribute holds, for example `fro-bot/.github`. Where the store rejects the combined
-    query, run one query per confirmed repository and add the counts. Tempo has only the service, so a Tempo
-    read excludes services; a Langfuse read carries the same repository and job filters and also excludes
-    every entry of `exclude_environments` with `environment != "<excluded environment>"`. Then count by the
-    `count`: `span-count` appends `| count_over_time() by (<repository_attribute>)` to the composed query and
-    runs it through `query_tempo_metrics` with `type: "instant"`, never `range`: a range read sums step
+    repository filter is one regex over the confirmed list that writes each owner once,
+    `<repository_attribute> =~ "<owner>/(<name>|<name>)|<owner>/(<name>)"`, with each literal dot written `[.]`
+    (for example `fro-bot/([.]github|agent)`) and never `\.`. `<repo>` is the full `owner/name` that the
+    attribute holds, for example `fro-bot/.github`. Keep it in this short form: the store rejects some long
+    queries. Where it rejects the combined query, run one query per confirmed repository and add the counts. Tempo
+    has only the service, so a Tempo read excludes services; a Langfuse read carries the same repository and job
+    filters and also excludes every entry of `exclude_environments` with `environment != "<excluded environment>"`.
+    Then count by the `count`: `span-count` appends `| count_over_time() by (<repository_attribute>)` to the composed
+    query and runs it through `query_tempo_metrics` with `type: "instant"`, never `range`: a range read sums step
     buckets whose first bucket starts before the window and can count spans outside it. The count is the
     sum of the series and the affected repositories are the series with a value above zero; `trace-search` runs the composed query as a search through
     `search_tempo_traces`, counts the traces it returns and takes the affected repositories from their
@@ -573,8 +573,12 @@ env:
       spans remaining after reconciliation: the sum of one `count()` per remaining span set.
     - `query_tempo_metrics` reads are aggregates and need no splitting. A search that only finds run links
       for a class may stop at its limit, since links are capped at three.
-    - Retry only a 429, 502 or 504, with a pause, and give up after the third attempt; the store allows 120
-      requests per minute. Any other error is not retried.
+    - Tempo and Langfuse reads share one budget: the gate in front of both stores accepts 120 requests in 60
+      seconds and 4 at a time from this job, and answers 429 past either. Send at most 4 reads at once. Retry only
+      a 429, 502 or 504, and give up after the third attempt. Before a retry, wait with `sleep` in the shell: 60
+      seconds after a 429 whose message says `"reason":"rate"`, 5 seconds otherwise. Code Mode has no timer, so a
+      program that gets a 429 ends and returns what it has read and what is left, and the next program reads only
+      what is left. Any other error is not retried.
     - A missing attribute is unknown, never zero or a default. When a store reports an average and a count,
       sum it as the average times the count.
     - Langfuse content adds detail and never sets a count.
@@ -644,13 +648,18 @@ env:
     failure classes only, and the window ends at the step start, so the running audit's own calls are already
     outside it. A job is a value of
     `<job_attribute>`; a run is one `<repository_attribute>`, `<run_id_attribute>`, job and attempt together.
+    - Read in this order, so that a read that stops costs the least: the two Tempo sums, then Model calls and Cost
+      for every pair, then the first calls. Read no first call before Model calls and Cost have been read for every
+      pair. A job kind's first-call walk ends at its first read that still fails after the third attempt: its cell
+      is `unknown`, so no further attempt of that kind is read.
     - Every Tempo sum is read through `query_tempo_metrics` with `type: "instant"`, never `range`, and each sum
       reads one attribute and puts `<attribute> > 0` in the selector, ahead of the repository filter. A sum over
       an attribute the selector does not constrain returns a fraction of the true total. For the input and the
-      cache-read attribute, compose the selector one confirmed repository at a time and append
-      `| sum_over_time(<attribute>) by (<job_attribute>)`. A job's sums are its series added over the
-      repositories, and every job outside `job_kinds` is added into `other jobs`. A repository and job pair
-      with a series above zero in the input read is a pair that had model calls.
+      cache-read attribute, compose one selector over the whole confirmed list with the repository regex and append
+      `| sum_over_time(<attribute>) by (<job_attribute>, <repository_attribute>)`: one query per attribute, not one
+      per repository. Where the store rejects that query, run one query per confirmed repository. A job's sums are
+      its series added over the repositories, and every job outside `job_kinds` is added into `other jobs`. A
+      repository and job pair with a series above zero in the input read is a pair that had model calls.
     - Cache hit is the cache-read sum over the input sum of the same job kind, over the calls that report usage
       only: a call that reports input tokens but no cache-read attribute adds 0 to the cache-read sum, and a
       job kind with no call that reports usage, or whose input sum is zero, prints `-`. Print a percentage with
