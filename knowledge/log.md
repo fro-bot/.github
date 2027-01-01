@@ -12629,3 +12629,19 @@ Bumped `updated`. No `sources` entry was added and dated sections are unchanged.
 Reads: repository metadata, the branch, commit, issue, workflow, release and tag lists, recursive listings at four commits and the root listing at `86b5b7f`. Page, schema and search-index contents, npm, live HTTP and the upstream deploy workflow were not read, so the cause of the second commit is not known. The corrections context was empty. No target code was run.
 
 Sources: https://github.com/fro-bot/systematic
+
+## [2027-01-01 13:53] ingest | repo:marcusrbrown/sparkle
+
+Surveyed marcusrbrown/sparkle and updated the control-plane wiki.
+
+Surveyed marcusrbrown/sparkle and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/sparkle. `main` is at `1ee6319`, 35 commits past the last survey's `84c629c`: 28 by `mrbro-bot[bot]`, 5 by `marcusrbrown`, 2 by `fro-bot`. One change is material: #2365 removed `apps/fro-jive`, the Expo app, and the README no longer describes mobile development. Still public, MIT, TypeScript, not archived, default branch `main`, pnpm 11.29.1, Node 24.24.0, same seven workflows. Fro Bot and Renovate are both still set up, so no onboarding follow-up is needed.
+
+In [[marcusrbrown--sparkle]] I added one short dated note on the removal and one current-state paragraph: the root `typedoc` workaround is gone (#2368), `@parcel/watcher` is set to `false` in `allowBuilds` (#2362), and the scheduled runs share a concurrency group (#2370). I corrected undated lines where they stand: the intro, last push, the issue and PR count, toolchain versions, the mobile framework row, the workspace tree, the two report prompts and the WASM shell bullet. I removed the `expo` tag and bumped `updated`. No `sources` entry was added and dated sections are unchanged.
+
+In [[github-actions-ci]] I added two dated notes and one `sources` entry. The first describes how two crons now share one daily report issue (#2370). The second records that sparkle dropped `IS_SUNDAY_UTC` at 08:24 UTC, after the 07:02 contradiction note listed it as still using that form. No entity or comparison page changed.
+
+Reads: repository metadata, directory listings, the commit list and the compare from `84c629c`, the root README, every workspace manifest, `.node-version`, `main.yaml` and `fro-bot.yaml`. Not checked: source, the lockfile, issues, PRs, security alerts, workflow runs and the live site. `.github/renovate.json5` lost 32 lines and was not read, so the page's Renovate details, including the React Native grouping rules, are not reconfirmed. The index description still mentions Expo; the trusted writer owns that file. The corrections context was empty. No target code was run.
+
+Sources: https://github.com/marcusrbrown/sparkle
