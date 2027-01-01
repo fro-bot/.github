@@ -30,7 +30,7 @@ tags:
 
 `fro-bot/agent` gives its OpenCode child an allowlisted environment. A variable set with `$GITHUB_ENV`, a step output or the agent step's `env` is dropped unless its name is allowed. A prompt gate that reads it sees nothing and skips, and the run passes.
 
-Put the value in the prompt text, or have the agent compute it with a command.
+For a flag, a date or another non-secret value, have the agent compute it with a command, or write it into the prompt text. Never do that with a token: the filter withholds credentials on purpose, and a prompt would hand them to the model.
 
 ## Symptoms
 
@@ -57,7 +57,9 @@ Cadence: this category runs only on Sundays UTC. Before doing any
 category 7 work, run `date -u +%u` and proceed only if it prints 7.
 ```
 
-Or have the workflow write the value into the prompt. `marcusrbrown/systematic` computes a `RUN_CONTEXT` line and appends it to `AUTOHEAL_PROMPT` with `format()` ([`.github/workflows/fro-bot.yaml:942-958`](https://github.com/marcusrbrown/systematic/blob/690a209daa2be1ccdcb8111515d330ef740f89f4/.github/workflows/fro-bot.yaml#L942-L958)). Its [2026-12-27 report](https://github.com/marcusrbrown/systematic/issues/1858) has the Sunday section.
+Or have the workflow write a trusted, non-secret value into the prompt. `marcusrbrown/systematic` computes a `RUN_CONTEXT` line and appends it to `AUTOHEAL_PROMPT` with `format()` ([`.github/workflows/fro-bot.yaml:942-958`](https://github.com/marcusrbrown/systematic/blob/690a209daa2be1ccdcb8111515d330ef740f89f4/.github/workflows/fro-bot.yaml#L942-L958)). Its [2026-12-27 report](https://github.com/marcusrbrown/systematic/issues/1858) has the Sunday section.
+
+When a check needs a credential, run it in a workflow step of its own with a narrowly scoped token, and give the agent only the result. The dispatch report in this repository works that way ([`.github/workflows/fro-bot.yaml:2137-2197`](https://github.com/fro-bot/.github/blob/3b64c6e9bedb09675a5878be05110dd37ea16b34/.github/workflows/fro-bot.yaml#L2137-L2197)).
 
 ## Why This Works
 
@@ -70,7 +72,7 @@ The filter arrived in [fro-bot/agent#1148](https://github.com/fro-bot/agent/pull
 - When a prompt names an environment variable, check the name against the allowlist in the agent version you pin.
 - For any gate that skips work, look for its output on a day it should appear. A green run proves nothing.
 - Treat a repeated "skipped because empty" note as a bug to fix, not a status.
-- The same applies to a check that reads a dropped value and still exits 0. `getAutomationConfig` reads `GITHUB_TOKEN ?? ''` at [`scripts/update-badges.ts:349`](https://github.com/marcusrbrown/marcusrbrown/blob/3ca974a8336336f9c03d3314df084d21e53947a2/scripts/update-badges.ts#L349), and the `badges:update` smoke gate [passed on fallback data with no cache and no token](https://github.com/marcusrbrown/marcusrbrown/issues/926).
+- A check that reads a dropped value can also exit 0 and look fine. `getAutomationConfig` reads `GITHUB_TOKEN ?? ''` at [`scripts/update-badges.ts:349`](https://github.com/marcusrbrown/marcusrbrown/blob/3ca974a8336336f9c03d3314df084d21e53947a2/scripts/update-badges.ts#L349), and the `badges:update` smoke gate [passed on fallback data with no cache and no token](https://github.com/marcusrbrown/marcusrbrown/issues/926).
 
 Not proven yet: the first Sunday run after the five fixes is 2027-01-03.
 
