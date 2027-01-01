@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/sparkle
 created: 2026-04-28
-updated: 2026-12-16
+updated: 2027-01-01
 sources:
   - url: https://github.com/marcusrbrown/sparkle
     sha: 1a6b44ef092a5c0fac52497250bf1e65edfa55d2
@@ -59,7 +59,6 @@ tags:
   - tailwindcss
   - radix-ui
   - turborepo
-  - expo
   - vite
   - astro
   - github-pages
@@ -84,9 +83,21 @@ node_id: MDEwOlJlcG9zaXRvcnkzMTYxMDA5ODY=
 
 # marcusrbrown/sparkle
 
-**Sparkle** — a TypeScript playground and monorepo showcasing cross-platform web and mobile development. React component library, design token system, Expo/React Native mobile app, Astro Starlight documentation site, and comprehensive build tooling via Turborepo and pnpm workspaces.
+**Sparkle** — a TypeScript playground and monorepo for web and WASM development patterns. React component library, cross-platform design token system, Zig/WASM web shell, Astro Starlight documentation site, and comprehensive build tooling via Turborepo and pnpm workspaces.
 
 Current state: `fro-bot.yaml` no longer has the branch-pr credential-restore step (no `http.extraheader` write). The `Resolve delivery mode` gate now feeds only the agent's `output-mode`, and the agent runs with `isolate-agent: 'true'`. Checkout still sets `persist-credentials: false`.
+
+Also current: the root `typedoc` workaround is gone (#2368), and `pnpm-workspace.yaml` lists `@parcel/watcher` in `allowBuilds` as `false` (#2362). All scheduled Fro Bot runs, and dispatches without a custom prompt outside review mode, share one concurrency group (#2370).
+
+## 2027-01-01 — The Mobile App Was Removed
+
+`marcusrbrown`'s [#2365](https://github.com/marcusrbrown/sparkle/commit/d1a3a12) deleted `apps/fro-jive`, the Expo/React Native app, on 2026-12-31. `apps/` now holds only `moo-dang`; the eight packages are the same. The README now describes "modern web and WASM development patterns", where it used to say "modern web, mobile, and WASM". The Fro Bot review prompt no longer mentions the app or the mobile platform.
+
+React Native support is not fully gone. `@sparkle/theme` still exports `./react-native`, and the README still lists React Native in its stack. No workspace manifest declares `expo` or `react-native`, so no app in this repo uses that export on a device any more.
+
+The 2026-09-13 survey traced the unfixable `image-size` alerts to this app through Metro. I did not check whether they have closed.
+
+Read at `1ee6319`: [README](https://github.com/marcusrbrown/sparkle/blob/1ee63195ce9caad8f51ec62017eb1629b842d3bd/readme.md), the `apps/` and `packages/` listings, every workspace manifest, and the [Fro Bot workflow](https://github.com/marcusrbrown/sparkle/blob/1ee63195ce9caad8f51ec62017eb1629b842d3bd/.github/workflows/fro-bot.yaml).
 
 ## 2026-11-14 Limited Re-survey — A Pure Bump Interval and a Lockfile-Only Security Fix
 
@@ -367,14 +378,14 @@ _Public `main` HEAD `76b80d8a7a4a86d9888b1ed49e9abaadcd19feec`; reads limited to
 - **Purpose:** Experimental playground for modern TypeScript monorepo patterns, cross-platform UI, and design system tooling
 - **Default branch:** `main`
 - **Created:** 2020-11-26
-- **Last push:** 2026-12-16
+- **Last push:** 2027-01-01
 - **Homepage:** https://sparkle.mrbro.dev (Astro Starlight docs site on GitHub Pages; the GitHub `homepage` API field still reads `null` at the 2026-09-13 survey — unchanged across eleven surveys — but Pages is live and the autoheal daemon browser-verifies it nightly)
 - **License:** MIT
 - **Topics:** `typescript`, `playground`, `next-js`, `react`, `vite`
 - **Package manager:** pnpm 11.29.1
 - **Node.js:** 24.24.0 (pinned via `.node-version`)
 - **Stars:** 2, **Forks:** 0, **Watchers:** 2 (steady)
-- **Open issues:** 8 (non-PR), **Open PRs:** 2, **Has GitHub Pages:** yes
+- **Open issues and PRs:** 8 combined, **Has GitHub Pages:** yes
 - **`node_id`:** `MDEwOlJlcG9zaXRvcnkzMTYxMDA5ODY=`
 
 ## 2026-09-13 Survey — The Backlog Drained and the Repo Audited Its Own Documentation Generator
@@ -508,14 +519,14 @@ This page has recorded "Probot settings extending `fro-bot/.github:common-settin
 | Layer             | Technology                                                                        |
 | ----------------- | --------------------------------------------------------------------------------- |
 | Language          | TypeScript 5.9.3 (strict mode, ESM-only `"type": "module"`)                      |
-| Build             | Turborepo 2.9.x, tsdown 0.16.x, Vite                                             |
+| Build             | Turborepo 2.11.x, tsdown 0.16.x, Vite                                            |
 | Framework (web)   | React 19.x, Radix UI primitives, Tailwind CSS                                    |
-| Framework (mobile)| Expo / React Native                                                               |
+| Framework (mobile)| None; `@sparkle/theme` still exports React Native tokens                          |
 | Component docs    | Storybook                                                                         |
 | Documentation     | Astro Starlight (`@sparkle/docs`), TypeDoc, automated JSDoc extraction            |
 | Testing           | Vitest, Testing Library, axe-core accessibility, Playwright visual regression     |
-| Linting           | ESLint 9.39.4 via `@bfra.me/eslint-config` 0.51.0 + Prettier via `@bfra.me/prettier-config` 0.16.8 (`120-proof` — 120 char) |
-| TypeScript config | Extends `@bfra.me/tsconfig` 0.13.0                                               |
+| Linting           | ESLint 9.39.5 via `@bfra.me/eslint-config` 0.54.1 + Prettier via `@bfra.me/prettier-config` 0.16.14 (`120-proof` — 120 char) |
+| TypeScript config | Extends `@bfra.me/tsconfig` 0.13.2                                               |
 | Git hooks         | `simple-git-hooks` + `nano-staged` (runs `eslint --fix`, `sort-package-json`)     |
 | Monorepo tools    | `@manypkg/cli` (workspace consistency checks), Changesets (versioning)            |
 | Bundler           | tsdown (library packages), Vite (apps), Astro (docs)                              |
@@ -543,7 +554,6 @@ _Toolchain drift (2026-07-11 survey at SHA `2ef1cf1`):_ **Major version cutover:
 ```
 sparkle/
 ├── apps/
-│   ├── fro-jive/           # Expo/React Native mobile app
 │   └── moo-dang/           # WASM web shell app (Vite)
 ├── packages/
 │   ├── ui/                 # @sparkle/ui — React component library (Radix + Tailwind)
@@ -562,7 +572,7 @@ sparkle/
 └── .changeset/             # Changesets configuration
 ```
 
-_Package and app membership is unchanged across all eleven surveys: `packages/{config,error-testing,storybook,test-utils,theme,types,ui,utils}` and `apps/{fro-jive,moo-dang}`._
+_Package membership is unchanged across all surveys: `packages/{config,error-testing,storybook,test-utils,theme,types,ui,utils}`. `apps/` held `fro-jive` and `moo-dang` until `fro-jive` was removed on 2026-12-31._
 
 ### Build Graph (Turborepo)
 
@@ -611,7 +621,7 @@ Astro Starlight at `docs/` with automated documentation generation:
 | --- | --- |
 | `turbo.json` | Task graph and caching configuration |
 | `pnpm-workspace.yaml` | Workspace packages: `packages/*`, `apps/*`, `docs`, `scripts` |
-| `.node-version` | Node.js 24.20.0 |
+| `.node-version` | Node.js 24.24.0 |
 | `eslint.config.ts` | Root ESLint config |
 | `tsconfig.json` / `tsconfig.node.json` | TypeScript project references |
 | `.github/actions/setup-ci/` | Composite CI setup action |
@@ -671,8 +681,8 @@ The `regenerate-docs.yaml` workflow detects package source changes, runs TypeDoc
 The workflow carries three inline prompts (~9000 tokens combined):
 
 - **`PR_REVIEW_PROMPT`:** 7-focus-area review targeting cross-package side effects, ESM invariants, TypeScript strict, cross-platform theme, Vitest coverage, security, and changeset coverage. Verdict format: `PASS | CONDITIONAL | REJECT`.
-- **`MAINTENANCE_PROMPT`:** Perpetual issue "Daily Maintenance Report" updated daily at 17:00 UTC. 14-day rolling window, historical summary, 9 sections including cross-project intelligence, docs site health, and Renovate dashboard state.
-- **`AUTOHEAL_PROMPT`:** Perpetual issue "Daily Autohealing Report" updated daily at 05:00 UTC. 8 categories: errored PRs, security, code quality, DX fixes, quality gates, docs site health (live via agent-browser), cross-project intelligence, and upstream modernization watch (Sundays only). Scope cap and dependency ownership rules match the ecosystem standard.
+- **`MAINTENANCE_PROMPT`:** Runs daily at 17:00 UTC and owns the "## Maintenance" section of the day's report issue, "Daily Fro Bot Report — YYYY-MM-DD (UTC)" (#2370). 9 sections including cross-project intelligence, docs site health, and Renovate dashboard state.
+- **`AUTOHEAL_PROMPT`:** Runs daily at 05:00 UTC and owns the "## Autohealing" section of the same issue. The old "Daily Autohealing Report" and "Daily Maintenance Report" titles are retired. 8 categories: errored PRs, security, code quality, DX fixes, quality gates, docs site health (live via agent-browser), cross-project intelligence, and upstream modernization watch (Sundays only). Scope cap and dependency ownership rules match the ecosystem standard.
 
 ### Delivery-Mode Gate (new 2026-09-06)
 
@@ -732,13 +742,13 @@ The repo also has:
 - **Health check:** `scripts/health-check.ts` validates workspace, dependencies, TypeScript setup, and environment.
 - **Error reporting:** `scripts/enhanced-error-reporter.ts` wraps `tsc` with better error output.
 - **AI context:** `.github/copilot-instructions.md` (comprehensive), `.ai/` directory (analysis, audit, notes, plan, review, security subdirs). No root `AGENTS.md` observed.
-- **Versioning:** Changesets (`@changesets/cli` 2.31.0) — pre-release changeset `initial-theme-release.md` present.
+- **Versioning:** Changesets (`@changesets/cli` 2.31.1) — pre-release changeset `initial-theme-release.md` present.
 - **`consola`:** Required logger (no `console.log` per conventions).
 
 ## Notable Patterns
 
 - **Cross-platform design system:** The `@sparkle/theme` + `@sparkle/ui` combo provides a design token pipeline from shared tokens to CSS custom properties (web) and StyleSheet objects (native). This is the only Marcus repo attempting cross-platform UI.
-- **Expo/React Native app:** `apps/fro-jive` is an Expo mobile application — unique in the portfolio. `apps/moo-dang` is a WASM web shell — also unique.
+- **WASM web shell:** `apps/moo-dang` is a WASM web shell — unique in the portfolio.
 - **Astro Starlight documentation:** Full documentation site with automated TypeDoc generation, accessibility auditing, and GitHub Pages deployment. The docs pipeline is more sophisticated than any other Marcus repo.
 - **Zig support:** The CI setup action optionally installs Zig, and the repo has Zig source code (21KB per language stats). Purpose unclear from top-level manifest.
 - **No-class convention:** Per copilot-instructions, avoids ES6 classes except for Error extensions — consistent with [[marcusrbrown--vbs]] functional pattern.
