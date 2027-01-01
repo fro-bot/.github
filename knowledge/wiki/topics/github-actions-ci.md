@@ -2,8 +2,14 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2026-12-31
+updated: 2027-01-01
 sources:
+  - url: https://github.com/fro-bot/agent/blob/fb353148f0813225814f198804cf295cda4a1d3f/packages/runtime/src/agent/filter-env.ts
+    sha: fb353148f0813225814f198804cf295cda4a1d3f
+    accessed: 2027-01-01
+  - url: https://github.com/marcusrbrown/tokentoilet/pull/1899
+    sha: f6c76f1a4af11291069977efc7f04924c2996787
+    accessed: 2027-01-01
   - url: https://github.com/marcusrbrown/saturn-devkit/blob/4cd1494a62f11629b2a6ad83eac92aae24c75e90/.github/workflows/ci.yaml
     sha: 4cd1494a62f11629b2a6ad83eac92aae24c75e90
     accessed: 2026-12-31
@@ -2653,6 +2659,15 @@ Two things this confirms:
 
 - **The mechanism travels well.** It is self-contained (one preflight step, one env var, one prompt clause), needs no new cron, no new workflow file, and no new liveness surface — which is exactly why it is the right shape to copy.
 - **So does everything shipped alongside it.** The same copy brought the unsatisfiable retention arithmetic (see the 2026-09-07 addendum above). Prompt blocks propagate as units; their defects propagate with them and are not visible at the copy site. **If a prompt pattern is worth adopting fleet-wide, it is worth extracting to a single reviewed source rather than being pasted per repo** — which is the same argument this page has already made for reusable workflows and shared Renovate presets, applied to the one artifact still being hand-copied.
+
+**Contradiction (2027-01-01): the environment-variable handoff never reached the agent.** The sections above, dated 2026-09-05 and 2026-09-07, describe `IS_SUNDAY_UTC` as a working gate. It was not one. `fro-bot/agent` starts OpenCode with a deny-by-default environment: [`filter-env.ts`](https://github.com/fro-bot/agent/blob/fb353148f0813225814f198804cf295cda4a1d3f/packages/runtime/src/agent/filter-env.ts) at v0.174.0 keeps a fixed list of names plus the `OPENCODE_`, `RUNNER_`, `XDG_` and `LC_` prefixes, and drops the rest. A custom name set through `$GITHUB_ENV` or on the action step is therefore empty in the agent's shell, and the fail-closed default turned the weekly category off on every Sunday without an error.
+
+Two forms do work:
+
+- **The agent reads the clock.** The prompt tells it to run `date -u +%u` and continue only on `7`. [[marcusrbrown--tokentoilet]] moved to this in [#1899](https://github.com/marcusrbrown/tokentoilet/pull/1899) and deleted the detection step.
+- **The workflow puts the value in the prompt text.** [[marcusrbrown--systematic]] and [[marcusrbrown--opencode-copilot-delegate]] append a run-context line with the date and the Sunday flag. A workflow `env` value that is expanded into the `prompt` input arrives, because it is text by then.
+
+The day-gated category is still a sound replacement for a second cron. Only the handoff was wrong. The same limit applies to any other value a prompt tells the agent to read from a custom environment variable. On the default branches read on 2027-01-01, [[marcusrbrown--sparkle]], [[marcusrbrown--marcusrbrown]], [[marcusrbrown--marcusrbrown-com]] and [[marcusrbrown--marcusrbrown-github-io]] still used the old form.
 
 ### A Critical Publish Job That Cannot Be a Required Check (2026-09-05)
 
