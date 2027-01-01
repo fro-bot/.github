@@ -613,7 +613,7 @@ describe('schemas — rejection cases', () => {
     expect(() => assertReposFile(ok)).not.toThrow()
   })
 
-  it('#3412: rejects node_id with owner/repo slash form (marcusrbrown/poly)', () => {
+  it('#3412: rejects node_id with owner/repo slash form (octocat/example)', () => {
     // A slash-shaped node_id is a credential hygiene risk — the pattern must reject it
     const bad = {
       version: 1,
@@ -627,7 +627,7 @@ describe('schemas — rejection cases', () => {
           last_survey_status: null,
           has_fro_bot_workflow: false,
           has_renovate: false,
-          node_id: 'marcusrbrown/poly',
+          node_id: 'octocat/example',
         },
       ],
     }

@@ -38,7 +38,7 @@ derivation, and per-PR PAT fragility that a PR-time gate would require.
 A private repo name can reach `main` in any promoted file — wiki body text, metadata, docs. The existing
 promotion gate (`check-wiki-private-presence`) is slug/attribution-based: it blocks a private *page*
 (filename) and checks public-repo attribution, but does not scan page *bodies* for arbitrary private-name
-mentions. The 2026-06-03 incident proved the gap: `marcusrbrown/poly` sat in `renovate-config.md`'s body
+mentions. The 2026-06-03 incident proved the gap: `<private repository>` sat in `renovate-config.md`'s body
 and promoted cleanly. `check-private-leak` closes that gap by resolving the private names and scanning the
 promotion delta. It exists and is tested; it needs a trusted execution context and a blocking wire-in (see
 origin: issue #3407).
