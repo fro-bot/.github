@@ -2,7 +2,7 @@
 type: repo
 title: fro-bot/agent
 created: 2026-05-07
-updated: 2026-12-25
+updated: 2027-01-01
 node_id: R_kgDOQyTMEw
 sources:
   - url: https://github.com/fro-bot/agent
@@ -1067,6 +1067,36 @@ consumes the report and retries. An accurate signal with no subscriber is the re
 This answers the closed **#1514** (mention runs cannot persist without S3, and the config doesn't say so)
 with instrumentation rather than prose alone: the run now names which of five persistence outcomes
 happened, on a surface a caller can read.
+
+### On `issues` events only S3 keeps the session (2027-01-01 oversight note)
+
+GitHub gives a run started by an `issues` event a read-only Actions cache, which closed **#1514** had
+already described. In the 24 hours to 2027-01-01 21:35 UTC, all ten agent runs on that event that I found in public
+repositories logged `Cache save skipped: the effective cache-mode 'read' does not permit writes`, once
+for the session and once for the dedup marker. What happened next depended on `s3-backup`:
+
+- **With S3**, the session went to the object store and the run ended `store-only`, for example
+  [tokentoilet 53194295735](https://github.com/marcusrbrown/tokentoilet/actions/runs/53194295735).
+- **Without S3**, the run ended `not-persisted` and its session was lost, for example
+  [metacogs 53200261131](https://github.com/marcusrbrown/metacogs/actions/runs/53200261131) and
+  [containers 53194293729](https://github.com/marcusrbrown/containers/actions/runs/53194293729).
+
+All of these runs concluded `success` and posted their reply, so the job result does not show the loss.
+The two runs without S3 are also the only two that day's trace audit counted under
+`phase-failed-on-success`. That the missing save is what marks the phase as failed is an inference from
+that match, not read from the source.
+
+## A Review Blocked With `head-moved-before-submit` Needs No Fix (2027-01-01 oversight note)
+
+A pull request review run can fail at delivery with
+`review-guard-blocked — Review guard blocked submission: head-moved-before-submit`. The guard refuses to
+post a verdict when the pull request's head changed while the agent was reviewing, because the verdict
+would describe a commit that is no longer the head.
+
+The failed run is the guard working. The push that moved the head also starts a review of the new
+commit. In `fro-bot/.github`, [run 53198823521](https://github.com/fro-bot/.github/actions/runs/53198823521)
+was blocked this way on #4655, and [run 53200865393](https://github.com/fro-bot/.github/actions/runs/53200865393)
+then reviewed the new head and approved it. Look into it only when no run followed for the new head.
 
 ## The Execution Budget Is Derived, Not Constant
 
