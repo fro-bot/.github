@@ -3747,13 +3747,14 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
     expect(classes.self_job).toBe('fro-bot-trace-audit')
   })
 
-  it('builds the repository filter from owner/name values, as joined equalities or one regex with [.] and never a backslash dot', () => {
+  it('builds the repository filter as one short regex that writes each owner once, with [.] and never a backslash dot', () => {
     expect(trace).toContain(
-      'The repository filter is either `<repository_attribute> = "<repo>"` for each confirmed repository, joined with `||` inside parentheses, or one regex `<repository_attribute> =~ "(<repo>|<repo>)"` over the confirmed list with each literal dot written `[.]` (for example `fro-bot/[.]github`) and never `\\.`',
+      'The repository filter is one regex over the confirmed list that writes each owner once, `<repository_attribute> =~ "<owner>/(<name>|<name>)|<owner>/(<name>)"`, with each literal dot written `[.]` (for example `fro-bot/([.]github|agent)`) and never `\\.`',
     )
+    expect(trace).toContain('Keep it in this short form: the store rejects some long queries')
     expect(trace).toContain('`<repo>` is the full `owner/name` that the attribute holds, for example `fro-bot/.github`')
     expect(trace).toContain(
-      'Where the store rejects the combined query, run one query per confirmed repository and add the counts',
+      'Where it rejects the combined query, run one query per confirmed repository and add the counts',
     )
   })
 
@@ -3797,11 +3798,22 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
       "A read that stopped early, hit a store limit or failed leaves that class's or discovery query's count as `unknown`; the result is then partial and names those classes by key and those discovery queries by name",
     )
     expect(trace).toContain('Only a read that ran to the end can give a zero')
-    expect(trace).toContain(
-      'Retry only a 429, 502 or 504, with a pause, and give up after the third attempt; the store allows 120 requests per minute. Any other error is not retried',
-    )
+    expect(trace).toContain('Retry only a 429, 502 or 504, and give up after the third attempt')
+    expect(trace).toContain('Any other error is not retried')
     expect(trace).toContain('A missing attribute is unknown, never zero or a default')
     expect(trace).toContain('sum it as the average times the count')
+  })
+
+  it('paces both stores against their one shared budget and waits out a 429 before the retry', () => {
+    expect(trace).toContain(
+      'Tempo and Langfuse reads share one budget: the gate in front of both stores accepts 120 requests in 60 seconds and 4 at a time from this job, and answers 429 past either. Send at most 4 reads at once',
+    )
+    expect(trace).toContain(
+      'Before a retry, wait with `sleep` in the shell: 60 seconds after a 429 whose message says `"reason":"rate"`, 5 seconds otherwise',
+    )
+    expect(trace).toContain(
+      'Code Mode has no timer, so a program that gets a 429 ends and returns what it has read and what is left, and the next program reads only what is left',
+    )
   })
 
   describe('a Tempo trace search has a limit and no cursor, so it is split in time instead of paged', () => {
@@ -4146,6 +4158,23 @@ describe('fro-bot.yaml trace-audit job: the prompt', () => {
           'a call that reports input tokens but no cache-read attribute adds 0 to the cache-read sum, and a job kind with no call that reports usage, or whose input sum is zero, prints `-`',
         )
       })
+    })
+
+    it('reads model calls and cost for every pair before any first call, and ends a walk at a read that still fails', () => {
+      expect(reading).toContain(
+        'Read in this order, so that a read that stops costs the least: the two Tempo sums, then Model calls and Cost for every pair, then the first calls. Read no first call before Model calls and Cost have been read for every pair',
+      )
+      expect(reading).toContain(
+        "A job kind's first-call walk ends at its first read that still fails after the third attempt: its cell is `unknown`, so no further attempt of that kind is read",
+      )
+    })
+
+    it('reads each Tempo sum once over the whole confirmed list, grouped by job and repository', () => {
+      expect(reading).toContain(
+        'compose one selector over the whole confirmed list with the repository regex and append `| sum_over_time(<attribute>) by (<job_attribute>, <repository_attribute>)`: one query per attribute, not one per repository',
+      )
+      expect(reading).toContain('Where the store rejects that query, run one query per confirmed repository')
+      expect(reading).not.toContain('one confirmed repository at a time')
     })
 
     it('reads every Tempo sum as an instant read with the summed attribute in the selector', () => {
