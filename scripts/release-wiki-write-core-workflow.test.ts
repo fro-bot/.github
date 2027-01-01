@@ -276,11 +276,14 @@ describe('release-wiki-write-core.yaml publish job contents', () => {
     expect(script).not.toMatch(/commit-analyzer|release-notes-generator|conventional-changelog/u)
   })
 
-  it('sets up Node without a registry-url', () => {
+  it('sets up the Node major pinned in mise.toml, without a registry-url', () => {
+    const mise = readFileSync(resolve(import.meta.dirname, '..', 'mise.toml'), 'utf8')
+    const major = /^node = "(\d+)\./mu.exec(mise)?.[1]
     const setupNode = steps.find(step => step.uses?.startsWith('actions/setup-node@') === true)
     expect(setupNode).toBeDefined()
     expect(setupNode?.with).not.toHaveProperty('registry-url')
-    expect(setupNode?.with?.['node-version']).toBe(24)
+    expect(major).toBeDefined()
+    expect(setupNode?.with?.['node-version']).toBe(Number(major))
   })
 
   it('checks npm >= 11.10.0, validates the decision, stages the config, then releases, in that order', () => {

@@ -149,7 +149,7 @@ jobs:
         uses: ./.github/actions/setup
 
       - name: 🧪 Load production scripts under Node strip-only
-        # Node 24's strip-only TypeScript execution only erases type annotations -- it does
+        # Node's strip-only TypeScript execution only erases type annotations -- it does
         # not transform TS-specific class constructs (parameter properties, enum, namespace).
         # Neither `tsc --noEmit` nor Vitest exercise the strip-only parser, so those runtime
         # errors used to surface only on scheduled workflow runs. Importing each production

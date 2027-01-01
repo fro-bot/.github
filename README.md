@@ -97,7 +97,7 @@ This repository provides shared configurations and automation for the Fro Bot ec
 ### Prerequisites
 
 - **Bun** (exact version pinned in [`package.json`](package.json) under `packageManager`; installs dependencies, runs package scripts and runs `scripts/*.ts` with no build step)
-- **Node.js** 24 (pinned in [`mise.toml`](mise.toml); runs Vitest, Stryker, the private-leak scan, the "Test Scripts Load" job, the `coverage` script and `check:renovate-config`)
+- **Node.js** (pinned in [`mise.toml`](mise.toml); runs Vitest, Stryker, the private-leak scan, the "Test Scripts Load" job, the `coverage` script and `check:renovate-config`)
 - **Git** for version control
 - Optional: [`mise`](https://mise.jdx.dev/) to auto-install the pinned toolchain
 

@@ -47,7 +47,7 @@ Before writing anything, gather these from the live repo:
 
 Counts (workflows, scripts, tests, metadata files, wiki pages) MUST come from `ls`, `find`, or `bun run test` output. Never guess or carry over from the previous draft.
 
-Runtime claims follow `AGENTS.md`: Bun runs `scripts/*.ts` and package scripts. Node 24 runs Vitest, Stryker, the private-leak scan, the "Test Scripts Load" job, the `coverage` script and `check:renovate-config`. npm stays only for `npm publish` with the publish job's tool install, `npm pack` in the package test, and the Quartz site build.
+Runtime claims follow `AGENTS.md`: Bun runs `scripts/*.ts` and package scripts. Node, pinned in `mise.toml`, runs Vitest, Stryker, the private-leak scan, the "Test Scripts Load" job, the `coverage` script and `check:renovate-config`. npm stays only for `npm publish` with the publish job's tool install, `npm pack` in the package test, and the Quartz site build.
 
 ## Style Rules (Non-Negotiable)
 

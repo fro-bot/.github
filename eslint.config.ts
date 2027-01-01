@@ -19,7 +19,7 @@ export default defineConfig({
   packageJson: true,
   typescript: {
     tsconfigPath: './tsconfig.json',
-    // Enforce Node 24 strip-only TypeScript compatibility: rejects parameter properties,
+    // Enforce Node's strip-only TypeScript compatibility: rejects parameter properties,
     // enums, namespaces, and import aliases at lint time, before they surface as
     // ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX at runtime. Pairs with the Test Scripts Load
     // CI job that catches any incompatibility that slips past the linter.
