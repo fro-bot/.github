@@ -2,7 +2,7 @@
 type: repo
 title: fro-bot/systematic
 created: 2026-05-07
-updated: 2026-12-17
+updated: 2027-01-01
 node_id: R_kgDORLx6ew
 sources:
   - url: https://github.com/fro-bot/systematic
@@ -78,7 +78,7 @@ Documentation deployment target for [[marcusrbrown--systematic]]. Hosts the Star
 
 As of 2026-11-17, `gh-pages` is at `be80aa18ede7a1f95ef7bdeb8b8c84f42dd13748` (commit message: deploy from `marcusrbrown/systematic@v3.35.0`). Compared with the 2026-11-02 listing, the only directory changes are additions: `guides/cross-project-connections/`, `reference/agents/connections-researcher/`, `reference/skills/ce-connect/`, and the `components/agent-connections-researcher/` and `components/ce-connect/` subtrees. Nothing was removed.
 
-Current state (2026-12-17, `gh-pages` at `a29c30a`, deploy of `v3.44.0`): the OCX registry paths (`index.json`, `.well-known/`, `components/`) are no longer in the deployed tree. 15 root entries remain. See the 2026-12-17 section below.
+Current state (2027-01-01, `gh-pages` at `4ba3ed6`, deploy of `v3.48.2`): the OCX registry paths (`index.json`, `.well-known/`, `components/`) are no longer in the deployed tree. 14 root entries remain; the 15 in the 2026-12-17 section below is a miscount, since the post-removal trees it cites also list 14.
 
 ## 2026-12-17 — OCX registry paths removed from the deploy
 
@@ -293,13 +293,13 @@ Open, falsifiable, for the next source-side pass at [[marcusrbrown--systematic]]
 | --------------- | ---------------------------------------------------- |
 | Created         | 2026-02-09                                           |
 | Repo id         | `1153202811` (`node_id` `R_kgDORLx6ew`)              |
-| Last push       | 2026-12-16T05:59:55Z (checked 2026-12-17). Earlier: **2026-09-19T02:32:37Z — same day as the 2026-09-19 survey** (prior: 2026-08-25T08:00:31Z, which sat 10 days stale at the 2026-09-04 survey) |
+| Last push       | 2027-01-01T08:33:40Z (checked 2027-01-01). Earlier: **2026-09-19T02:32:37Z — same day as the 2026-09-19 survey** (prior: 2026-08-25T08:00:31Z, which sat 10 days stale at the 2026-09-04 survey) |
 | Default branch  | `gh-pages`                                           |
 | Language        | HTML (static build output)                           |
 | License         | None specified                                       |
 | Stars           | 0 (forks 0) — unchanged 2026-09-19                   |
 | Open issues     | 2 (#1, #3); 0 open PRs (unchanged through 2026-09-19 — seventh consecutive survey; #3 now ~12 weeks stale, #1 ~6.3 months) |
-| Repo size       | 59,575 KB (2026-09-19)                               |
+| Repo size       | 202,176 KB (2027-01-01)                              |
 | Pages URL       | https://fro.bot/systematic/                          |
 | Visibility      | Public                                               |
 | Description     | "Documentation site for @marcusrbrown/systematic" (added since the 2026-05-22 survey; the repo previously carried no description) |
@@ -311,8 +311,10 @@ This repo is **not a fork** of `marcusrbrown/systematic`. It is a standalone rep
 Every commit is authored by `fro-bot[bot]` with messages in the format:
 
 ```
-Deploy docs from marcusrbrown/systematic@<sha>
+Deploy docs from marcusrbrown/systematic@v<version>
 ```
+
+Before `v3.22.0` (2026-10-12) the suffix was the source commit SHA.
 
 The deploy workflow lives in `marcusrbrown/systematic` (the `docs.yaml` workflow). This repo is simply the push target.
 
@@ -656,7 +658,7 @@ The documentation build pipeline flows: `marcusrbrown/systematic` → Astro buil
 
 ## Deploy Cadence
 
-Deployments track **releases** of `@fro.bot/systematic`, one deploy per npm publish. (Earlier text here read "fans out per merge rather than per release tag"; that was wrong and is corrected under [Purpose](#purpose) — 16 non-releasable source commits produced zero deploys.) Activity is markedly bursty, because the release train itself is bursty.
+Deployments track **releases** of `@fro.bot/systematic`. Since `v3.22.0` (2026-10-12) each release normally gets two deploy commits, usually a few minutes apart, up from one. (Earlier text here read "fans out per merge rather than per release tag"; that was wrong and is corrected under [Purpose](#purpose) — 16 non-releasable source commits produced zero deploys.) Activity is markedly bursty, because the release train itself is bursty.
 
 ### 2026-09-19 survey — 19 deploys, near-daily, and the ordering inverted mid-interval
 

@@ -4,6 +4,9 @@ title: GitHub Actions CI
 created: 2026-04-18
 updated: 2027-01-01
 sources:
+  - url: https://github.com/marcusrbrown/sparkle/blob/1ee63195ce9caad8f51ec62017eb1629b842d3bd/.github/workflows/fro-bot.yaml
+    sha: 1ee63195ce9caad8f51ec62017eb1629b842d3bd
+    accessed: 2027-01-01
   - url: https://github.com/fro-bot/agent/blob/fb353148f0813225814f198804cf295cda4a1d3f/packages/runtime/src/agent/filter-env.ts
     sha: fb353148f0813225814f198804cf295cda4a1d3f
     accessed: 2027-01-01
@@ -1752,6 +1755,18 @@ Confirmed instances (chronological):
 
 The consolidation reduces scheduled-run surface area and eliminates the split-report bookkeeping (two perpetual issues → one). Repos still running the two-cron split (e.g. [[bfra-me--works]], [[bfra-me--renovate-action]], [[marcusrbrown--marcusrbrown]], [[marcusrbrown--sparkle]]) are candidates for the same collapse.
 
+**Two crons, one report (2027-01-01).** [[marcusrbrown--sparkle]] merged the reports without merging the runs. [#2370](https://github.com/marcusrbrown/sparkle/commit/1ee6319) keeps autoheal at 05:00 UTC and maintenance at 17:00 UTC, but both now write one issue per day, `Daily Fro Bot Report — YYYY-MM-DD (UTC)`. The parts that make this work:
+
+- **Each run owns one section.** Autoheal writes "## Autohealing", maintenance writes "## Maintenance", and each copies the other's section unchanged.
+- **Carry-over is per section.** Each run reads its own section from the last dated report that has one and carries open items forward with their first-reported date.
+- **A report is matched by author and whole title.** Only issues opened by `fro-bot` with an exact dated or retired title count, so a lookalike title from someone else is ignored.
+- **Older reports close last.** The run reads the new issue back first, and closes nothing if the write failed.
+- **The runs are serialized.** Both crons, and dispatches without a custom prompt outside review mode, share the `daily-report` concurrency group, so two runs cannot rewrite the body at the same time.
+
+A new issue each day also let the repo delete the 14-day, 30-section and 50,000-character archive rules. The cost is that only the prompt protects the other run's section: every write replaces the whole body. I read the workflow source, and did not check a run that used it.
+
+Sources: [fro-bot.yaml @1ee6319](https://github.com/marcusrbrown/sparkle/blob/1ee63195ce9caad8f51ec62017eb1629b842d3bd/.github/workflows/fro-bot.yaml).
+
 ### Invariant-Encoding Fro Bot Prompts (2026-07-31)
 
 [[marcusrbrown--dev-like]] runs a **two-mode** `fro-bot.yaml` (autoheal + pr-review, no maintenance mode) whose inline `AUTOHEAL_PROMPT`/`PR_REVIEW_PROMPT` env blocks hard-code the repository's own product invariants as agent guardrails: zero runtime dependencies, **human-gated** registry/consent-tier/OPTOUT/profile-prose edits (the ethics floor is not delegated to the bot), no release.yaml/OIDC/publish edits, no direct commit/merge to `main`, mandatory `bunx changeset` for any `registry|skills|bin|scripts` touch, and required verification gates before opening a PR (`bun run validate`, `bun run test`, `bun run --cwd docs test`, `bun run --cwd docs build`, `npm pack --dry-run`). Failures roll up to a single reopen-not-spam `Fro Bot Autoheal` issue.
@@ -2668,6 +2683,8 @@ Two forms do work:
 - **The workflow puts the value in the prompt text.** [[marcusrbrown--systematic]] and [[marcusrbrown--opencode-copilot-delegate]] append a run-context line with the date and the Sunday flag. A workflow `env` value that is expanded into the `prompt` input arrives, because it is text by then.
 
 The day-gated category is still a sound replacement for a second cron. Only the handoff was wrong. The same limit applies to any other value a prompt tells the agent to read from a custom environment variable. On the default branches read on 2027-01-01, [[marcusrbrown--sparkle]], [[marcusrbrown--marcusrbrown]], [[marcusrbrown--marcusrbrown-com]] and [[marcusrbrown--marcusrbrown-github-io]] still used the old form.
+
+_Update (2027-01-01, later the same day):_ [[marcusrbrown--sparkle]] now uses the first form. [#2370](https://github.com/marcusrbrown/sparkle/commit/1ee6319), merged at 08:24 UTC, tells the agent to run `date -u +%u` and removes both the detection step and the `IS_SUNDAY_UTC` variable. The other three were not rechecked.
 
 ### A Critical Publish Job That Cannot Be a Required Check (2026-09-05)
 

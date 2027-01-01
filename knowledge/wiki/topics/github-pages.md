@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Pages
 created: 2026-04-18
-updated: 2026-11-18
+updated: 2027-01-01
 sources:
+  - url: https://github.com/fro-bot/systematic
+    sha: 4ba3ed6215adbcd24b8c6a7f2ac02e1887791fd0
+    accessed: 2027-01-01
   - url: https://github.com/marcusrbrown/infra/blob/1dd6ce847c7c5c251f4eb22bd9fb27e19a08efc7/.github/workflows/site.yaml
     sha: 1dd6ce847c7c5c251f4eb22bd9fb27e19a08efc7
     accessed: 2026-11-18
@@ -474,6 +477,8 @@ The pattern used in [[marcusrbrown--systematic]] → [[fro-bot--systematic]]:
 6. `.well-known/ocx.json` serves the OCX component registry, enabling `ocx` CLI to install skills/agents from the docs URL
 
 This cross-repo pattern separates the docs deployment surface from the source repo, keeping the source repo's Pages available for other uses and giving the docs site its own URL under the `fro-bot` org.
+
+**Update 2027-01-01 ([[fro-bot--systematic]] survey):** two steps above no longer describe the target. For step 4, deploy messages have named the release tag (`@v3.48.2`) instead of the source SHA since `v3.22.0` (2026-10-12), so tracing a deploy to its source commit now goes through the tag. For step 6, the `v3.41.3` deploy (2026-12-12) removed `.well-known/ocx.json` and the registry; [[opencode-plugins]] records why. Releases since `v3.22.0` also normally get two deploy commits each, so the 1:1 deploy-to-publish mapping in the 2026-09 notes below describes that period only. Count release tags, not commits, when measuring cadence here.
 
 **Footgun — config files on a build-output branch.** On 2026-06-24, [[fro-bot--systematic]] merged a `.github/renovate.json5` directly onto `gh-pages` (its default, build-output branch). Because every other commit on that branch is a `fro-bot[bot]` "Deploy docs from ..." overwrite, hand-authored config living there is fragile: the next docs build can clobber or orphan it unless the source-repo build pipeline explicitly preserves the path. Onboarding a build-output-only repo into Renovate also adds operational surface (and, in this case, a config-error issue that halted Renovate) without a dependency target to update — there is no `package.json` on a pure static-output branch. When a deploy-target repo is one branch of build artifacts, repo automation that assumes a normal source branch tends to mis-fire.
 
