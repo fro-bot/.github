@@ -1253,6 +1253,7 @@ describe('fro-bot.yaml: Remediate reports learnings in its handoff comment, Obse
       expect(remediate).toContain(
         'Post it only on the report that `fro-bot` opened, found with `gh issue list --author fro-bot`',
       )
+      expect(remediate).toContain('If no such report is open, post nothing.')
       expect(remediate).toContain('Head it "Remediation handoff — YYYY-MM-DD (UTC)"')
     })
 
@@ -2136,6 +2137,8 @@ describe('fro-bot.yaml daily-digest announce isolation (agent post-step credenti
     expect(String(discoverStep?.env?.GH_TOKEN ?? '')).not.toContain('FRO_BOT_PAT')
     const run = String(discoverStep?.run ?? '')
     expect(run).toContain('Daily Fro Bot Report')
+    // Anyone can open an issue with the report's title; only fro-bot's own may be announced.
+    expect(run).toContain('--author fro-bot')
     expect(run).toContain(String.raw`github\.com/fro-bot/\.github/issues/[0-9]+`)
   })
 

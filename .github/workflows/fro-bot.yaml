@@ -1164,9 +1164,10 @@ env:
     Maintain exactly one daily report. Create an issue titled
     "Daily Fro Bot Report — YYYY-MM-DD (UTC)" for today. In this order: find the
     open predecessor daily report, read it, create today's report, read today's
-    report back, and only then CLOSE every older open issue whose title starts
-    with "Daily Fro Bot Report —" or "Daily Org Oversight Report —" (the previous
-    naming), leaving a one-line closing comment that links the newest report.
+    report back, and only then CLOSE every older open issue that `fro-bot` opened
+    and whose title starts with "Daily Fro Bot Report —" or
+    "Daily Org Oversight Report —" (the previous naming), leaving a one-line
+    closing comment that links the newest report.
     There must be exactly one open daily report when the run finishes.
 
     The issue body MUST use this structure (write "None" for empty sections,
@@ -2062,7 +2063,8 @@ jobs:
             Daily Fro Bot Report issue, even when this run did nothing. It is the single
             comment your response protocol allows, not an extra one. Post it only on the
             report that `fro-bot` opened, found with `gh issue list --author fro-bot`:
-            anyone can open an issue with the same title. Head it
+            anyone can open an issue with the same title. If no such report is open,
+            post nothing. Head it
             "Remediation handoff — YYYY-MM-DD (UTC)" and put this run's URL (Workflow run
             URL in <run_context>) on a line of its own directly under that heading. The
             comment always carries the heading "### Learnings for the wiki". When this run
@@ -2634,6 +2636,7 @@ jobs:
           if ! MATCHES="$(gh issue list \
             --repo "$GITHUB_REPOSITORY" \
             --state open \
+            --author fro-bot \
             --limit 50 \
             --json number,title,url \
             2>/tmp/discover-err \

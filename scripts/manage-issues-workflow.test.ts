@@ -60,7 +60,9 @@ describe('fro-bot.yaml: the daily run closes the predecessor report', () => {
   it("creates today's report, reads it back, then closes every older open report", () => {
     const create = output.indexOf("create today's report")
     const readBack = output.indexOf("read today's report back")
-    const close = output.indexOf('CLOSE every older open issue whose title starts with "Daily Fro Bot Report —"')
+    const close = output.indexOf(
+      'CLOSE every older open issue that `fro-bot` opened and whose title starts with "Daily Fro Bot Report —"',
+    )
     expect(create).toBeGreaterThanOrEqual(0)
     expect(readBack).toBeGreaterThan(create)
     expect(close).toBeGreaterThan(readBack)
