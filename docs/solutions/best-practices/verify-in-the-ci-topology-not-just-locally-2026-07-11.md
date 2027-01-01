@@ -1,6 +1,7 @@
 ---
 title: Verify in the CI topology, not just locally
 date: 2026-07-11
+last_updated: 2027-01-01
 category: best-practices
 module: wiki-site
 problem_type: best_practice
@@ -11,6 +12,7 @@ applies_when:
   - "the runtime environment (CI job) populates different dependency trees than the dev environment"
   - "module resolution, PATH lookup, or file discovery depends on which directories exist along a search path"
   - "a workflow job deliberately skips the repo bootstrap and installs deps only in a scratch directory"
+  - "a branch that removes or moves a dependency is checked out in a worktree inside the main checkout"
 related_components:
   - development_workflow
   - tooling
@@ -21,6 +23,7 @@ tags:
   - node-modules
   - createrequire
   - environment-divergence
+  - git-worktree
 ---
 
 # Verify in the CI topology, not just locally
@@ -47,6 +50,26 @@ Before trusting a local check of environment-sensitive behavior:
 // quartz-build/), not from the script's own location (repo root — empty in CI).
 const requireFromCwd = createRequire(join(cwd, 'quartz.config.yaml'))
 const YAML = requireFromCwd('yaml') as typeof import('yaml')
+```
+
+### A worktree inside the checkout is the same trap
+
+Worktrees under `.worktrees/` sit below the main checkout, so [Node](https://nodejs.org/api/modules.html#loading-from-node_modules-folders) and [TypeScript](https://www.typescriptlang.org/docs/handbook/modules/reference.html#node_modules-package-lookups) keep walking up into its `node_modules`. A package the branch removed can still resolve, even after an install in the worktree. To find out, resolve the package from the worktree:
+
+```bash
+node -p "require.resolve('<package>')"
+```
+
+Any path outside the worktree is a leak. In [tokentoilet#1900](https://github.com/marcusrbrown/tokentoilet/pull/1900), `webpack` was never a direct dependency, but `shamefullyHoist: true` had put it at the top of `node_modules`, and `next.config.ts` imported a type from it. Removing Storybook's webpack builder took it out of the lockfile, so that import had to go too.
+
+Environment files cross over by copy, not by lookup. A worktree helper may copy `.env*` into the new tree (`copy_env_files`, [`worktree-manager.sh:194`](https://github.com/marcusrbrown/systematic/blob/v3.48.0/skills/git-worktree/scripts/worktree-manager.sh#L194)), and a build there then uses real values. Storybook's Vite builder compiled `NEXT_PUBLIC_*` from `.env.local` into its output until [tokentoilet#1902](https://github.com/marcusrbrown/tokentoilet/pull/1902) replaced them with placeholders.
+
+Run the final checks in a clean clone outside the checkout with no env file, and test a removal there first. Commit before you clone, because the clone holds only committed work:
+
+```bash
+clean=$(mktemp -d)
+git clone --quiet --branch "$(git branch --show-current)" "$(git rev-parse --path-format=absolute --git-common-dir)" "$clean"
+cd "$clean" # then run the repository's install and checks
 ```
 
 ## Why This Matters
