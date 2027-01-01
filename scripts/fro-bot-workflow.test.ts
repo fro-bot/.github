@@ -791,6 +791,15 @@ describe('fro-bot.yaml observe prompt: live, actionable Needs Human Attention li
   const env = froBotParsed.env as Record<string, string>
   const output = flat(env.OBSERVE_OUTPUT ?? '')
 
+  it('treats only issues that fro-bot opened as daily reports', () => {
+    expect(output).toContain('Only an issue that `fro-bot` opened is a daily report')
+    expect(output).toContain('`gh issue list --author fro-bot` and check `author.login` on each one')
+    expect(output).toContain("never read, edit, link, comment on or close another author's")
+    expect(output.indexOf('Only an issue that `fro-bot` opened')).toBeLessThan(
+      output.indexOf('Maintain exactly one daily report'),
+    )
+  })
+
   it('closes the predecessor in a fixed order: find, read, create, read back, close', () => {
     const order = [
       'find the open predecessor daily report',
@@ -1241,6 +1250,9 @@ describe('fro-bot.yaml: Remediate reports learnings in its handoff comment, Obse
         'In the daily pass, post exactly one Remediation handoff comment on the open Daily Fro Bot Report issue, even when this run did nothing',
       )
       expect(remediate).toContain('It is the single comment your response protocol allows, not an extra one')
+      expect(remediate).toContain(
+        'Post it only on the report that `fro-bot` opened, found with `gh issue list --author fro-bot`',
+      )
       expect(remediate).toContain('Head it "Remediation handoff — YYYY-MM-DD (UTC)"')
     })
 
