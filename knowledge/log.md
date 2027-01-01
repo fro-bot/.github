@@ -12592,3 +12592,17 @@ Sources: https://github.com/marcusrbrown/extend-vscode
 Archived `marcusrbrown/extend-vscode`. Its page carries the archive date and notice; surveys skip it.
 
 Sources: none
+
+## [2027-01-01 07:02] manual-edit | topic:github-actions-ci
+
+Recorded that the `IS_SUNDAY_UTC` handoff described in two dated sections of [[github-actions-ci]] never reached the agent, and which two forms do. The earlier text stays as written; the contradiction is a dated note under it. Found during the daily Observe pass.
+
+Checked: the agent's environment filter at v0.174.0, the merged tokentoilet change, and the default-branch `fro-bot.yaml` of every tracked public repository that has one.
+
+Sources: https://github.com/fro-bot/agent/blob/fb353148f0813225814f198804cf295cda4a1d3f/packages/runtime/src/agent/filter-env.ts, https://github.com/marcusrbrown/tokentoilet/pull/1899
+
+## [2027-01-01 07:07] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@a0ecb7b19aba485f3742bb47608ea20ec0f53efc
