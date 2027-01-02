@@ -2,8 +2,11 @@
 type: topic
 title: Probot Settings
 created: 2025-06-18
-updated: 2026-11-12
+updated: 2027-01-02
 sources:
+  - url: https://github.com/marcusrbrown/nr/blob/fcc720e985eea288a8df92fcb881301615162727/.github/settings.yml
+    sha: fcc720e985eea288a8df92fcb881301615162727
+    accessed: 2027-01-02
   - url: https://github.com/bfra-me/.github/blob/737d27ff96c848836cd46f38c7c6ac81cf488d53/.github/workflows/update-repo-settings.yaml
     sha: 737d27ff96c848836cd46f38c7c6ac81cf488d53
     accessed: 2026-11-12
@@ -69,6 +72,7 @@ tags:
     updated-at,
   ]
 related:
+  - marcusrbrown--nr
   - marcusrbrown--github
   - marcusrbrown--opencode-copilot-delegate
   - marcusrbrown--dev-like
@@ -159,6 +163,10 @@ This pulls defaults from the named file. The extending file only needs to declar
 [[marcusrbrown--opencode-copilot-delegate]] (correction recorded 2026-09-10) is the **third** repo found using the bare short-form `_extends: .github:common-settings.yaml` and the third to be misattributed to `fro-bot/.github` by an earlier survey. Its overrides declare `repository.{name, description, homepage, topics}` plus a `main` branch-protection block: `required_status_checks` strict on `Fro Bot` + `Lint, typecheck, build, unit tests` + `Renovate / Renovate`, `enforce_admins: true`, `required_pull_request_reviews: null`, `required_linear_history: true` — the same checks-over-reviewers posture as [[marcusrbrown--dev-like]], and likewise self-gating on its own agent's verdict.
 
 Three misattributions of the same form is no longer a series of mistakes; it is a **survey defect**. The un-prefixed `.github` reads as "the Fro Bot org's `.github`" to anyone who has just been reading Fro Bot workflow files, and nothing in the file disambiguates it. The mechanical fix for future passes: never record an `_extends` target from the string as written — record it as `{repo owner}/.github` unless an explicit owner prefix is present.
+
+### marcusrbrown/nr
+
+[[marcusrbrown--nr]] (survey 2027-01-02) uses the bare `_extends: .github:common-settings.yaml`, which resolves to `marcusrbrown/.github`. It sets `allow_auto_merge: false`, where both templates enable auto-merge, and its `main` block declares `required_approving_review_count: 1` with `dismiss_stale_reviews: true`, next to strict `portable-checks` and `Fro Bot` checks. This contradicts the statement under [Branch Protection](#branch-protection) that personal repositories skip reviews. That statement describes the template, and this repository overrides it. The live description and topics match the manifest; the live branch protection was not read.
 
 ### fro-bot/.github (Org Template)
 

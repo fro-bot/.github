@@ -12680,3 +12680,19 @@ Sources: https://github.com/fro-bot/.github/actions/runs/53257455048, https://gi
 Persisted durable knowledge from the schedule interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@4a5632f812ccfef5db52d28861a79d008a7eb862
+
+## [2027-01-02 12:22] ingest | repo:marcusrbrown/nr
+
+Surveyed marcusrbrown/nr and updated the control-plane wiki.
+
+Surveyed marcusrbrown/nr and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/nr. `main` is at `fcc720e`, six commits past the last survey's `4fb9471`. One change is material: #5 (`691363d`, 2026-12-17) added the `.github/` directory with CI, Renovate, Fro Bot and settings sync. The other five commits are Renovate bumps to those workflows. Nothing outside `.github/` changed. Still public, MIT, not archived, default branch `main`. Fro Bot and Renovate are both set up, so the onboarding follow-up from the first survey is closed.
+
+In [[marcusrbrown--nr]] I added a current-state paragraph (new description, topics) and one dated note on #5, and replaced the three Automation bullets that said CI, Renovate and Fro Bot were missing. I also named `4fb9471` where the page said HEAD, removed the `no-ci` tag and bumped `updated`. No `sources` entry was added. The dated overview table and the first survey's scope section are unchanged.
+
+In [[github-actions-ci]] I added two dated notes, one repository list entry and one `sources` entry. The notes cover nr's in-place check for generated assets, and its Linux-only Fro Bot job, which has no CI build to cite as evidence. In [[probot-settings]] I added a section on nr's required approving review, which contradicts that page's statement that personal repositories skip reviews. No entity or comparison page changed.
+
+Reads: repository metadata, the recursive tree, the compare from `4fb9471`, the README, `docs/README.md`, the root and `games/nr` `CMakeLists.txt`, `scripts/deps.lock`, `.gitignore` and every file under `.github/`. Not checked: `AGENTS.md`, ADRs, plans, source, test scripts, issues, pull requests, workflow runs and live branch protection. The corrections context was empty. No target code was run.
+
+Sources: https://github.com/marcusrbrown/nr

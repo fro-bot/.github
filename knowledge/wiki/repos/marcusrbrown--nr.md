@@ -2,7 +2,7 @@
 type: repo
 title: marcusrbrown/nr
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2027-01-02
 sources:
   - url: https://github.com/marcusrbrown/nr
     sha: 4fb9471bbbbf300c6af0fe7211ef2dbe6b8430c6
@@ -16,7 +16,6 @@ tags:
   - webassembly
   - beat-em-up
   - blender
-  - no-ci
 aliases:
   - nr
   - neon-rebellion
@@ -28,6 +27,12 @@ node_id: R_kgDOVWOLCw
 # marcusrbrown/nr
 
 **Neon Rebellion** is a cyberpunk belt-scroll beat 'em up. The README pitches it as "Streets of Rage meets Guardian Heroes × Metal Slug": solo and local two-player play, melee first, 3D environments with sprite actors. It is written in C17 on the third-party [Cartwheel engine](https://github.com/monteslu/cartwheel-engine) (v0.15.1) with three.c. One source tree builds both a native macOS arm64 app and a wasmcart `.wasc` cart.
+
+Current state (2027-01-02, `main` at `fcc720e`): the description is now "Cyberpunk belt-scroll beat 'em up built on Cartwheel for native and wasmcart targets", and six topics are set (`beat-em-up`, `c`, `cartwheel`, `gamedev`, `neon-rebellion`, `wasmcart`). CI, Renovate and Fro Bot are set up; see [Automation](#automation).
+
+## 2026-12-17 — CI, Renovate and Fro Bot added
+
+[#5](https://github.com/marcusrbrown/nr/pull/5) (`691363d`) landed shortly after the first survey and added the whole `.github/` directory: four workflows, a Renovate config, `settings.yml`, `CODEOWNERS` and an actionlint exception. This closes the missing-workflow follow-up that survey raised. Nothing outside `.github/` has changed between `4fb9471` and `fcc720e`.
 
 ## Overview
 
@@ -78,13 +83,18 @@ The tree has about 790 files. About 550 of them sit under `docs/evidence/`: scre
 
 ## Automation
 
-- **No `.github/` directory**: no GitHub Actions workflows, no Dependabot config, no issue templates. There is no CI; all checks run locally. See [[github-actions-ci]] for the ecosystem baseline this repository sits outside.
-- **No Renovate config** (no `renovate.json*` or `.github/renovate.json5`). Pins are hand-maintained in `scripts/deps.lock`, and most are formats Renovate would not manage without custom managers (sha256-pinned release tarballs, a Blender dmg).
-- **Fro Bot workflow missing.** The repository has no `fro-bot.yaml` or any other workflow, so a follow-up draft PR adding the Fro Bot workflow can be proposed separately. Caveat for that proposal: the build needs macOS arm64 with Xcode, so a GitHub-hosted Linux runner cannot run the project's checks as written. A Fro Bot workflow scoped to review and triage would not need the build.
+- **CI (`ci.yaml`) checks the portable parts only.** One `portable-checks` job on `ubuntu-latest` runs on pull requests, pushes to `main` and dispatch. It syntax-checks the shell, `.mjs` and Python files, parses the JSON outside `docs/evidence/`, and fails when the arena layout, generated audio, pins table or placeholder sprites differ from what their generators produce. It does not build the game or run any check under `games/*/tests/`, so no hosted job verifies the native or cart build. See [[github-actions-ci]].
+- **Renovate manages GitHub Actions only.** `.github/renovate.json5` extends [[marcusrbrown--renovate-config]] with `enabledManagers: ['github-actions']`, one group, pinned digests and `automerge: false`. `renovate.yaml` calls the [[bfra-me--github]] reusable workflow on events, including after a successful `CI` run on `main`, with no schedule. The engine and toolchain pins are still hand-maintained in `scripts/deps.lock`, and most are formats Renovate would not manage without custom managers (sha256-pinned release tarballs, a Blender dmg).
+- **Fro Bot (`fro-bot.yaml`) reviews and reports.** Both jobs run [[fro-bot--agent]] on `ubuntu-latest` with `isolate-agent: 'true'` and a checkout that does not keep credentials.
+  - `fro-bot` handles same-repository pull requests, issues from trusted authors and `@fro-bot` mentions. It uses the Fro Bot PAT and S3 session storage, behind one repository-wide queue.
+  - `oversight` runs daily at 03:30 UTC and on dispatch. It uses the workflow's own `GITHUB_TOKEN` with read-only contents, has no S3 storage, and keeps one open daily report issue.
+  - The review, issue and oversight prompts forbid pushes and new pull requests. A mention runs without a task prompt, so the workflow sets no such limit there. The review prompt also treats any change that weakens native-versus-cart validation as blocking.
+- **Settings (`settings.yml`)** extend `marcusrbrown/.github`'s `common-settings.yaml` and are synced daily by `update-repo-settings.yaml`. For `main` they declare strict `portable-checks` and `Fro Bot` checks, one approving review, admin enforcement and linear history. The live branch protection was not read. See [[probot-settings]].
+- No Dependabot config, no issue templates.
 
 ## Development history (from file names and HEAD only)
 
-The dated plan and brainstorm filenames show the sequence. First a shipping-path spike (2026-10-24-001), then the combat slice (2026-10-24-002, with evidence through `unit7` and four `round*` gate passes), then the Blade fighter (2026-10-25). HEAD's commit message confirms that Blade landed as a playable hero for solo and co-op in PR #4. The plan bodies and the evidence files were not read.
+The dated plan and brainstorm filenames show the sequence. First a shipping-path spike (2026-10-24-001), then the combat slice (2026-10-24-002, with evidence through `unit7` and four `round*` gate passes), then the Blade fighter (2026-10-25). The commit message of `4fb9471` confirms that Blade landed as a playable hero for solo and co-op in PR #4. The plan bodies and the evidence files were not read.
 
 ## Survey scope — 2026-12-17
 

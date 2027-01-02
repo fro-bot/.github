@@ -4,6 +4,9 @@ title: GitHub Actions CI
 created: 2026-04-18
 updated: 2027-01-02
 sources:
+  - url: https://github.com/marcusrbrown/nr/blob/fcc720e985eea288a8df92fcb881301615162727/.github/workflows/ci.yaml
+    sha: fcc720e985eea288a8df92fcb881301615162727
+    accessed: 2027-01-02
   - url: https://github.com/fro-bot/.github/blob/4ceb100bd3c16ff7288091990e1dcd03257a78f5/mise.toml
     sha: 4ceb100bd3c16ff7288091990e1dcd03257a78f5
     accessed: 2027-01-02
@@ -521,6 +524,7 @@ tags:
     detection-mapping,
   ]
 related:
+  - marcusrbrown--nr
   - marcusrbrown--saturn-devkit
   - marcusrbrown--panthea
   - marcusrbrown--sparkle
@@ -565,6 +569,8 @@ I read the workflow file and saw that CI passed at this commit. I did not read t
 
 Sources: [ci.yaml @4cd1494a](https://github.com/marcusrbrown/saturn-devkit/blob/4cd1494a62f11629b2a6ad83eac92aae24c75e90/.github/workflows/ci.yaml).
 
+_Related form (2027-01-02):_ [[marcusrbrown--nr]] catches the uncommitted-output case. For its placeholder sprites, CI runs the generators in place and fails if `git status --porcelain --untracked-files=all` lists anything under the asset directories, so a new file that nobody committed is reported too. It still misses two cases: a file the generator no longer produces, because the committed copy stays unchanged, and any output covered by `.gitignore`. This is read from the workflow file; I did not read the generators or test it. Source: [ci.yaml @fcc720e](https://github.com/marcusrbrown/nr/blob/fcc720e985eea288a8df92fcb881301615162727/.github/workflows/ci.yaml).
+
 ## An agent that cannot build the project needs a named source of evidence (2026-12-28)
 
 [[marcusrbrown--voussoir]] is a macOS app, but its Fro Bot job runs on `ubuntu-latest`, where the app cannot be built or tested. The workflow handles this in the prompts:
@@ -578,6 +584,8 @@ This keeps the agent on a Linux runner without letting it claim checks it did no
 I read the workflow files and did not read any agent output.
 
 Sources: [fro-bot.yaml @fe1d6dab](https://github.com/marcusrbrown/voussoir/blob/fe1d6dab339508c1dce79ece823ee4d22480f24a/.github/workflows/fro-bot.yaml), [ci.yaml @fe1d6dab](https://github.com/marcusrbrown/voussoir/blob/fe1d6dab339508c1dce79ece823ee4d22480f24a/.github/workflows/ci.yaml).
+
+_Update (2027-01-02):_ [[marcusrbrown--nr]] has had a Fro Bot workflow since 2026-12-17, and it uses only part of this split. The agent runs on `ubuntu-latest`, and the review prompt tells it to say when evidence is missing instead of guessing. The prompt does not say that the macOS build cannot run there, and it names no job as build evidence. No such job exists: the only CI job also runs on Linux and does not build the game. Proof that native and cart builds agree therefore has to come from outside CI. I did not read `AGENTS.md`, which the prompt loads first and which may cover this. Source: [fro-bot.yaml @fcc720e](https://github.com/marcusrbrown/nr/blob/fcc720e985eea288a8df92fcb881301615162727/.github/workflows/fro-bot.yaml).
 
 ## A shared session store needs one repository-wide queue (2026-12-27)
 
@@ -1542,6 +1550,7 @@ Cross-cutting CI/CD patterns observed across Marcus's repositories in the Fro Bo
 - [[marcusrbrown--containers]] — Multi-arch container builds, Python/Dockerfile linting, Trivy security scanning
 - [[marcusrbrown--voussoir]] — Swift tests, app build and engine check in one `macos-latest` job; Fro Bot on Linux; Renovate and settings sync through [[bfra-me--github]]
 - [[marcusrbrown--saturn-devkit]] — Rust format, lint and hardware-free tests on `macos-latest`; SH-2 program rebuild and byte comparison on `ubuntu-24.04`; no Fro Bot workflow (2026-12-31)
+- [[marcusrbrown--nr]] — Syntax, JSON and generated-asset checks in one `ubuntu-latest` job, with no game build; Fro Bot review and daily report jobs on Linux; Renovate and settings sync through [[bfra-me--github]] (2027-01-02)
 - [[marcusrbrown--ha-config]] — YAML lint, Remark lint, Prettier, Home Assistant config validation
 - [[marcusrbrown--github]] — Prettier-only CI, Renovate with event-driven triggers, Probot settings sync
 - [[marcusrbrown--systematic]] — **8 committed workflows** (2026-09-21), all `state: active`: `main.yaml` (521 lines — Build with **seven** generated-artifact drift gates, Typecheck with three required tsconfig scopes, Lint, Test, **Host Contract**, Registry, Docs Build, Release, Publish Claude Code Plugin), `docs.yaml` (`release: [published]` → Astro/Starlight build → cross-repo force-push to `fro-bot/systematic:gh-pages` under a `fro-bot`-scoped App token), `fro-bot.yaml` (732 lines / 38 KB, **two-mode**, single `30 3` cron with a day-gated Sunday category, agent **v0.113.2**, conditional `output-mode: branch-pr`), `renovate.yaml` + `update-repo-settings.yaml` (`bfra-me/.github` reusable callers @ **v4.31.0**), `codeql-analysis.yaml`, `scorecard.yaml`, `copilot-setup-steps.yaml`. Required contexts on `main`: `[Build, Docs Build, Fro Bot, Typecheck, Lint, Test, Registry, Release, Analyze (typescript), CodeQL, Renovate / Renovate]`, `enforce_admins: true`, `required_linear_history: true`, `required_pull_request_reviews: null` — note `Host Contract` is absent from the list and binds only through `Release`'s `needs:`. Source of the 2026-09-21 findings below on non-lying required jobs, advisory-first gate promotion, and cross-channel lag measurement
