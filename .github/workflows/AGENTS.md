@@ -17,6 +17,12 @@ Each bullet states the invariant and names the file that owns the detail.
 - Knowledge tools: `.github/actions/knowledge-mcp-config` merges the `knowledge` MCP server into the `opencode-config` of the `fro-bot` job, Remediate, Observe and the three survey attempts (a fork PR gets the raw secret), and `.github/actions/knowledge-mcp-summary` prints the call log after each of those agent steps. The server and the log are in [`packages/wiki-ops/README.md`](../../packages/wiki-ops/README.md).
 - `scripts/route-stderr.ts` wraps the wiki-ingest steps, the corrections load and the `Build wiki index` steps: router flags first, the command as the trailing positional, no `--`. The YAML keeps the literal `bun scripts/wiki-ingest.ts` that the writer-step guards match.
 
+## Concurrency in `fro-bot.yaml`
+
+- `pull_request` runs group per PR (`fro-bot-review-<n>`); mentions and issue events keep the thread group (`fro-bot-<n>`). Only `synchronize` cancels, so a push ends the outdated review and nothing else. A re-run and a caller with a `concurrency-key` never cancel.
+- `queue` is `single` exactly when `cancel-in-progress` is true and `max` otherwise, because GitHub rejects `max` with cancelling. Keep the two conditions identical (`scripts/fro-bot-workflow.test.ts` pins them).
+- A cancelled run's job is cancelled too, so `needs`-dependent jobs without a status function are skipped. A job or step under `always()` still runs: give it a condition for the cancelled case if an empty output changes what it does.
+
 ## Wiki and metadata writers
 
 - The writing step is the only holder of its write credential, as step env. A hand-off job writes the pages after the agent run.
