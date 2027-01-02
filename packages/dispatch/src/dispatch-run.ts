@@ -870,7 +870,7 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
     // never confirmed (`epoch` unset) is never SLA-aged (a pre-confirm crash
     // is a dispatch failure, not an SLA miss). An item about to be blocked is not aged.
     const preItemsWithSla = preItems.map<DispatchItem>(item =>
-      signals[item.id] === undefined ? withReceiptDeadline(item, now, slaMs) : item,
+      refused.has(item.id) ? item : withReceiptDeadline(item, now, slaMs),
     )
 
     // Diagnostic-only annotation (R1/R3/R4): the recorded run is read ONLY for

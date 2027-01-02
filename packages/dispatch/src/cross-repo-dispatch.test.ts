@@ -3001,20 +3001,24 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
       ['of an owner with no token', 'no-target-token', {hasToken: false}],
     ]
 
+    const NONCE = 'raw-nonce-for-refused-item'
+    const noop = makeReceiptComment(makeReceipt({correlationId: 'c1', nonce: NONCE, status: 'noop'}))
+
     /** Tracks one overdue item with a recorded run, and returns it as the marker then holds it. */
-    async function track(changes: Partial<DispatchItem>, refusal: Refusal) {
+    async function track(changes: Partial<DispatchItem>, refusal: Refusal, receipts: (typeof noop)[] = []) {
       const item: DispatchItem = {
         id: 'item-1',
         target: TARGET_A,
         promptHash: 'h',
         status: 'dispatched',
         correlationId: 'c1',
+        nonceHash: hashNonce(NONCE),
         runId: 4242,
         epoch: 0,
         ...changes,
       }
       const goalIssue = makeOpenGoal({goal: 'g', items: [item], markerHash: ''})
-      const {octokit, comments} = mockOctokitForGoal(goalIssue)
+      const {octokit, comments} = mockOctokitForGoal(goalIssue, {comments: receipts})
       const getRunConclusion = vi.fn(async () => 'success' as const)
       const {counts} = await runTrack({
         policy: refusal.policy ?? FRO_BOT_POLICY,
@@ -3057,6 +3061,42 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
         expect(counts).toMatchObject({itemsBlocked: 0, itemsStillOpen: 1})
       },
     )
+
+    it.each(refusals)(
+      'completes an overdue dispatched item with a noop receipt whose target is %s',
+      async (_name, _reason, refusal) => {
+        const {counts, getRunConclusion, item} = await track({}, refusal, [noop])
+
+        expect(getRunConclusion).not.toHaveBeenCalled()
+        expect(item).toMatchObject({status: 'completed'})
+        expect(item).not.toHaveProperty('refusalReason')
+        expect(counts).toMatchObject({itemsCompleted: 1, itemsBlocked: 0})
+      },
+    )
+
+    it.each(refusals)(
+      'completes a needs-attention item with a noop receipt whose target is %s',
+      async (_name, _reason, refusal) => {
+        const {counts, getRunConclusion, item} = await track(
+          {status: 'needs-attention', needsAttentionReason: 'no-receipt'},
+          refusal,
+          [noop],
+        )
+
+        expect(getRunConclusion).not.toHaveBeenCalled()
+        expect(item).toMatchObject({status: 'completed'})
+        expect(item).not.toHaveProperty('needsAttentionReason')
+        expect(counts).toMatchObject({itemsCompleted: 1, itemsStillOpen: 0})
+      },
+    )
+
+    // `constructor` is a property every plain object inherits.
+    it('ages an eligible overdue dispatched item whose id is constructor', async () => {
+      const {counts, item} = await track({id: 'constructor'}, {})
+
+      expect(item).toMatchObject({status: 'needs-attention', needsAttentionReason: 'no-receipt'})
+      expect(counts).toMatchObject({itemsNeedsAttention: 1, itemsBlocked: 0})
+    })
   })
 
   it('is idempotent — no signal change yields no write and no comment', async () => {
