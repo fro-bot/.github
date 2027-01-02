@@ -134,16 +134,19 @@ permissions:
 # events use, so a push cancels an outdated review and nothing else. Only `synchronize` cancels. Every other
 # `pull_request` action names the commit a running review already covers, so it waits and the action's dedup skips it.
 # A re-run never cancels: it replays an old event.
+# A review group starts `fro-review-` and every other group `fro-bot-`, so no `concurrency-key` a caller passes
+# can name a review group, even as GitHub compares group names without regard to case.
 concurrency:
   group: >-
-    fro-bot-${{
-      inputs.concurrency-key ||
-      (github.event_name == 'pull_request' && format('review-{0}', github.event.pull_request.number)) ||
-      github.event.issue.number ||
-      github.event.pull_request.number ||
-      github.event.discussion.number ||
-      ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'daily')
-      || github.run_id
+    ${{
+      (github.event_name == 'pull_request' && !inputs.concurrency-key && format('fro-review-{0}', github.event.pull_request.number)) ||
+      format('fro-bot-{0}',
+        inputs.concurrency-key ||
+        github.event.issue.number ||
+        github.event.pull_request.number ||
+        github.event.discussion.number ||
+        ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'daily')
+        || github.run_id)
     }}
   cancel-in-progress: >-
     ${{ !inputs.concurrency-key && github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.run_attempt == '1' }}

@@ -2474,7 +2474,7 @@ describe('fro-bot.yaml concurrency group', () => {
     [
       'a pull request 12, in its own review group',
       {github: {event_name: 'pull_request', run_id: 55, event: {pull_request: {number: 12}}}, inputs: {}},
-      'fro-bot-review-12',
+      'fro-review-12',
     ],
     [
       'a review comment on pull request 12',
@@ -2506,6 +2506,24 @@ describe('fro-bot.yaml concurrency group', () => {
   const onThread = (eventName: string, event: Record<string, unknown>) => ({
     github: {event_name: eventName, run_id: 55, run_attempt: '1', event},
     inputs: {},
+  })
+
+  // GitHub compares group names without regard to case.
+  it.each(['review-12', 'Review-12', 'REVIEW-12', 'fro-review-12'])(
+    'keeps a dispatch with concurrency-key %s out of the review group a push to pull request 12 cancels',
+    key => {
+      const dispatch = {
+        github: {event_name: 'workflow_dispatch', run_id: 55, run_attempt: '1', event: {}},
+        inputs: {'concurrency-key': key},
+      }
+
+      expect(groupFor(dispatch).toLowerCase()).not.toBe(groupFor(push()).toLowerCase())
+      expect(groupFor(dispatch)).toBe(`fro-bot-${key}`)
+    },
+  )
+
+  it('names review groups outside the `fro-bot-` prefix that every concurrency-key is put under', () => {
+    expect(groupFor(push()).toLowerCase().startsWith('fro-bot-')).toBe(false)
   })
 
   it('cancels the outdated review on a push, and replaces the reviews waiting behind it', () => {

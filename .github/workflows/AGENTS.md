@@ -19,7 +19,8 @@ Each bullet states the invariant and names the file that owns the detail.
 
 ## Concurrency in `fro-bot.yaml`
 
-- `pull_request` runs group per PR (`fro-bot-review-<n>`); mentions and issue events keep the thread group (`fro-bot-<n>`). Only `synchronize` cancels, so a push ends the outdated review and nothing else. A re-run and a caller with a `concurrency-key` never cancel.
+- `pull_request` runs group per PR (`fro-review-<n>`); every other run keeps a `fro-bot-<key, number, daily or run id>` group. Only `synchronize` cancels, so a push ends the outdated review and nothing else. A re-run never cancels. A caller with a `concurrency-key` keeps `fro-bot-<key>` and never cancels.
+- Keep the review prefix outside `fro-bot-`: a key is free text, and GitHub compares group names without regard to case, so under one prefix a key such as `review-12` would put its dispatch where a push to PR 12 cancels it.
 - `queue` is `single` exactly when `cancel-in-progress` is true and `max` otherwise, because GitHub rejects `max` with cancelling. Keep the two conditions identical (`scripts/fro-bot-workflow.test.ts` pins them).
 - A cancelled run's job is cancelled too, so `needs`-dependent jobs without a status function are skipped. A job or step under `always()` still runs: give it a condition for the cancelled case if an empty output changes what it does.
 
