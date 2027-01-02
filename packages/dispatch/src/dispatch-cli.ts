@@ -33,12 +33,26 @@ async function createOctokitFromEnv(env: Env): Promise<CrossRepoDispatchOctokitC
 /** Env var carrying the owner→token JSON map minted per-owner in the workflow. */
 const TARGET_TOKENS_ENV_VAR = 'CROSS_REPO_DISPATCH_TARGET_TOKENS'
 
-/** The registry's gate entries, read from `metadata/repos.yaml` in the working directory. An unreadable file is no entries. */
+/**
+ * The registry's gate entries, read from `metadata/repos.yaml` in the working directory. Throws when the file cannot
+ * be read (`unreadable`) or does not parse and validate (`invalid`): an empty list would gate every target, and
+ * `track` would then block the dispatched items and close their goals. Both executors call this before their first
+ * write. A message never quotes the file, and a parse error would, so no cause is attached. A valid file with zero
+ * rows is not an error.
+ */
 export async function loadRegistryFromDisk(): Promise<GateEntry[]> {
   const {readFile} = await import('node:fs/promises')
   const {parse} = await import('yaml')
+  const failure = (problem: 'unreadable' | 'invalid'): Error =>
+    new Error(`cross-repo-dispatch: metadata/repos.yaml is ${problem}; nothing was written`)
+  let text: string
   try {
-    const raw: unknown = parse(await readFile('metadata/repos.yaml', 'utf8'))
+    text = await readFile('metadata/repos.yaml', 'utf8')
+  } catch {
+    throw failure('unreadable')
+  }
+  try {
+    const raw: unknown = parse(text)
     assertReposFile(raw, 'repos')
     return raw.repos.map(entry => ({
       owner: entry.owner,
@@ -50,7 +64,7 @@ export async function loadRegistryFromDisk(): Promise<GateEntry[]> {
       cross_repo_receipts: entry.cross_repo_receipts,
     }))
   } catch {
-    return []
+    throw failure('invalid')
   }
 }
 

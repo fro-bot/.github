@@ -10,7 +10,7 @@
 
 import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join, resolve} from 'node:path'
 import {buildMarkerComment, computeApprovalFingerprint, extractMarker} from '@fro-bot/dispatch/dispatch-marker'
@@ -569,6 +569,114 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toBe('cross-repo-dispatch: GITHUB_TOKEN is required in the environment\n')
     expect(requests()).toStrictEqual([])
+  })
+})
+
+describe('cross-repo-dispatch and the registry (metadata/repos.yaml in the working directory)', () => {
+  const NONCE = 'n'.repeat(43)
+  const PROMPT = 'Update the agent docs'
+
+  /** One goal that every write can reach: an unapproved checklist for `dispatch`, a dispatched item for `track`. */
+  function goal(mode: 'dispatch' | 'track', registry: string | undefined) {
+    const cwd = checkout({
+      'event.json': JSON.stringify(EVENT),
+      ...(registry === undefined ? {} : {'metadata/repos.yaml': registry}),
+    })
+    const dispatched = {
+      id: 'item-1',
+      target: {owner: 'fro-bot', name: 'agent'},
+      promptHash: sha16(PROMPT),
+      status: 'dispatched' as const,
+      correlationId: 'c1'.repeat(10),
+      nonceHash: hashNonce(NONCE),
+      epoch: Date.now() - HOUR,
+    }
+    const planner = comment(1, decomposition(`- [ ] fro-bot/agent: ${PROMPT}`))
+    const tracked = comment(5, buildMarkerComment({goal: 'issue-50', items: [dispatched], markerHash: ''}))
+    const seeded = comment(
+      77,
+      buildMarkerComment({
+        goal: 'issue-50',
+        items: parseDecomposition(planner.body).items,
+        markerHash: '',
+      }),
+    )
+    const routes = [
+      goalIssues(50),
+      mode === 'dispatch' ? issueComments(50, [planner], [planner], [planner, seeded]) : issueComments(50, [tracked]),
+      anyCommentPost,
+      anyCommentPatch,
+      route('PATCH', `${CONTROL}/issues/50`, {b: {}}),
+    ]
+    const env = crossRepoEnv(cwd, mode === 'track' ? {GITHUB_EVENT_PATH: undefined} : {})
+    return {cwd, routes, env}
+  }
+
+  const writes = () => requests().filter(line => !line.startsWith('GET '))
+
+  // The first row loses one field the schema requires.
+  const INVALID_ROW = REPOS_YAML.replace('    has_renovate: false\n', '')
+
+  it.each([
+    ['dispatch', 'missing', undefined, 'unreadable'],
+    ['dispatch', 'holding an invalid row', INVALID_ROW, 'invalid'],
+    ['track', 'missing', undefined, 'unreadable'],
+    ['track', 'holding an invalid row', INVALID_ROW, 'invalid'],
+  ] as const)('%s with the registry %s writes nothing and exits 1', async (mode, _case, registry, problem) => {
+    const {cwd, routes, env} = goal(mode, registry)
+
+    const result = await run('cross-repo-dispatch', [mode], routes, {cwd, env})
+
+    expect(writes()).toStrictEqual([])
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toBe(`cross-repo-dispatch: metadata/repos.yaml is ${problem}; nothing was written\n`)
+    expect(result.stdout).toBe('')
+    expect(existsSync(join(cwd, 'result.json'))).toBe(false)
+  })
+
+  it('track with no open goals and the registry missing exits 1 before it lists any goal', async () => {
+    const cwd = checkout({})
+
+    const result = await run('cross-repo-dispatch', ['track'], [goalIssues()], {
+      cwd,
+      env: crossRepoEnv(cwd, {GITHUB_EVENT_PATH: undefined}),
+    })
+
+    expect(result.exitCode).toBe(1)
+    // No write, and no read either: a listing that came back empty must not get the chance to end the run early.
+    expect(requests()).toStrictEqual([])
+    expect(existsSync(join(cwd, 'result.json'))).toBe(false)
+  })
+
+  const NO_AGENT_ROW = REPOS_YAML.replace('    name: agent\n', '    name: other\n')
+
+  it('dispatch with a valid registry that has no row for the target blocks the item and dispatches nothing', async () => {
+    const {cwd, routes, env} = goal('dispatch', NO_AGENT_ROW)
+
+    const result = await run('cross-repo-dispatch', ['dispatch'], routes, {cwd, env})
+
+    expect(result.exitCode).toBe(0)
+    expect(expectResult(result, join(cwd, 'result.json'), DISPATCH_COUNT_KEYS)).toMatchObject({
+      blocked: 1,
+      dispatched: 0,
+    })
+    expect(requests().filter(line => line.includes('/dispatches'))).toStrictEqual([])
+  })
+
+  it('track with a valid registry that has no row for the target blocks the item and closes the goal', async () => {
+    const {cwd, routes, env} = goal('track', NO_AGENT_ROW)
+
+    const result = await run('cross-repo-dispatch', ['track'], routes, {cwd, env})
+
+    expect(result.exitCode).toBe(0)
+    expect(expectResult(result, join(cwd, 'result.json'), TRACK_COUNT_KEYS)).toMatchObject({
+      itemsBlocked: 1,
+      goalsClosed: 1,
+    })
+    expect(requestsTo('POST /repos/fro-bot/.github/issues/50/comments')[0]).toContain(
+      'Goal complete. completed=0 failed=0 blocked=1',
+    )
+    expect(requestsTo('PATCH /repos/fro-bot/.github/issues/50 ')).toHaveLength(1)
   })
 })
 

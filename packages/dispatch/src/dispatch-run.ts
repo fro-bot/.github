@@ -304,6 +304,8 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
   }))
   let marker = selectStateMarker(comments)
   const latestChecklist = findLatestBotChecklist(comments)
+  // The registry is read before the first marker write, so one that cannot be read throws with nothing written.
+  let registry: GateEntry[] | undefined
   if (marker === null) {
     // Cold start: no state marker exists yet. Seed one from the latest bot-authored checklist so approving a goal dispatches it.
     if (latestChecklist.kind === 'rejected') {
@@ -315,6 +317,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
       await writeResult(input.resultPath, {counts})
       return {counts}
     }
+    registry = await input.loadRegistry()
     const seedState: GoalState = {
       goal: `issue-${issueNumber}`,
       items: latestChecklist.items,
@@ -340,7 +343,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
 
   const promptFor = currentPromptLookup(latestChecklist)
 
-  const registry = await input.loadRegistry()
+  registry ??= await input.loadRegistry()
   const registryByKey = new Map<string, GateEntry>()
   for (const entry of registry) {
     registryByKey.set(`${entry.owner}/${entry.name}`, entry)
