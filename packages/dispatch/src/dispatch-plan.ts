@@ -258,10 +258,10 @@ export interface CoordinationIssueRef {
  * Build the receipt-carrying dispatch prompt: the item's prompt text plus a
  * machine-contract block with the correlation id, the raw nonce, the
  * coordination issue as structured fields + canonical URL, the rule that `success` needs the delivering pull request URL
- * read back from the remote (else `failed`), the public-only naming rule, literal `success`
- * and `noop` receipt examples, the `declined` and `countered` answers, the mandatory-receipt rule, and a self-validate
- * step. The raw nonce is delivered ONLY here, never in the public marker;
- * callers must never log the return value verbatim.
+ * read back from the remote (else `failed`), the public-only naming rule, the hard boundaries (no default-branch push,
+ * force-push, merge or approval), literal `success` and `noop` receipt examples, the `declined` and `countered`
+ * answers, the mandatory-receipt rule, and a self-validate step. The raw nonce is delivered ONLY here, never in the
+ * public marker; callers must never log the return value verbatim.
  *
  * Residual leak: this becomes the target's `prompt` workflow_dispatch input.
  * A repo running the agent with `OPENCODE_PROMPT_ARTIFACT` enabled can publish
@@ -318,6 +318,11 @@ export function buildDispatchPrompt(input: {
     'Public only: never name, describe or quote a private repository, or content read from one (trace content',
     'included), in a PR, commit, receipt or run output. Name a repository only if `gh repo view <owner/repo> --json',
     'visibility` returned PUBLIC in this run.',
+    '',
+    'RULE: You MUST NOT push to the default branch.',
+    'RULE: You MUST NOT force-push.',
+    'RULE: You MUST NOT merge a pull request.',
+    'RULE: You MUST NOT approve a pull request.',
     '',
     'Example receipt for a successful change:',
     successExample,

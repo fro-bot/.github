@@ -5382,12 +5382,27 @@ describe('a success receipt completes the item only when it links a pull request
     expect(flat).toContain('in a PR, commit, receipt or run output')
     expect(flat).toContain('only if `gh repo view <owner/repo> --json visibility` returned PUBLIC in this run')
   })
+
+  it.each([
+    'RULE: You MUST NOT push to the default branch.',
+    'RULE: You MUST NOT force-push.',
+    'RULE: You MUST NOT merge a pull request.',
+    'RULE: You MUST NOT approve a pull request.',
+  ])('the dispatch prompt states the hard boundary on its own line: %s', rule => {
+    const prompt = buildDispatchPrompt({
+      itemPrompt: 'do it',
+      correlationId: 'c'.repeat(20),
+      rawNonce: 'n'.repeat(43),
+      coordinationIssue: {owner: 'fro-bot', repo: '.github', number: 50},
+    })
+    expect(prompt.split('\n')).toContain(rule)
+  })
 })
 
 // ─── A worker may decline or counter the ask (R15) ───
 
 /** Length of `buildDispatchPrompt` with an empty item prompt, a 20-char correlation id, a 43-char nonce and fro-bot/.github#50. */
-const PROMPT_OVERHEAD = 2595
+const PROMPT_OVERHEAD = 2758
 
 describe('a declined or countered receipt ends the dispatch attempt', () => {
   const declined = (overrides: Partial<CrossRepoResult> = {}) =>
