@@ -4,7 +4,7 @@
 
 Fro Bot is a trickster-helper character whose memory, decisions, and automated behavior all grow in public on GitHub. This repository is the character's brain: persona definition, allowlist, collaborator-access reconciliation, Karpathy-style knowledge wiki, and the TypeScript scripts and GitHub Actions workflows that run every autonomous cycle.
 
-The codebase runs its TypeScript scripts on Bun (no build step) and manages packages with Bun. Vitest and Stryker run on Node 24, as do the private-leak scan, the strip-only import smoke test, the `coverage` script, and `check:renovate-config`. Linting uses ESLint. Autonomous writes go to an unprotected `data` branch that promotes into `main` via a conditional-auto-merge workflow.
+The codebase runs its TypeScript scripts on Bun (no build step) and manages packages with Bun. Vitest and Stryker run on Node, as do the private-leak scan, the strip-only import smoke test, the `coverage` script, and `check:renovate-config`. Linting uses ESLint. Autonomous writes go to an unprotected `data` branch that promotes into `main` via a conditional-auto-merge workflow.
 
 ## Documentation
 

@@ -454,8 +454,8 @@ env:
           a version comment (@<sha> # vX.Y.Z). Fix floating tags on a PR.
         b. Strip-only TypeScript: scripts/*.ts and the source modules under
            packages/*/src (all but packages/wiki-write-core) must avoid enum,
-           namespace, parameter properties, and TS import aliases (Node 24
-           strip-only). The eslint erasable-syntax rule and the Test Scripts Load
+           namespace, parameter properties, and TS import aliases (Node's
+           strip-only mode). The eslint erasable-syntax rule and the Test Scripts Load
            job, which loads both trees, enforce this; flag any drift.
        c. Least privilege: workflows should declare minimal permissions and use
           the shared ./.github/actions/setup. Flag over-broad permissions.
