@@ -198,20 +198,42 @@ describe('cross-repo-dispatch.yaml: a held dispatch is visible', () => {
 
 describe('cross-repo-dispatch.yaml: reopen clears the approval label', () => {
   const removeStep = stepNamed(reopenJob, /Remove approve label if present/)
+  const removal = 'issue edit 42 --repo fro-bot/.github --remove-label dispatch-approved'
 
-  /** Runs the step with a `gh` that prints `labels` for `issue view` and exits `viewExit`, and logs each `issue edit`. */
-  function reopenEdits(labels: string, viewExit: number): string[] {
+  /** One issue event, `second` seconds into the day. A label event is on `label`. */
+  const issueEvent = (
+    event: 'labeled' | 'unlabeled' | 'reopened',
+    second: number,
+    label = 'dispatch-approved',
+  ): object => ({
+    event,
+    created_at: new Date(Date.UTC(2027, 0, 2, 0, 0, second)).toISOString(),
+    ...(event === 'reopened' ? {} : {label: {name: label}}),
+  })
+
+  interface History {
+    /** The issue's events, as the pages `gh api --paginate` prints one after another. */
+    readonly pages?: readonly (readonly object[])[]
+    readonly eventsExit?: number
+  }
+
+  /**
+   * Runs the step with a `gh` that serves the events for `api`, prints `labels` for `issue view` and exits `viewExit`,
+   * and logs each call.
+   */
+  function reopen(labels: string, viewExit: number, history: History = {}): {edits: string[]; calls: string[]} {
     directory = mkdtempSync(join(tmpdir(), 'dispatch-reopen-'))
-    const editLog = join(directory, 'edits')
+    const callLog = join(directory, 'calls')
     const ghPath = join(directory, 'gh')
-    writeFileSync(editLog, '')
+    writeFileSync(callLog, '')
     writeFileSync(
       ghPath,
       [
         '#!/bin/sh',
-        'case "$2" in',
-        '  view) printf "%s" "$GH_LABELS"; exit "$GH_VIEW_EXIT" ;;',
-        '  edit) echo "$*" >> "$GH_EDIT_LOG" ;;',
+        'echo "$*" >> "$GH_CALL_LOG"',
+        'case "$1 $2" in',
+        '  "api "*) printf "%s" "$GH_EVENTS"; exit "$GH_EVENTS_EXIT" ;;',
+        '  "issue view") printf "%s" "$GH_LABELS"; exit "$GH_VIEW_EXIT" ;;',
         'esac',
         'exit 0',
       ].join('\n'),
@@ -227,24 +249,77 @@ describe('cross-repo-dispatch.yaml: reopen clears the approval label', () => {
         APPROVE_LABEL: 'dispatch-approved',
         GH_LABELS: labels,
         GH_VIEW_EXIT: String(viewExit),
-        GH_EDIT_LOG: editLog,
+        GH_EVENTS: (history.pages ?? [[issueEvent('reopened', 1)]]).map(page => JSON.stringify(page)).join(''),
+        GH_EVENTS_EXIT: String(history.eventsExit ?? 0),
+        GH_CALL_LOG: callLog,
       },
     })
     expect(run.status).toBe(0)
-    return readFileSync(editLog, 'utf8').split('\n').filter(Boolean)
+    const calls = readFileSync(callLog, 'utf8').split('\n').filter(Boolean)
+    return {edits: calls.filter(call => call.startsWith('issue edit ')), calls}
   }
 
+  const APPROVED = 'bug\ndispatch-approved\n'
+
   it('removes the approval label when the issue carries it', () => {
-    expect(reopenEdits('bug\ndispatch-approved\n', 0)).toEqual([
-      'issue edit 42 --repo fro-bot/.github --remove-label dispatch-approved',
-    ])
+    const {edits, calls} = reopen(APPROVED, 0)
+
+    expect(edits).toEqual([removal])
+    expect(calls[0]).toBe('api --paginate repos/fro-bot/.github/issues/42/events?per_page=100')
   })
 
   it('does nothing when the issue does not carry the label', () => {
-    expect(reopenEdits('bug\nnot-dispatch-approved\n', 0)).toEqual([])
+    expect(reopen('bug\nnot-dispatch-approved\n', 0).edits).toEqual([])
   })
 
   it('does not remove the label when `gh issue view` prints it but fails', () => {
-    expect(reopenEdits('dispatch-approved\n', 1)).toEqual([])
+    expect(reopen('dispatch-approved\n', 1).edits).toEqual([])
+  })
+
+  it('keeps an approval given while the run waited, on an issue reopened without the label', () => {
+    const pages = [[issueEvent('reopened', 1), issueEvent('labeled', 2)]]
+
+    expect(reopen(APPROVED, 0, {pages}).edits).toEqual([])
+  })
+
+  it('removes a label that was on the issue before the reopen', () => {
+    const pages = [[issueEvent('labeled', 1), issueEvent('reopened', 2)]]
+
+    expect(reopen(APPROVED, 0, {pages}).edits).toEqual([removal])
+  })
+
+  it('keeps a stale label that was removed and added again after the reopen', () => {
+    const pages = [
+      [issueEvent('labeled', 1), issueEvent('reopened', 2), issueEvent('unlabeled', 3), issueEvent('labeled', 4)],
+    ]
+
+    expect(reopen(APPROVED, 0, {pages}).edits).toEqual([])
+  })
+
+  it('removes nothing when the label was removed after the reopen', () => {
+    const pages = [[issueEvent('labeled', 1), issueEvent('reopened', 2), issueEvent('unlabeled', 3)]]
+
+    expect(reopen(APPROVED, 0, {pages}).edits).toEqual([])
+  })
+
+  it('picks the newest event by its time across every page, not by its position', () => {
+    const newestFirst = [[issueEvent('labeled', 3)], [issueEvent('reopened', 2), issueEvent('labeled', 1)]]
+    const reopenedLast = [[issueEvent('reopened', 3)], [issueEvent('labeled', 1), issueEvent('labeled', 2)]]
+
+    expect(reopen(APPROVED, 0, {pages: newestFirst}).edits).toEqual([])
+    rmSync(directory, {recursive: true, force: true})
+    expect(reopen(APPROVED, 0, {pages: reopenedLast}).edits).toEqual([removal])
+  })
+
+  it('does not count another label\u2019s events', () => {
+    const pages = [[issueEvent('reopened', 1), issueEvent('labeled', 2, 'bug')]]
+
+    expect(reopen(APPROVED, 0, {pages}).edits).toEqual([removal])
+  })
+
+  it('removes the label when the events cannot be read', () => {
+    const pages = [[issueEvent('reopened', 1), issueEvent('labeled', 2)]]
+
+    expect(reopen(APPROVED, 0, {pages, eventsExit: 1}).edits).toEqual([removal])
   })
 })

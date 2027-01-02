@@ -17,10 +17,12 @@ import {
   type CrossRepoDispatchOctokitClient,
   type DecompositionResult,
   type DispatchItem,
+  type DispatchOctokitClient,
   type DispatchTarget,
   type GateEntry,
   type GateReason,
   type GoalState,
+  type IssueEvent,
   type ItemStatus,
   type MarkerData,
   type ReceiptCapability,
@@ -191,7 +193,7 @@ export interface RepoRepository {
 }
 
 export interface RunDispatchInput {
-  octokit: CrossRepoDispatchOctokitClient
+  octokit: DispatchOctokitClient
   policy: DispatchPolicy
   event: LabeledEventPayload
   repo: RepoRepository
@@ -272,9 +274,42 @@ function emptyDispatchCounts(): RunDispatchCounts {
   }
 }
 
+const EVENTS_PAGE_SIZE = 100
+/** The most pages of issue events one approval check reads. */
+const EVENTS_PAGE_LIMIT = 10
+
+/**
+ * Whether the approval on the issue is still the approver's: the newest `labeled` or `unlabeled` event for the approval
+ * label is the approver adding it. The newest is by `created_at`, and of two at the same time the later in the response.
+ * Every page is read before that is decided, and a history that fills the page limit throws.
+ */
+async function isApprovalCurrent(input: RunDispatchInput): Promise<boolean> {
+  let newest: IssueEvent | undefined
+  for (let page = 1; page <= EVENTS_PAGE_LIMIT; page += 1) {
+    const {data} = await input.octokit.rest.issues.listEvents({
+      owner: input.repo.owner,
+      repo: input.repo.repo,
+      issue_number: input.event.issue.number,
+      per_page: EVENTS_PAGE_SIZE,
+      page,
+    })
+    for (const event of data) {
+      if (event.event !== 'labeled' && event.event !== 'unlabeled') continue
+      if (event.label?.name !== input.approveLabel) continue
+      if (newest === undefined || Date.parse(event.created_at) >= Date.parse(newest.created_at)) newest = event
+    }
+    if (data.length < EVENTS_PAGE_SIZE) {
+      return newest?.event === 'labeled' && newest.actor?.login === input.policy.approver
+    }
+  }
+  throw new Error(
+    `cross-repo-dispatch: the goal issue has ${EVENTS_PAGE_SIZE * EVENTS_PAGE_LIMIT} events or more; nothing dispatched`,
+  )
+}
+
 /**
  * Dispatch shell: executes an approved goal on the `issues.labeled` event.
- * Script-side actor gate, a live read of the approval label, fingerprint CAS approval record, two-phase
+ * Script-side actor gate, a check of the approval label's events, fingerprint CAS approval record, two-phase
  * (intent → confirm) sequential per-item dispatch. An item left at `intent`
  * (a crash, a refused dispatch) is not resumed: nothing flips it to `dispatched`
  * without an accepted dispatch, and it keeps holding its target until the operator
@@ -307,17 +342,10 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     return refuse()
   }
 
-  // The event is a snapshot: a run can wait in the queue, and the approval can be withdrawn while it does. A failed read
-  // throws, so nothing is dispatched on an approval that cannot be confirmed.
-  const {data: issue} = await input.octokit.rest.issues.get({
-    owner: input.repo.owner,
-    repo: input.repo.repo,
-    issue_number: issueNumber,
-  })
-  if (!issue.labels.some(label => (typeof label === 'string' ? label : label.name) === input.approveLabel)) {
-    process.stderr.write(
-      'cross-repo-dispatch: the approval label was removed before this run started; nothing dispatched\n',
-    )
+  // The event is a snapshot: a run can wait in the queue, and the approval can be withdrawn while it does, or the label
+  // added again by another account. A failed read throws, so nothing is dispatched on an approval nothing confirms.
+  if (!(await isApprovalCurrent(input))) {
+    process.stderr.write("cross-repo-dispatch: the approval label is no longer the approver's; nothing dispatched\n")
     return refuse()
   }
 

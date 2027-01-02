@@ -3,7 +3,13 @@
  * stood before the dispatcher recorded a run, and held before and after that change; the rest is what recording adds.
  */
 
-import type {CrossRepoDispatchOctokitClient, DispatchItem, GateEntry, GoalState} from './dispatch-model.ts'
+import type {
+  CrossRepoDispatchOctokitClient,
+  DispatchItem,
+  DispatchOctokitClient,
+  GateEntry,
+  GoalState,
+} from './dispatch-model.ts'
 import {describe, expect, it, vi} from 'vitest'
 
 import {FRO_BOT_POLICY} from '../fixtures/fro-bot-policy.ts'
@@ -32,8 +38,17 @@ function fakeOctokit(comments: Comment[], actions: Record<string, unknown> = {})
   const octokit = {
     rest: {
       issues: {
-        // The live issue still carries the approval label.
-        get: async () => ({data: {labels: [{name: 'dispatch-approved'}]}}),
+        // The approver added the approval label.
+        listEvents: async () => ({
+          data: [
+            {
+              event: 'labeled',
+              created_at: '2027-01-02T00:00:00Z',
+              actor: {login: FRO_BOT_POLICY.approver},
+              label: {name: 'dispatch-approved'},
+            },
+          ],
+        }),
         listComments: async (params: {per_page?: number; page?: number}) => {
           const perPage = params.per_page ?? 30
           const page = params.page ?? 1
@@ -61,7 +76,7 @@ function fakeOctokit(comments: Comment[], actions: Record<string, unknown> = {})
       },
       actions,
     },
-  } as unknown as CrossRepoDispatchOctokitClient
+  } as unknown as DispatchOctokitClient
   return {octokit, written}
 }
 
@@ -111,7 +126,7 @@ function writtenItem(body: string): DispatchItem {
 const lookups = {getRunConclusion: async () => undefined}
 
 function dispatchInput(
-  octokit: CrossRepoDispatchOctokitClient,
+  octokit: DispatchOctokitClient,
   createWorkflowDispatch: RunDispatchInput['createWorkflowDispatch'],
 ): RunDispatchInput {
   return {

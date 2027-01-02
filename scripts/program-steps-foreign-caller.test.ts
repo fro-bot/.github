@@ -4,6 +4,7 @@
  * is faked (`@fro-bot/test-kit/fake-github`).
  */
 
+import {Buffer} from 'node:buffer'
 import {spawn} from 'node:child_process'
 import {
   copyFileSync,
@@ -19,9 +20,15 @@ import {
 import {tmpdir} from 'node:os'
 import {dirname, join, resolve} from 'node:path'
 import process from 'node:process'
-import {buildMarkerComment} from '@fro-bot/dispatch/dispatch-marker'
-import {hashNonce} from '@fro-bot/dispatch/dispatch-receipts'
-import {createFakeGithub, fakeGithubPreloadPath, route, type FakeGithub} from '@fro-bot/test-kit/fake-github'
+import {buildMarkerComment, computeApprovalFingerprint} from '@fro-bot/dispatch/dispatch-marker'
+import {computeCorrelationId, hashNonce, parseDecomposition} from '@fro-bot/dispatch/dispatch-receipts'
+import {
+  createFakeGithub,
+  fakeGithubPreloadPath,
+  route,
+  type FakeGithub,
+  type FakeRoute,
+} from '@fro-bot/test-kit/fake-github'
 import {evaluateExpressionValue} from '@fro-bot/test-kit/workflow-expression'
 import {afterAll, afterEach, beforeAll, describe, expect, it} from 'vitest'
 import {parse} from 'yaml'
@@ -81,6 +88,64 @@ const MARKER = buildMarkerComment({
     },
   ],
 })
+
+const app = (id: number, body: string) => ({id, body, user: {login: 'bfra-app[bot]'}})
+
+/** The byte and the millisecond the pin preload gives the child. */
+const PINNED_FILL = 7
+const PINNED_NOW = 1_795_000_000_000
+
+const APPROVAL_EVENT = {label: {name: 'dispatch-approved'}, sender: {login: 'marcusrbrown'}, issue: {number: 7}}
+
+/** A goal with one approved pending item on `bfra-me/widgets`, and the reads of one dispatch in order. */
+const APPROVED_GOAL: readonly FakeRoute[] = (() => {
+  const checklist = [
+    '<!-- fro-bot:cross-repo-items:start -->',
+    '- [ ] bfra-me/widgets: Update the docs',
+    '<!-- fro-bot:cross-repo-items:end -->',
+  ].join('\n')
+  const [pending] = parseDecomposition(checklist).items
+  if (pending === undefined) throw new TypeError('the fixture checklist did not parse')
+  const approved = {
+    goal: 'issue-7',
+    items: [pending],
+    approvalFingerprint: computeApprovalFingerprint([pending]),
+    markerHash: '',
+  }
+  const nonce = Buffer.alloc(32, PINNED_FILL).toString('base64url')
+  const intent = {
+    ...approved,
+    items: [
+      {
+        ...pending,
+        status: 'intent' as const,
+        correlationId: computeCorrelationId('issue-7', pending.id, nonce),
+        nonceHash: hashNonce(nonce),
+        intentAt: PINNED_NOW,
+      },
+    ],
+  }
+  const comments = (state: typeof approved) => ({b: [app(4, checklist), app(5, buildMarkerComment(state))]})
+  return [
+    route('GET', `${CONTROL}/issues/7/events`, {
+      b: [
+        {
+          event: 'labeled',
+          created_at: '2027-01-02T00:00:00Z',
+          actor: {login: 'marcusrbrown'},
+          label: {name: 'dispatch-approved'},
+        },
+      ],
+    }),
+    route('GET', `${CONTROL}/issues`, {q: 'labels=cross-repo-goal', b: [{number: 7}]}),
+    // Reads: the initial list, the re-read before the item and the intent write's, then the confirm write's.
+    route('GET', `${CONTROL}/issues/7/comments`, {
+      seq: [comments(approved), comments(approved), comments(approved), comments(intent)],
+    }),
+    route('PATCH', `${CONTROL}/issues/comments/5`, {b: {}}),
+    route('POST', '/repos/bfra-me/widgets/actions/workflows/fro-bot.yaml/dispatches', {s: 204}),
+  ]
+})()
 
 let root = ''
 let fake: FakeGithub | undefined
@@ -145,18 +210,22 @@ interface Run {
   readonly seen: readonly {preload: boolean; dotenv: string | null}[]
 }
 
+/** A goal with one item in flight, which `track` reads. */
+const TRACKED_GOAL: readonly FakeRoute[] = [
+  route('GET', `${CONTROL}/issues`, {q: 'labels=cross-repo-goal', b: [{number: 7}]}),
+  route('GET', `${CONTROL}/issues/7/comments`, {b: [app(5, MARKER)]}),
+  route('POST', `${CONTROL}/issues/7/comments`, {s: 201, b: {id: 900}}),
+  route('PATCH', `${CONTROL}/issues/comments/5`, {b: {}}),
+  route('PATCH', `${CONTROL}/issues/7`, {b: {}}),
+]
+
 async function runAction(
   cwd: string,
   inputs: Readonly<Record<string, string>> = {},
   actionRoot: string = repoRoot,
+  github: {routes?: readonly FakeRoute[]; env?: Readonly<Record<string, string>>; preloads?: readonly string[]} = {},
 ): Promise<Run> {
-  fake = createFakeGithub([
-    route('GET', `${CONTROL}/issues`, {q: 'labels=cross-repo-goal', b: [{number: 7}]}),
-    route('GET', `${CONTROL}/issues/7/comments`, {b: [{id: 5, body: MARKER, user: {login: 'bfra-app[bot]'}}]}),
-    route('POST', `${CONTROL}/issues/7/comments`, {s: 201, b: {id: 900}}),
-    route('PATCH', `${CONTROL}/issues/comments/5`, {b: {}}),
-    route('PATCH', `${CONTROL}/issues/7`, {b: {}}),
-  ])
+  fake = createFakeGithub(github.routes ?? TRACKED_GOAL)
   const context = {inputs: {...INPUTS, ...inputs}, github: {action_path: join(actionRoot, dirname(ACTION_FILE))}}
   const stepEnv = Object.fromEntries(
     Object.entries(runStep?.env ?? {}).map(([name, source]) => [
@@ -173,7 +242,10 @@ async function runAction(
       // What the runner gives every step.
       GITHUB_REPOSITORY: 'bfra-me/.github',
       // The test's own preloads. They add to a `bunfig.toml` preload and do not replace it.
-      BUN_OPTIONS: `--preload ${fakeGithubPreloadPath} --preload ${join(root, 'probe.ts')}`,
+      BUN_OPTIONS: [fakeGithubPreloadPath, join(root, 'probe.ts'), ...(github.preloads ?? [])]
+        .map(path => `--preload ${path}`)
+        .join(' '),
+      ...github.env,
       FAKE_GH_DIR: fake.directory,
       PROBE_LOG: probeLog,
       ...stepEnv,
@@ -283,6 +355,34 @@ describe('program-steps from a foreign workspace', () => {
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain(`cross-repo-dispatch: ${message}`)
     expect(requests()).toStrictEqual([])
+  })
+
+  it('dispatches an approved goal: one target dispatch with the target token, and the state comment written', async () => {
+    const cwd = workspace()
+    write(cwd, 'event.json', JSON.stringify(APPROVAL_EVENT))
+
+    const result = await runAction(cwd, {mode: 'dispatch', 'result-path': join(cwd, 'result.json')}, repoRoot, {
+      routes: APPROVED_GOAL,
+      // The nonce and the clock are pinned, so the state the run writes is the one the fake reads back to it.
+      preloads: [join(repoRoot, 'packages/dispatch/fixtures/pin-random-bytes-preload.mjs')],
+      env: {
+        GITHUB_EVENT_PATH: join(cwd, 'event.json'),
+        PIN_RANDOM_BYTES_FILL: String(PINNED_FILL),
+        PIN_NOW_MS: String(PINNED_NOW),
+      },
+    })
+
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    expect(result.seen).toStrictEqual(CLEAN)
+    expect(counts(result.stdout)).toMatchObject({dispatched: 1, refused: 0, casDeferred: 0})
+    const [intent, dispatch, confirm, ...rest] = writes()
+    expect(intent).toMatch(/^PATCH \/repos\/bfra-me\/\.github\/issues\/comments\/5 auth=tok-control /u)
+    expect(dispatch).toMatch(
+      /^POST \/repos\/bfra-me\/widgets\/actions\/workflows\/fro-bot\.yaml\/dispatches auth=tok-bfra /u,
+    )
+    expect(confirm).toContain('dispatched')
+    expect(rest).toStrictEqual([])
   })
 
   it('with the mode input empty, exits 1 and makes no request', async () => {

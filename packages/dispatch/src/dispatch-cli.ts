@@ -1,4 +1,4 @@
-import type {CrossRepoDispatchOctokitClient, GateEntry} from './dispatch-model.ts'
+import type {CrossRepoDispatchOctokitClient, DispatchOctokitClient, GateEntry} from './dispatch-model.ts'
 import process from 'node:process'
 import {defineCommand, runCliMain, type CliConfig} from '@fro-bot/core/cli'
 import {createOctokit} from '@fro-bot/core/github'
@@ -24,7 +24,7 @@ import {runDispatch, runTrack, type LabeledEventPayload, type RepoRepository} fr
 /** The env a run reads: what the runner hands the action, `process.env` in production. */
 type Env = Readonly<Record<string, string | undefined>>
 
-async function createOctokitFromEnv(env: Env): Promise<CrossRepoDispatchOctokitClient> {
+async function createOctokitFromEnv(env: Env): Promise<DispatchOctokitClient> {
   return createOctokit(env.GITHUB_TOKEN, {
     timeoutMs: REQUEST_TIMEOUT_MS,
     missingToken: () => new Error('cross-repo-dispatch: GITHUB_TOKEN is required in the environment'),
@@ -96,7 +96,7 @@ async function buildTargetClientResolver(tokens: Record<string, string>): Promis
 }
 
 export async function runDispatchCli(
-  createOctokit?: () => Promise<CrossRepoDispatchOctokitClient>,
+  createOctokit?: () => Promise<DispatchOctokitClient>,
   createTargetClientResolverFn?: () => Promise<TargetClientResolver>,
   env: Env = process.env,
 ): Promise<number> {

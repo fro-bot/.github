@@ -1,6 +1,7 @@
 import type {
   CrossRepoDispatchOctokitClient,
   DispatchItem,
+  DispatchOctokitClient,
   DispatchTarget,
   GateEntry,
   GoalState,
@@ -26,13 +27,22 @@ interface MockComment {
 }
 
 /** The smallest client `runDispatch` needs: comments in memory, every write recorded. */
-function mockOctokit(comments: MockComment[]): CrossRepoDispatchOctokitClient {
+function mockOctokit(comments: MockComment[]): DispatchOctokitClient {
   let nextId = comments.length + 1
   return {
     rest: {
       issues: {
-        // The live issue still carries the approval label.
-        get: async () => ({data: {labels: ['dispatch-approved']}}),
+        // The approver added the approval label.
+        listEvents: async () => ({
+          data: [
+            {
+              event: 'labeled',
+              created_at: '2027-01-02T00:00:00Z',
+              actor: {login: FRO_BOT_POLICY.approver},
+              label: {name: 'dispatch-approved'},
+            },
+          ],
+        }),
         listComments: async () => ({data: comments.map(c => ({id: c.id, body: c.body, user: {login: c.login}}))}),
         createComment: async params => {
           const comment = {id: nextId, body: params.body, login: 'fro-bot'}

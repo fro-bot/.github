@@ -221,9 +221,16 @@ const goalIssues = (...numbers: readonly number[]) =>
   route('GET', `${CONTROL}/issues`, {q: 'labels=cross-repo-goal', b: numbers.map(number => ({number}))})
 const issueComments = (number: number, ...answers: readonly (readonly ReturnType<typeof comment>[])[]) =>
   route('GET', `${CONTROL}/issues/${number}/comments`, {seq: answers.map(b => ({b}))})
-/** The goal issue as it is when a dispatch run starts: by default it still carries the approval label. */
-const liveIssue = (control: string = CONTROL, labels: readonly string[] = ['dispatch-approved']) =>
-  route('GET', `${control}/issues/50`, {b: {number: 50, labels: labels.map(name => ({name}))}})
+/** One event of the goal issue, `second` seconds into the day. A label event is on the approval label. */
+const issueEvent = (event: 'labeled' | 'unlabeled' | 'reopened', second: number, login = 'marcusrbrown') => ({
+  event,
+  created_at: new Date(Date.UTC(2027, 0, 2, 0, 0, second)).toISOString(),
+  actor: {login},
+  ...(event === 'reopened' ? {} : {label: {name: 'dispatch-approved'}}),
+})
+/** The goal issue's events when a dispatch run starts: by default the approver added the approval label. */
+const issueEvents = (control: string = CONTROL, events: readonly object[] = [issueEvent('labeled', 1)]) =>
+  route('GET', `${control}/issues/50/events`, {b: events})
 const anyCommentPatch = route('PATCH', String.raw`~^/repos/fro-bot/\.github/issues/comments/\d+$`, {b: {}})
 const anyCommentPost = route('POST', String.raw`~^/repos/fro-bot/\.github/issues/\d+/comments$`, {s: 201, b: {id: 900}})
 
@@ -275,7 +282,7 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
         'metadata/repos.yaml': REPOS_YAML,
       })
 
-      const result = await run('cross-repo-dispatch', ['dispatch'], [liveIssue()], {cwd, env: crossRepoEnv(cwd)})
+      const result = await run('cross-repo-dispatch', ['dispatch'], [issueEvents()], {cwd, env: crossRepoEnv(cwd)})
 
       expect(result.exitCode).toBe(0)
       expect(expectResult(result, join(cwd, 'result.json'), DISPATCH_COUNT_KEYS)).toMatchObject({refused: 1})
@@ -283,23 +290,21 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
     },
   )
 
-  it('an approval label removed before the run started: reads the issue, writes nothing and says so', async () => {
+  it('an approval label removed before the run started: reads the events, writes nothing and says so', async () => {
     const cwd = checkout({'event.json': JSON.stringify(EVENT), 'metadata/repos.yaml': REPOS_YAML})
+    const withdrawn = issueEvents(CONTROL, [issueEvent('labeled', 1), issueEvent('unlabeled', 2)])
 
-    const result = await run('cross-repo-dispatch', ['dispatch'], [liveIssue(CONTROL, ['cross-repo-goal'])], {
-      cwd,
-      env: crossRepoEnv(cwd),
-    })
+    const result = await run('cross-repo-dispatch', ['dispatch'], [withdrawn], {cwd, env: crossRepoEnv(cwd)})
 
     expect(result.exitCode).toBe(0)
     expect(result.stderr).toBe(
-      'cross-repo-dispatch: the approval label was removed before this run started; nothing dispatched\n',
+      "cross-repo-dispatch: the approval label is no longer the approver's; nothing dispatched\n",
     )
     expect(expectResult(result, join(cwd, 'result.json'), DISPATCH_COUNT_KEYS)).toMatchObject({
       refused: 1,
       dispatched: 0,
     })
-    expect(requests()).toStrictEqual(['GET /repos/fro-bot/.github/issues/50 auth=tok-control'])
+    expect(requests()).toStrictEqual(['GET /repos/fro-bot/.github/issues/50/events auth=tok-control'])
   })
 
   it('a cold start seeds the marker, approves it and blocks an item whose target has no workflow', async () => {
@@ -315,7 +320,7 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
       'cross-repo-dispatch',
       ['dispatch'],
       [
-        liveIssue(),
+        issueEvents(),
         goalIssues(50),
         issueComments(50, [planner], [planner], [planner, comment(77, seedMarker)]),
         anyCommentPost,
@@ -351,7 +356,7 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
     const result = await run(
       'cross-repo-dispatch',
       ['dispatch'],
-      [liveIssue(), goalIssues(50), issueComments(50, [planner, comment(2, marker)]), anyCommentPatch],
+      [issueEvents(), goalIssues(50), issueComments(50, [planner, comment(2, marker)]), anyCommentPatch],
       {cwd, env: crossRepoEnv(cwd)},
     )
 
@@ -415,7 +420,7 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
         cwd,
         correlationId,
         routes: [
-          liveIssue(),
+          issueEvents(),
           goalIssues(50),
           // Reads: the initial list; the re-read before the item; the intent write's compare-and-swap read
           // (all the approved marker); the confirm write's read, which must see the intent marker's hash.
@@ -509,6 +514,34 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
       expect(unhandledMutations()).toStrictEqual([])
     })
 
+    it('a fresh approval after a reopen dispatches once', async () => {
+      const dispatchUrl = '/repos/fro-bot/agent/actions/workflows/fro-bot.yaml/dispatches'
+      const {cwd, routes} = scenario('fro-bot', 'agent', route('POST', dispatchUrl, {s: 204}))
+      // The first route that matches answers, so this history replaces the scenario's.
+      const history = issueEvents(CONTROL, [
+        issueEvent('labeled', 1),
+        issueEvent('reopened', 2),
+        issueEvent('unlabeled', 3, 'github-actions[bot]'),
+        issueEvent('labeled', 4),
+      ])
+
+      const result = await run('cross-repo-dispatch', ['dispatch'], [history, ...routes], {
+        cwd,
+        env: crossRepoEnv(cwd),
+        pinNonce: true,
+      })
+
+      expect(result.exitCode).toBe(0)
+      expect(result.stderr).toBe('')
+      expect(expectResult(result, join(cwd, 'result.json'), DISPATCH_COUNT_KEYS)).toMatchObject({
+        dispatched: 1,
+        refused: 0,
+      })
+      expect(requestsTo('GET /repos/fro-bot/.github/issues/50/events')).toHaveLength(1)
+      expect(requestsTo(`POST ${dispatchUrl}`)).toHaveLength(1)
+      expect(unhandledMutations()).toStrictEqual([])
+    })
+
     it('a 204 answer confirms the item with an epoch and no run ID', async () => {
       const dispatchUrl = '/repos/fro-bot/agent/actions/workflows/fro-bot.yaml/dispatches'
       const {cwd, routes} = scenario('fro-bot', 'agent', route('POST', dispatchUrl, {s: 204}))
@@ -580,7 +613,7 @@ describe('cross-repo-dispatch dispatch (bun, cross-repo-dispatch.yaml: argv `dis
       'cross-repo-dispatch',
       ['dispatch'],
       [
-        liveIssue(),
+        issueEvents(),
         goalIssues(50),
         issueComments(50, [comment(1, decomposition('- [ ] this line is not owner/name shaped'))]),
       ],
@@ -648,7 +681,7 @@ describe('cross-repo-dispatch and the registry (metadata/repos.yaml in the worki
       }),
     )
     const routes = [
-      liveIssue(),
+      issueEvents(),
       goalIssues(50),
       mode === 'dispatch' ? issueComments(50, [planner], [planner], [planner, seeded]) : issueComments(50, [tracked]),
       anyCommentPost,
@@ -947,7 +980,7 @@ describe('cross-repo-dispatch decline flow (bun: planner comment → marker → 
       'cross-repo-dispatch',
       ['dispatch'],
       [
-        liveIssue(),
+        issueEvents(),
         goalIssues(50),
         issueComments(
           50,
@@ -1055,7 +1088,7 @@ describe('cross-repo-dispatch domain goal (bun: a fro-bot checklist on a fro-bot
       'cross-repo-dispatch',
       ['dispatch'],
       [
-        liveIssue(),
+        issueEvents(),
         goalIssues(50),
         issueComments(50, [planner], [planner], [planner, comment(77, seedMarker, 'fro-bot')]),
         anyCommentPost,
@@ -1124,7 +1157,7 @@ describe('cross-repo-dispatch domain goal (bun: a fro-bot checklist on a fro-bot
       'cross-repo-dispatch',
       ['dispatch'],
       [
-        liveIssue(),
+        issueEvents(),
         goalIssues(...(options.inFlight === true ? [50, 51] : [50])),
         ...(options.inFlight === true ? [issueComments(51, [comment(7, inFlightElsewhere, 'fro-bot')])] : []),
         issueComments(
@@ -1674,7 +1707,7 @@ describe('another control plane (bun: its own policy and repository list)', () =
       'cross-repo-dispatch',
       ['dispatch'],
       [
-        liveIssue(BFRA),
+        issueEvents(BFRA, [issueEvent('labeled', 1, 'other-approver')]),
         route('GET', `${BFRA}/issues`, {q: 'labels=cross-repo-goal', b: [{number: 50}]}),
         route('GET', `${BFRA}/issues/50/comments`, {
           seq: [
