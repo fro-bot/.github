@@ -12645,3 +12645,20 @@ In [[github-actions-ci]] I added two dated notes and one `sources` entry. The fi
 Reads: repository metadata, directory listings, the commit list and the compare from `84c629c`, the root README, every workspace manifest, `.node-version`, `main.yaml` and `fro-bot.yaml`. Not checked: source, the lockfile, issues, PRs, security alerts, workflow runs and the live site. `.github/renovate.json5` lost 32 lines and was not read, so the page's Renovate details, including the React Native grouping rules, are not reconfirmed. The index description still mentions Expo; the trusted writer owns that file. The corrections context was empty. No target code was run.
 
 Sources: https://github.com/marcusrbrown/sparkle
+
+## [2027-01-01 21:44] manual-edit | topic:github-actions-ci, repo:fro-bot/agent
+
+Added three findings from the second Observe pass of the day, plus one follow-up to an earlier note.
+
+- [[github-actions-ci]]: Scorecard's `401 Bad credentials` error is a rejected token, and a re-run with the same secret fails again. The `IS_SUNDAY_UTC` note now says that the last three repositories moved to the clock check.
+- [[fro-bot--agent]]: on `issues` events a run keeps its session only when `s3-backup` is on. A review blocked with `head-moved-before-submit` needs no fix. Bumped `updated`.
+
+The Scorecard and review-guard findings came from the remediation handoff and were checked against the runs. Also read: the logs of the day's Fro Bot runs in public repositories and the default-branch prompts of the three repositories. The agent's source was not read for the trace link, which the page marks as inferred.
+
+Sources: https://github.com/fro-bot/.github/actions/runs/53111695878, https://github.com/fro-bot/.github/actions/runs/53198823521, https://github.com/marcusrbrown/metacogs/actions/runs/53200261131, https://github.com/fro-bot/agent/issues/1514
+
+## [2027-01-01 21:48] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the workflow_dispatch interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@8c69301f7b1d1417015e9d693a37d4372abd7491
