@@ -371,7 +371,7 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 
 **Verification:** a run on a throwaway branch, whose workspace is a checkout of `bfra-me/.github` and which uses the action by remote reference at that branch's commit, passes; the branch is deleted afterwards.
 
-- [ ] **Unit 3: The task text states the hard boundaries**
+- [x] **Unit 3: The task text states the hard boundaries**
 
 **Goal:** Every dispatched part tells the agent what it must never do.
 
