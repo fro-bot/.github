@@ -2,8 +2,13 @@
 type: topic
 title: Security remediation integration and evidence boundaries
 created: 2026-09-30
-updated: 2026-12-17
+updated: 2027-01-02
 sources:
+  - url: https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x
+    accessed: 2027-01-02
+  - url: https://github.com/fro-bot/.github/blob/4ceb100bd3c16ff7288091990e1dcd03257a78f5/.github/renovate.json5
+    sha: 4ceb100bd3c16ff7288091990e1dcd03257a78f5
+    accessed: 2027-01-02
   - url: https://github.com/fro-bot/.github/actions/runs/49955291973
     sha: 65f1a00d5417dd746264a2cbcfc047109491c166
     accessed: 2026-12-17
@@ -135,3 +140,10 @@ The `Merge Data Branch` run of 2026-12-17 01:58 UTC ([run 49955291973](https://g
 
 The floor gate audits the standing dependency graph, not the PR's diff, so a high or critical advisory that reaches `main` turns every PR's `Lint` red, the App-only `data` promotion included, and the self-merge refuses to merge on a failed check. Nothing on `data` can clear it. The fix is an override-floor change on `main` (here a PR raising the vite floor to `>=8.3.7`), after which `data` picks up `main` on the next promotion run. This is the same mechanism as the 2026-12-01 cross-spawn case above, with the promotion stop now observed directly.
 
+## 2027-01-02 — an action's own advisory can be missing from the global database
+
+`github/codeql-action` published [GHSA-r4rr-x8p7-qv2x](https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x) (high) on 2026-12-14. It covers `>=4.0.0 <4.39.7`, where registry and external-repository tokens given to the `init` step could leak into later steps, debug artifacts or the Actions cache. On 2027-01-02 the GitHub Advisory Database did not have it: the global endpoint returned 404 for the id, and a query for `github/codeql-action@4.39.0` returned nothing. A check that reads only the global database therefore reports the pin as clean.
+
+fro-bot/.github was in that position. Its workflows pin v4.39.0, and [`.github/renovate.json5`](https://github.com/fro-bot/.github/blob/4ceb100bd3c16ff7288091990e1dcd03257a78f5/.github/renovate.json5) turns patch updates off for everything outside a short list. The fix is a patch release, so Renovate lists it on the dashboard and opens no pull request. [[marcusrbrown--containers]] has the same rule and was on 4.39.1. The other tracked repositories that use the action were on 4.39.7, except [[bfra-me--ha-addon-repository]], whose update pull request was waiting for review.
+
+Being in the range is not the same as being exposed. That repository analyzes only TypeScript and sets neither token input, and the advisory says the `token` input is not affected. The `upload-sarif` step, the only one [[marcusrbrown--containers]] and [[bfra-me--ha-addon-repository]] use, is not the step the advisory describes.

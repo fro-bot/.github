@@ -2,8 +2,11 @@
 type: topic
 title: GitHub Actions CI
 created: 2026-04-18
-updated: 2027-01-01
+updated: 2027-01-02
 sources:
+  - url: https://github.com/fro-bot/.github/blob/4ceb100bd3c16ff7288091990e1dcd03257a78f5/mise.toml
+    sha: 4ceb100bd3c16ff7288091990e1dcd03257a78f5
+    accessed: 2027-01-02
   - url: https://github.com/marcusrbrown/sparkle/blob/1ee63195ce9caad8f51ec62017eb1629b842d3bd/.github/workflows/fro-bot.yaml
     sha: 1ee63195ce9caad8f51ec62017eb1629b842d3bd
     accessed: 2027-01-01
@@ -4948,3 +4951,21 @@ A re-run with the same secret cannot help. [Run 53111271087](https://github.com/
 failed on both attempts, at 08:10 and 08:12 UTC. [Run 53111695878](https://github.com/fro-bot/.github/actions/runs/53111695878)
 failed at 08:14. The secret was replaced at 08:19, and the second attempt of that same run passed
 at 08:31 with no change to the workflow. Every later Scorecard run that day passed as well.
+
+### An isolated agent's `node` is the runner's, not the one `mise.toml` pins (2027-01-02)
+
+`fro-bot/.github` pins Node `26.15.1` in
+[`mise.toml`](https://github.com/fro-bot/.github/blob/4ceb100bd3c16ff7288091990e1dcd03257a78f5/mise.toml),
+since [#4665](https://github.com/fro-bot/.github/pull/4665). In
+[run 53257455048](https://github.com/fro-bot/.github/actions/runs/53257455048) the agent's own shell
+still resolved `node` to `/usr/local/bin/node`, version 24.24.0.
+
+The setup action installs the pinned tools for the `runner` user, under that user's home. With
+`isolate-agent` on, the agent runs as a separate sandbox user that is refused access to that directory,
+so its `PATH` falls through to the version the runner image ships. Bun is not affected, because its
+install directory is on the sandbox user's `PATH`.
+
+The effect is on evidence, not on CI: a test run inside an agent session exercises a different Node major
+from the required checks, so a pass there does not prove the pinned version. The runner image also carried
+26.15.1 under `/opt/hostedtoolcache/node/`, which the sandbox user can read. That copy belongs to the image
+and can disappear or change version when the image does.
