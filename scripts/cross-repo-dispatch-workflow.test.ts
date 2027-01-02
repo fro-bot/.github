@@ -5,6 +5,9 @@ import process from 'node:process'
 import {runStepWithStubs} from '@fro-bot/test-kit/workflow-step'
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {parse} from 'yaml'
+import {FRO_BOT_POLICY} from '../packages/dispatch/fixtures/fro-bot-policy.ts'
+import {readDispatchPolicy} from '../packages/dispatch/src/dispatch-policy.ts'
+import {TRACKER_POLICY} from '../packages/status-truth/src/rollout-tracker-goals.ts'
 
 interface Step {
   name?: string
@@ -12,6 +15,7 @@ interface Step {
   if?: string
   'continue-on-error'?: boolean
   run?: string
+  env?: Record<string, string>
 }
 
 interface Job {
@@ -56,6 +60,27 @@ function summaryOf(step: Step, result: unknown): string {
   expect(run.status).toBe(0)
   return readFileSync(summaryPath, 'utf8')
 }
+
+describe('the policy this repository passes', () => {
+  const auditWorkflow = parse(readFileSync(new URL('../.github/workflows/fro-bot.yaml', import.meta.url), 'utf8')) as {
+    jobs: Record<string, Job>
+  }
+  const steps = [
+    {name: 'dispatch', step: stepNamed(dispatchJob, /Dispatch approved goal items/)},
+    {name: 'track', step: stepNamed(trackJob, /Track dispatched goal items/)},
+    {name: 'dispatch report', step: stepNamed(auditWorkflow.jobs['fro-bot-trace-audit'] as Job, /goal dispatches/)},
+  ]
+
+  it.each(steps)('the $name step passes every setting, as literals', ({step}) => {
+    expect(readDispatchPolicy(step.env ?? {})).toStrictEqual(FRO_BOT_POLICY)
+  })
+
+  it('is what the rollout tracker reads', () => {
+    const {eligibleOwners, stateAuthors, receiptAuthors} = FRO_BOT_POLICY
+
+    expect(TRACKER_POLICY).toStrictEqual({eligibleOwners, stateAuthors, receiptAuthors})
+  })
+})
 
 describe('cross-repo-dispatch.yaml: a held dispatch is visible', () => {
   const dispatchStep = stepNamed(dispatchJob, /Dispatch approved goal items/)

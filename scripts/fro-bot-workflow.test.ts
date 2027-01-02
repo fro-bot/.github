@@ -17,6 +17,7 @@ import {buildDispatchPrompt} from '@fro-bot/dispatch/dispatch-plan'
 import {evaluateExpression, evaluateExpressionValue} from '@fro-bot/test-kit/workflow-expression'
 import {describe, expect, it} from 'vitest'
 import {parse} from 'yaml'
+import {FRO_BOT_POLICY_ENV} from '../packages/dispatch/fixtures/fro-bot-policy.ts'
 import {issueRef, parseProgramTrackers} from '../packages/status-truth/src/program-trackers.ts'
 
 interface WorkflowStep {
@@ -3529,8 +3530,8 @@ describe('fro-bot.yaml trace-audit job: wiring', () => {
       expect(report?.run).toBe('bun scripts/dispatch-report.ts')
     })
 
-    it('holds only the workflow token: no secret, no other env, and the job keeps contents: read', () => {
-      expect(report?.env).toStrictEqual({GITHUB_TOKEN: expression('github.token')})
+    it('holds only the workflow token: no secret, no other env but the policy settings, and the job keeps contents: read', () => {
+      expect(report?.env).toStrictEqual({GITHUB_TOKEN: expression('github.token'), ...FRO_BOT_POLICY_ENV})
       expect(JSON.stringify(report)).not.toContain('secrets.')
       expect(JSON.stringify(steps[setupAt])).not.toContain('secrets.')
       expect(traceJob?.permissions).toStrictEqual({contents: 'read'})

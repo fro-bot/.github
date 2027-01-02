@@ -1,6 +1,7 @@
 import type {DispatchItem, TrackerComment} from './dispatch-model.ts'
 import {Buffer} from 'node:buffer'
 import {afterEach, describe, expect, it, vi} from 'vitest'
+import {FRO_BOT_POLICY, FRO_BOT_POLICY_ENV} from '../fixtures/fro-bot-policy.ts'
 import {buildResultMarker, hashNonce} from './dispatch-receipts.ts'
 import {
   buildDispatchReport,
@@ -107,7 +108,7 @@ describe('the goals read', () => {
       4400: {state: 'closed', comments: [marker([item('item-1')])]},
     })
 
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(listed).toStrictEqual([
       {state: 'open'},
@@ -119,7 +120,7 @@ describe('the goals read', () => {
   })
 
   it('is an empty complete report for no goals', async () => {
-    const report = await buildDispatchReport(fakeClient({}).client, REPO, NOW)
+    const report = await buildDispatchReport(fakeClient({}).client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(report).toStrictEqual({status: 'complete', generatedAt: NOW, truncated: false, unreadGoals: 0, rows: []})
   })
@@ -131,7 +132,7 @@ describe('the marker is the one selectStateMarker picks', () => {
     const newer: TrackerComment = {author: {login: 'fro-bot[bot]'}, body: '<!-- cross-repo-dispatch:{not json} -->'}
     const {client} = fakeClient({4359: {comments: [older, newer]}})
 
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(report.rows).toHaveLength(1)
     expect(report.rows[0]?.runId).toBe(101)
@@ -142,7 +143,7 @@ describe('the marker is the one selectStateMarker picks', () => {
     const newer = marker([{...item('item-1'), runId: '202'}])
     const {client} = fakeClient({4359: {comments: [older, newer]}})
 
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(report.rows.map(row => row.runId)).toStrictEqual([101])
   })
@@ -153,7 +154,7 @@ describe('the marker is the one selectStateMarker picks', () => {
     const oddStatus = marker([{...item('item-1'), status: 'finished'}])
     const {client} = fakeClient({4359: {comments: [older, noHash, oddStatus]}})
 
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(report.rows.map(row => row.runId)).toStrictEqual([101])
   })
@@ -163,13 +164,15 @@ describe('the marker is the one selectStateMarker picks', () => {
     const forged = marker([item('item-1', {runId: 999})], 'marcusrbrown')
     const {client} = fakeClient({4359: {comments: [real, forged]}})
 
-    expect((await buildDispatchReport(client, REPO, NOW)).rows.map(row => row.runId)).toStrictEqual([101])
+    expect((await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)).rows.map(row => row.runId)).toStrictEqual([
+      101,
+    ])
   })
 
   it('gives a goal with no valid marker no rows, and the report is still complete', async () => {
     const {client} = fakeClient({4359: {comments: [{author: {login: 'fro-bot'}, body: 'no marker here'}]}})
 
-    expect(await buildDispatchReport(client, REPO, NOW)).toMatchObject({status: 'complete', rows: []})
+    expect(await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)).toMatchObject({status: 'complete', rows: []})
   })
 })
 
@@ -183,7 +186,7 @@ describe('items are settled by settleItem over the goal comments', () => {
       4359: {comments: [marker([confirmed()]), receipt({correlationId: 'corr-1', nonce})]},
     })
 
-    expect(rowsOf(await buildDispatchReport(client, REPO, NOW))).toStrictEqual([
+    expect(rowsOf(await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY))).toStrictEqual([
       [GOAL_URL(4359), 'item-1', 'completed'],
     ])
   })
@@ -193,7 +196,7 @@ describe('items are settled by settleItem over the goal comments', () => {
       4359: {comments: [marker([confirmed()]), receipt({correlationId: 'corr-1', nonce, status: 'declined'})]},
     })
 
-    const [row] = (await buildDispatchReport(client, REPO, NOW)).rows
+    const [row] = (await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)).rows
 
     expect(row).toMatchObject({status: 'blocked', blockedReason: 'declined'})
   })
@@ -210,7 +213,7 @@ describe('items are settled by settleItem over the goal comments', () => {
       4359: {comments: [marker([confirmed()]), {author: {login: 'fro-bot[bot]'}, body}]},
     })
 
-    expect(rowsOf(await buildDispatchReport(client, REPO, NOW))).toStrictEqual([
+    expect(rowsOf(await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY))).toStrictEqual([
       [GOAL_URL(4359), 'item-1', 'dispatched'],
     ])
   })
@@ -232,7 +235,7 @@ describe('items are settled by settleItem over the goal comments', () => {
       },
     })
 
-    expect(rowsOf(await buildDispatchReport(client, REPO, NOW))).toStrictEqual([
+    expect(rowsOf(await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY))).toStrictEqual([
       [GOAL_URL(4359), 'item-1', 'dispatched'],
     ])
   })
@@ -248,7 +251,7 @@ describe('items are settled by settleItem over the goal comments', () => {
       },
     })
 
-    expect((await buildDispatchReport(client, REPO, NOW)).rows[0]?.status).toBe('failed')
+    expect((await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)).rows[0]?.status).toBe('failed')
   })
 
   it('reads a confirmed dispatched item with no receipt past 24 hours as needs-attention / no-receipt', async () => {
@@ -256,7 +259,7 @@ describe('items are settled by settleItem over the goal comments', () => {
       4359: {comments: [marker([confirmed({epoch: NOW - 25 * HOUR})])]},
     })
 
-    expect((await buildDispatchReport(client, REPO, NOW)).rows[0]).toMatchObject({
+    expect((await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)).rows[0]).toMatchObject({
       status: 'needs-attention',
       needsAttentionReason: 'no-receipt',
     })
@@ -268,7 +271,7 @@ describe('items are settled by settleItem over the goal comments', () => {
       4359: {comments: [marker([intent]), receipt({correlationId: 'corr-1', nonce})]},
     })
 
-    expect((await buildDispatchReport(client, REPO, NOW)).rows[0]).toMatchObject({
+    expect((await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)).rows[0]).toMatchObject({
       status: 'intent',
       intentAt: NOW - 2 * HOUR,
     })
@@ -279,7 +282,7 @@ describe('items are settled by settleItem over the goal comments', () => {
       4359: {comments: [marker([confirmed({runId: 7, intentAt: NOW - 2 * HOUR})])]},
     })
 
-    expect((await buildDispatchReport(client, REPO, NOW)).rows[0]).toStrictEqual({
+    expect((await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)).rows[0]).toStrictEqual({
       goal: GOAL_URL(4359),
       item: 'item-1',
       target: 'fro-bot/dashboard',
@@ -301,7 +304,7 @@ describe('items are settled by settleItem over the goal comments', () => {
       },
     })
 
-    const text = serializeReport(await buildDispatchReport(client, REPO, NOW))
+    const text = serializeReport(await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY))
 
     for (const leak of ['SECRET-SUMMARY', nonce, hashNonce(nonce), 'corr-1', 'abcdabcdabcdabcd', 'COMMENT-TEXT']) {
       expect(text, leak).not.toContain(leak)
@@ -324,7 +327,7 @@ describe('the rows', () => {
     ]
     const {client} = fakeClient({4359: {comments: [marker(items)]}})
 
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(report.rows.map(row => row.item).toSorted()).toStrictEqual([
       'item-1',
@@ -349,7 +352,9 @@ describe('the rows', () => {
     ]
     const {client} = fakeClient({4359: {comments: [marker(items)]}})
 
-    expect((await buildDispatchReport(client, REPO, NOW)).rows.map(row => row.item)).toStrictEqual(['item-1'])
+    expect((await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)).rows.map(row => row.item)).toStrictEqual([
+      'item-1',
+    ])
   })
 
   it('keeps every item of an open goal, however old', async () => {
@@ -357,7 +362,7 @@ describe('the rows', () => {
       4359: {comments: [marker([item('item-1', {status: 'completed', epoch: NOW - 90 * 24 * HOUR})])]},
     })
 
-    expect((await buildDispatchReport(client, REPO, NOW)).rows).toHaveLength(1)
+    expect((await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)).rows).toHaveLength(1)
   })
 
   it('keeps an item of a closed goal only when its epoch, or its intentAt without an epoch, is within 24 hours of now', async () => {
@@ -372,18 +377,16 @@ describe('the rows', () => {
     ]
     const {client} = fakeClient({4359: {state: 'closed', comments: [marker(items)]}})
 
-    expect((await buildDispatchReport(client, REPO, NOW)).rows.map(row => row.item).toSorted()).toStrictEqual([
-      'item-1',
-      'item-3',
-      'item-6',
-    ])
+    expect(
+      (await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)).rows.map(row => row.item).toSorted(),
+    ).toStrictEqual(['item-1', 'item-3', 'item-6'])
   })
 
   it('uses the epoch, not an older intentAt, to place a confirmed item in the window of a closed goal', async () => {
     const items = [item('item-1', {status: 'completed', epoch: NOW - HOUR, intentAt: NOW - 40 * HOUR})]
     const {client} = fakeClient({4359: {state: 'closed', comments: [marker(items)]}})
 
-    expect((await buildDispatchReport(client, REPO, NOW)).rows).toHaveLength(1)
+    expect((await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)).rows).toHaveLength(1)
   })
 
   it('lists the newest first, by epoch or intentAt, ties by goal then item order', async () => {
@@ -399,7 +402,7 @@ describe('the rows', () => {
       },
     })
 
-    expect(rowsOf(await buildDispatchReport(client, REPO, NOW))).toStrictEqual([
+    expect(rowsOf(await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY))).toStrictEqual([
       [GOAL_URL(4359), 'item-2', 'dispatched'],
       [GOAL_URL(4400), 'item-2', 'dispatched'],
       [GOAL_URL(4400), 'item-1', 'intent'],
@@ -413,7 +416,7 @@ describe('the rows', () => {
     )
     const {client} = fakeClient({4359: {comments: [marker(items)]}})
 
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(MAX_REPORT_ROWS).toBe(40)
     expect(report.rows).toHaveLength(40)
@@ -427,7 +430,7 @@ describe('the rows', () => {
     const items = Array.from({length: 40}, (_, index) => item(`item-${index + 1}`, {epoch: NOW - (index + 1) * 60_000}))
     const {client} = fakeClient({4359: {comments: [marker(items)]}})
 
-    expect((await buildDispatchReport(client, REPO, NOW)).truncated).toBe(false)
+    expect((await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)).truncated).toBe(false)
   })
 
   it('applies the closed-goal window before the cap, so old items never crowd out the day', async () => {
@@ -439,7 +442,7 @@ describe('the rows', () => {
       4400: {comments: [marker([item('item-1', {epoch: NOW - 20 * HOUR})])]},
     })
 
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(report.truncated).toBe(false)
     expect(rowsOf(report)).toStrictEqual([[GOAL_URL(4400), 'item-1', 'dispatched']])
@@ -461,7 +464,7 @@ describe('only a target the token reads as public right now is a row', () => {
       {nonPublic: ['fro-bot/secret-repo'], failing: ['fro-bot/gone-repo', 'fro-bot/flaky-repo']},
     )
 
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
     const text = serializeReport(report)
 
     expect(report.rows.map(row => row.item)).toStrictEqual(['item-1'])
@@ -483,7 +486,7 @@ describe('only a target the token reads as public right now is a row', () => {
       {nonPublic: ['fro-bot/secret-repo']},
     )
 
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(report.rows).toHaveLength(MAX_REPORT_ROWS)
     expect(report.truncated).toBe(false)
@@ -500,7 +503,7 @@ describe('only a target the token reads as public right now is a row', () => {
       {nonPublic: ['fro-bot/secret-repo']},
     )
 
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(report.rows).toHaveLength(MAX_REPORT_ROWS)
     expect(report.truncated).toBe(true)
@@ -513,7 +516,7 @@ describe('only a target the token reads as public right now is a row', () => {
       4400: {comments: [marker([item('item-1'), item('item-2', {target: other})])]},
     })
 
-    await buildDispatchReport(client, REPO, NOW)
+    await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(checked.toSorted()).toStrictEqual(['fro-bot/dashboard', 'marcusrbrown/metacogs'])
   })
@@ -523,7 +526,7 @@ describe('only a target the token reads as public right now is a row', () => {
       4359: {comments: [marker([item('item-1', {status: 'pending', epoch: undefined})])]},
     })
 
-    await buildDispatchReport(client, REPO, NOW)
+    await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(checked).toStrictEqual([])
   })
@@ -539,7 +542,7 @@ describe('a failed read is a fixed status, never a guess', () => {
       isPublicRepository: async () => true,
     }
 
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(report).toStrictEqual({status: 'failed', generatedAt: NOW, truncated: false, unreadGoals: 0, rows: []})
   })
@@ -553,7 +556,7 @@ describe('a failed read is a fixed status, never a guess', () => {
       {unreadable: [4400]},
     )
 
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     expect(report.status).toBe('partial')
     expect(report.unreadGoals).toBe(1)
@@ -564,7 +567,7 @@ describe('a failed read is a fixed status, never a guess', () => {
 describe('serializeReport', () => {
   it('is one line of JSON with the status, the clock, truncated, unreadGoals and the rows', async () => {
     const {client} = fakeClient({4359: {comments: [marker([item('item-1')])]}})
-    const text = serializeReport(await buildDispatchReport(client, REPO, NOW))
+    const text = serializeReport(await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY))
 
     expect(text).not.toContain('\n')
     expect(Object.keys(JSON.parse(text) as object)).toStrictEqual([
@@ -579,7 +582,7 @@ describe('serializeReport', () => {
   it('drops the oldest rows past the byte cap and says truncated', async () => {
     const items = Array.from({length: 30}, (_, index) => item(`item-${index + 1}`, {epoch: NOW - (index + 1) * 1000}))
     const {client} = fakeClient({4359: {comments: [marker(items)]}})
-    const report = await buildDispatchReport(client, REPO, NOW)
+    const report = await buildDispatchReport(client, REPO, NOW, FRO_BOT_POLICY)
 
     const text = serializeReport(report, 2000)
     const parsed = JSON.parse(text) as DispatchReport
@@ -751,6 +754,38 @@ describe('createReportClient', () => {
   })
 })
 
+describe('the two author lists', () => {
+  const authors = {stateAuthors: new Set(['state-app[bot]']), receiptAuthors: new Set(['receipt-user'])}
+  const dispatched = item('item-1', {correlationId: 'corr', nonceHash: hashNonce('nonce')})
+  const statuses = async (comments: readonly TrackerComment[]) => {
+    const {client} = fakeClient({4359: {comments}})
+    const report = await buildDispatchReport(client, REPO, NOW, authors)
+    return report.rows.map(row => row.status)
+  }
+
+  it('reads the state from a state author and the receipt from a receipt author', async () => {
+    const comments = [
+      marker([dispatched], 'state-app[bot]'),
+      receipt({correlationId: 'corr', nonce: 'nonce', status: 'noop', login: 'receipt-user'}),
+    ]
+
+    expect(await statuses(comments)).toStrictEqual(['completed'])
+  })
+
+  it('ignores a marker written by a login that is only a receipt author', async () => {
+    expect(await statuses([marker([dispatched], 'receipt-user')])).toStrictEqual([])
+  })
+
+  it('ignores a receipt written by a login that is only a state author', async () => {
+    const comments = [
+      marker([dispatched], 'state-app[bot]'),
+      receipt({correlationId: 'corr', nonce: 'nonce', status: 'noop', login: 'state-app[bot]'}),
+    ]
+
+    expect(await statuses(comments)).toStrictEqual(['dispatched'])
+  })
+})
+
 describe('runDispatchReportCli', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -760,7 +795,7 @@ describe('runDispatchReportCli', () => {
     const out: string[] = []
     const outputs: string[] = []
     await runDispatchReportCli(
-      {...env, GITHUB_OUTPUT: '/runner/output'},
+      {...FRO_BOT_POLICY_ENV, ...env, GITHUB_OUTPUT: '/runner/output'},
       {stdout: text => out.push(text)},
       {...deps, append: (_path, content) => outputs.push(content)},
     )
@@ -822,11 +857,35 @@ describe('runDispatchReportCli', () => {
     const {client} = fakeClient({})
 
     await runDispatchReportCli(
-      {GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'fro-bot/.github'},
+      {...FRO_BOT_POLICY_ENV, GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'fro-bot/.github'},
       {stdout: text => out.push(text)},
       {client, now: () => NOW},
     )
 
     expect(out.join('')).toBe('dispatch-report: complete, 0 rows\n')
   })
+
+  it.each(Object.keys(FRO_BOT_POLICY_ENV).flatMap(name => [undefined, ''].map(value => [name, value] as const)))(
+    'throws on %s set to %j before it reads anything, and writes no output',
+    async (name, value) => {
+      const {client, listed} = fakeClient({})
+      const written: string[] = []
+
+      await expect(
+        runDispatchReportCli(
+          {
+            ...FRO_BOT_POLICY_ENV,
+            GITHUB_TOKEN: 't',
+            GITHUB_REPOSITORY: 'fro-bot/.github',
+            GITHUB_OUTPUT: '/runner/output',
+            [name]: value,
+          },
+          {stdout: text => written.push(text)},
+          {client, now: () => NOW, append: (_path, content) => written.push(content)},
+        ),
+      ).rejects.toThrow(`cross-repo-dispatch: ${name} is required`)
+      expect(listed).toStrictEqual([])
+      expect(written).toStrictEqual([])
+    },
+  )
 })

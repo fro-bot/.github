@@ -1,5 +1,6 @@
 /** The executors: `runDispatch` on an approval and `runTrack` on a schedule, with the compare-and-swap marker writes they share. */
 
+import type {DispatchPolicy, TrackPolicy} from './dispatch-policy.ts'
 import process from 'node:process'
 import {retry} from '@fro-bot/core/retry'
 import {
@@ -11,11 +12,7 @@ import {
 } from './dispatch-marker.ts'
 import {
   CAS_MAX_RETRIES,
-  FROBOT_COMMENT_AUTHORS,
   RECEIPT_SLA_MS,
-  REQUIRED_APPROVER,
-  TARGET_WORKFLOW_ID,
-  TARGET_WORKFLOW_REF,
   TERMINAL_STATUSES,
   type CrossRepoDispatchOctokitClient,
   type DecompositionResult,
@@ -52,7 +49,7 @@ import {
 } from './dispatch-receipts.ts'
 
 /**
- * Compare-and-swap a marker comment write. Re-reads the latest bot marker
+ * Compare-and-swap a marker comment write. Re-reads the latest state marker
  * immediately before writing; aborts+retries on hash mismatch against the
  * caller's expected prior hash. Bounded retries; persistent mismatch defers
  * (returns `ok:false`) rather than clobbering (single-writer discipline).
@@ -64,6 +61,7 @@ export interface CasWriteInput {
   issueNumber: number
   expectedPriorHash: string | undefined
   nextState: GoalState
+  stateAuthors: ReadonlySet<string>
 }
 
 export interface CasWriteResult {
@@ -99,7 +97,7 @@ async function listAllComments(
 }
 
 /**
- * Read the latest bot-authored marker comment, including its comment id, so
+ * Read the latest state author's marker comment, including its comment id, so
  * callers can update that same comment in place rather than appending a new
  * one on every state transition (single-comment marker discipline).
  */
@@ -107,10 +105,11 @@ export async function readLatestMarkerComment(
   octokit: CrossRepoDispatchOctokitClient,
   repo: RepoRepository,
   issueNumber: number,
+  stateAuthors: ReadonlySet<string>,
 ): Promise<{marker: MarkerData; commentId: number; comments: TrackerComment[]} | null> {
   const listed = await listAllComments(octokit, repo, issueNumber)
   const commentId = listed.findLast(
-    comment => FROBOT_COMMENT_AUTHORS.has(comment.user?.login ?? '') && extractMarker(comment.body ?? '') !== null,
+    comment => stateAuthors.has(comment.user?.login ?? '') && extractMarker(comment.body ?? '') !== null,
   )?.id
   if (commentId === undefined) return null
 
@@ -118,7 +117,7 @@ export async function readLatestMarkerComment(
     author: {login: comment.user?.login ?? ''},
     body: comment.body ?? '',
   }))
-  const marker = selectStateMarker(comments)
+  const marker = selectStateMarker(comments, stateAuthors)
   if (marker === null) return null
   return {marker, commentId, comments}
 }
@@ -127,8 +126,9 @@ export async function readLatestMarker(
   octokit: CrossRepoDispatchOctokitClient,
   repo: RepoRepository,
   issueNumber: number,
+  stateAuthors: ReadonlySet<string>,
 ): Promise<MarkerData | null> {
-  const found = await readLatestMarkerComment(octokit, repo, issueNumber)
+  const found = await readLatestMarkerComment(octokit, repo, issueNumber, stateAuthors)
   return found?.marker ?? null
 }
 
@@ -139,6 +139,7 @@ async function casWriteMarker(input: CasWriteInput): Promise<CasWriteResult> {
         input.octokit,
         {owner: input.owner, repo: input.repo},
         input.issueNumber,
+        input.stateAuthors,
       )
       const currentHash = found?.marker.hash
 
@@ -151,7 +152,7 @@ async function casWriteMarker(input: CasWriteInput): Promise<CasWriteResult> {
 
       const body = buildMarkerComment(input.nextState)
       if (found === null) {
-        // Cold start: no bot marker comment exists yet.
+        // Cold start: no state marker comment exists yet.
         await input.octokit.rest.issues.createComment({
           owner: input.owner,
           repo: input.repo,
@@ -186,6 +187,7 @@ export interface RepoRepository {
 
 export interface RunDispatchInput {
   octokit: CrossRepoDispatchOctokitClient
+  policy: DispatchPolicy
   event: LabeledEventPayload
   repo: RepoRepository
   approveLabel: string
@@ -221,9 +223,9 @@ export interface RunDispatchInput {
   now?: () => number
   resultPath?: string
   /**
-   * Owner-aware credential check. fro-bot and marcusrbrown are separate App
-   * installations, so a target's owner needs its OWN minted token — one
-   * token can't span both. When omitted, every owner is assumed reachable
+   * Owner-aware credential check. Each owner is its own App installation,
+   * so a target's owner needs its OWN minted token — one
+   * token can't span two. When omitted, every owner is assumed reachable
    * (single-client legacy wiring). Returning false fails an eligible target
    * closed (counted `blocked`) instead of dispatching with the wrong owner's
    * token and eating a 403.
@@ -278,7 +280,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
   const now = input.now ?? Date.now
 
   // 1. Script-side actor gate, independent of the workflow gate.
-  if (input.event.sender.login !== REQUIRED_APPROVER || input.event.label.name !== input.approveLabel) {
+  if (input.event.sender.login !== input.policy.approver || input.event.label.name !== input.approveLabel) {
     try {
       await input.octokit.rest.issues.removeLabel({
         owner: input.repo.owner,
@@ -296,18 +298,18 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
 
   const issueNumber = input.event.issue.number
 
-  // 2. Read the issue's bot marker.
+  // 2. Read the issue's state marker.
   const listedComments = await listAllComments(input.octokit, input.repo, issueNumber)
   const comments: TrackerComment[] = listedComments.map(comment => ({
     author: {login: comment.user?.login ?? ''},
     body: comment.body ?? '',
   }))
-  let marker = selectStateMarker(comments)
-  const latestChecklist = findLatestBotChecklist(comments)
+  let marker = selectStateMarker(comments, input.policy.stateAuthors)
+  const latestChecklist = findLatestChecklist(comments, input.policy.stateAuthors)
   // The registry is read before the first marker write, so one that cannot be read throws with nothing written.
   let registry: GateEntry[] | undefined
   if (marker === null) {
-    // Cold start: no state marker exists yet. Seed one from the latest bot-authored checklist so approving a goal dispatches it.
+    // Cold start: no state marker exists yet. Seed one from the latest state author's checklist so approving a goal dispatches it.
     if (latestChecklist.kind === 'rejected') {
       counts.seedRejected = 1
       await writeResult(input.resultPath, {counts})
@@ -332,6 +334,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
       issueNumber,
       expectedPriorHash: undefined,
       nextState: seededState,
+      stateAuthors: input.policy.stateAuthors,
     })
     if (!seedCas.ok) {
       counts.casDeferred = 1
@@ -368,13 +371,13 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
     if (promptFor(item) === undefined) return item
     const registryEntry = registryByKey.get(`${item.target.owner}/${item.target.name}`)
     classifyReceiptCapability(registryEntry)
-    const gate = gateTarget(registryEntry)
-    if (gate !== 'ok') return {...withoutHold(item), status: 'blocked'}
+    const gate = gateTarget(registryEntry, input.policy.eligibleOwners)
+    if (gate !== 'ok') return {...withoutHold(item), status: 'blocked', refusalReason: gate}
     // An eligible target owner missing a minted dispatch token is an ops
     // misconfiguration (App-installation mint didn't cover this owner) —
     // fail this item closed rather than dispatch with the wrong token.
     if (input.hasTargetToken !== undefined && !input.hasTargetToken(item.target.owner)) {
-      return {...withoutHold(item), status: 'blocked'}
+      return {...withoutHold(item), status: 'blocked', refusalReason: 'no-target-token'}
     }
     // A domain item names a brief, and dispatch checks for itself that the target is the repository that brief
     // names. It does not take the checklist author's word for it, or the preflight's, or the registry's: after the
@@ -419,6 +422,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
       issueNumber,
       expectedPriorHash: priorHash,
       nextState: approvalState,
+      stateAuthors: input.policy.stateAuthors,
     })
     if (!cas.ok) {
       counts.casDeferred = 1
@@ -442,7 +446,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
   // 5/6. Sequential per-item dispatch with re-read+re-compare before each item.
   for (const item of dispatchable) {
     // Re-read + re-compare fingerprint before each item — halt on mismatch.
-    const latestMarker = await readLatestMarker(input.octokit, input.repo, issueNumber)
+    const latestMarker = await readLatestMarker(input.octokit, input.repo, issueNumber, input.policy.stateAuthors)
     if (latestMarker === null || latestMarker.state.approvalFingerprint !== fingerprint) {
       break
     }
@@ -482,6 +486,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
       issueNumber,
       expectedPriorHash: latestMarker.hash,
       nextState: intentState,
+      stateAuthors: input.policy.stateAuthors,
     })
     if (!intentCas.ok) {
       counts.casDeferred += 1
@@ -500,8 +505,8 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
       const answer = await input.createWorkflowDispatch({
         owner: currentItem.target.owner,
         repo: currentItem.target.name,
-        workflow_id: TARGET_WORKFLOW_ID,
-        ref: TARGET_WORKFLOW_REF,
+        workflow_id: input.policy.targetWorkflow,
+        ref: input.policy.targetRef,
         return_run_details: true,
         // Prompt-only input: target repos' fro-bot.yaml universally declares
         // only `prompt` via workflow_dispatch. A `correlation_id` input 422s
@@ -540,6 +545,7 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
       issueNumber,
       expectedPriorHash: intentState.markerHash,
       nextState: dispatchedState,
+      stateAuthors: input.policy.stateAuthors,
     })
     if (confirmCas.ok) {
       counts.dispatched += 1
@@ -554,17 +560,17 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
   return {counts}
 }
 
-type LatestBotChecklist =
+type LatestChecklist =
   | {kind: 'found'; body: string; items: DispatchItem[]}
-  /** The latest checklist-shaped bot comment failed the grammar or the item cap. */
+  /** The latest checklist-shaped comment of a state author failed the grammar or the item cap. */
   | {kind: 'rejected'}
   | {kind: 'none'}
 
-/** The latest bot-authored comment holding a valid checklist: the one source of both the cold-start seed and item prompts. */
-function findLatestBotChecklist(comments: readonly TrackerComment[]): LatestBotChecklist {
+/** The latest state author's comment holding a valid checklist: the one source of both the cold-start seed and item prompts. */
+function findLatestChecklist(comments: readonly TrackerComment[], stateAuthors: ReadonlySet<string>): LatestChecklist {
   for (let i = comments.length - 1; i >= 0; i -= 1) {
     const comment = comments[i]
-    if (comment === undefined || !FROBOT_COMMENT_AUTHORS.has(comment.author.login)) continue
+    if (comment === undefined || !stateAuthors.has(comment.author.login)) continue
     const parsed: DecompositionResult = parseDecomposition(comment.body)
     if (parsed.ok && parsed.items.length > 0) return {kind: 'found', body: comment.body, items: parsed.items}
     // These two reasons mean a rejected checklist, not a reason to fall through to older comments.
@@ -573,8 +579,8 @@ function findLatestBotChecklist(comments: readonly TrackerComment[]): LatestBotC
   return {kind: 'none'}
 }
 
-/** The prompt of a marker item, only while the latest bot checklist holds an item with the same target and hash. */
-function currentPromptLookup(checklist: LatestBotChecklist): (item: DispatchItem) => string | undefined {
+/** The prompt of a marker item, only while the latest checklist holds an item with the same target and hash. */
+function currentPromptLookup(checklist: LatestChecklist): (item: DispatchItem) => string | undefined {
   const current = new Map<string, string>()
   if (checklist.kind === 'found') {
     const byHash = extractItemPrompts(checklist.body)
@@ -694,6 +700,7 @@ export interface OpenGoalIssue {
 
 export interface RunTrackInput {
   octokit: CrossRepoDispatchOctokitClient
+  policy: TrackPolicy
   repo: RepoRepository
   loadOpenGoalIssues: () => Promise<OpenGoalIssue[]>
   loadRegistry: () => Promise<GateEntry[]>
@@ -790,7 +797,7 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
     // its earliest authentic receipt (R6c) before falling back to the
     // legacy run-lookup/PR-search signal path below for anything a receipt
     // did not resolve.
-    const receiptResolutions = resolveReceipts(state.items, comments)
+    const receiptResolutions = resolveReceipts(state.items, comments, input.policy.receiptAuthors)
 
     const preItems = state.items.map<DispatchItem>(item => {
       if (TERMINAL_STATUSES.has(item.status)) return item
@@ -827,21 +834,24 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
     for (const item of preItems) {
       if (item.status !== 'dispatched') continue
 
-      const gate = gateTarget(registryByKey.get(`${item.target.owner}/${item.target.name}`))
+      const gate = gateTarget(
+        registryByKey.get(`${item.target.owner}/${item.target.name}`),
+        input.policy.eligibleOwners,
+      )
       if (gate !== 'ok') {
-        signals[item.id] = {gateBlocked: true}
+        signals[item.id] = {gateBlocked: true, refusalReason: gate}
         continue
       }
       // Invariant: this token-gap branch is only safe because the workflow's per-owner
       // mint steps are NOT continue-on-error — a failed mint fails the whole job, so by
       // the time this script runs the token map is always fully populated for every
       // eligible owner. If continue-on-error is ever re-added to the mints (or an owner
-      // is dropped from the mint set while remaining in ELIGIBLE_OWNERS), an
+      // is dropped from the mint set while remaining an eligible owner), an
       // already-dispatched item could be silently re-marked blocked on the next track
       // pass, overwriting a real completed/failed conclusion. Do not soften the mints
       // without addressing this.
       if (input.hasTargetToken !== undefined && !input.hasTargetToken(item.target.owner)) {
-        signals[item.id] = {gateBlocked: true}
+        signals[item.id] = {gateBlocked: true, refusalReason: 'no-target-token'}
       }
     }
 
@@ -906,6 +916,7 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
       issueNumber: goalIssue.issueNumber,
       expectedPriorHash: goalIssue.marker.hash,
       nextState: snapshot.state,
+      stateAuthors: input.policy.stateAuthors,
     })
     if (!cas.ok) {
       counts.casDeferred += 1

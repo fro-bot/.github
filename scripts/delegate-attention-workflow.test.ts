@@ -12,6 +12,7 @@ import {evaluateExpression, evaluateExpressionValue} from '@fro-bot/test-kit/wor
 import {runStepWithStubs} from '@fro-bot/test-kit/workflow-step'
 import {describe, expect, it} from 'vitest'
 import {parse} from 'yaml'
+import {FRO_BOT_POLICY} from '../packages/dispatch/fixtures/fro-bot-policy.ts'
 
 interface WorkflowStep {
   name?: string
@@ -286,8 +287,8 @@ describe('delegate-attention workflow: the prompt', () => {
   it('names every field the dispatcher’s target gate reads, and each one makes the gate reject', () => {
     const eligible = {owner: 'fro-bot', name: 'x', private: false, has_fro_bot_workflow: true}
 
-    expect(gateTarget(eligible)).toBe('ok')
-    expect(gateTarget({...eligible, owner: 'marcusrbrown'})).toBe('ok')
+    expect(gateTarget(eligible, FRO_BOT_POLICY.eligibleOwners)).toBe('ok')
+    expect(gateTarget({...eligible, owner: 'marcusrbrown'}, FRO_BOT_POLICY.eligibleOwners)).toBe('ok')
     expect(prompt).toContain('owner `fro-bot` or `marcusrbrown`')
     for (const [rejected, phrase] of [
       [{...eligible, owner: 'someone-else'}, 'owner `fro-bot` or `marcusrbrown`'],
@@ -296,7 +297,7 @@ describe('delegate-attention workflow: the prompt', () => {
       [{...eligible, has_fro_bot_workflow: false}, '`has_fro_bot_workflow: true`'],
       [{...eligible, onboarding_status: 'archived'}, '`onboarding_status: onboarded`'],
     ] as const) {
-      expect(gateTarget(rejected), phrase).not.toBe('ok')
+      expect(gateTarget(rejected, FRO_BOT_POLICY.eligibleOwners), phrase).not.toBe('ok')
       expect(prompt, phrase).toContain(phrase)
     }
   })

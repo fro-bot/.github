@@ -334,7 +334,7 @@ describe('the cross-repo-program skill: a start from a program proposal', () => 
   // The skill is prose, so its rules are pinned as wording, as the other skill tests do.
   it("derives part0 from the dispatch the tracker sends: each member's fro-bot.yaml at the dispatcher ref, evaluated for a prompt-only workflow_dispatch", () => {
     expect(flat).toContain(
-      "Before you open the start pull request, derive `part0` from the dispatch the tracker actually sends: for each repository in the program entry's own `repos`, read that repository's `.github/workflows/fro-bot.yaml` at the ref the dispatcher sends, `TARGET_WORKFLOW_REF` in `packages/dispatch/src/dispatch-model.ts` (`main`), not at the repository's default branch, and evaluate it for a `workflow_dispatch` that carries only the `prompt` input, with no mode and no correlation ID.",
+      "Before you open the start pull request, derive `part0` from the dispatch the tracker actually sends: for each repository in the program entry's own `repos`, read that repository's `.github/workflows/fro-bot.yaml` at the ref the dispatcher sends, `CROSS_REPO_DISPATCH_TARGET_REF` in `.github/workflows/cross-repo-dispatch.yaml` (`main`), not at the repository's default branch, and evaluate it for a `workflow_dispatch` that carries only the `prompt` input, with no mode and no correlation ID.",
     )
     expect(flat).not.toContain('at its default branch and evaluate it')
     expect(flat).toContain("list every member that needs Part 0 in the program entry's `part0`")

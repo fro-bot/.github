@@ -7,10 +7,12 @@ import type {
   GoalState,
   TrackerComment,
 } from './dispatch-model.ts'
+import type {DispatchPolicy} from './dispatch-policy.ts'
 import type {LabeledEventPayload, OpenGoalIssue, RunDispatchResult} from './dispatch-run.ts'
 import process from 'node:process'
 import {describe, expect, it, vi} from 'vitest'
 
+import {FRO_BOT_POLICY, FRO_BOT_POLICY_ENV} from '../fixtures/fro-bot-policy.ts'
 import {runDispatchCli, runTrackCli} from './dispatch-cli.ts'
 import {
   createTargetClientResolver,
@@ -32,7 +34,6 @@ import {
   MAX_ITEMS_PER_GOAL,
   MAX_PROMPT_LENGTH,
   RECEIPT_SLA_MS,
-  REQUIRED_APPROVER,
 } from './dispatch-model.ts'
 import {
   buildDispatchPrompt,
@@ -219,7 +220,7 @@ describe('selectStateMarker author filter', () => {
     const body = buildMarkerComment(state)
     for (const login of ['fro-bot', 'fro-bot[bot]']) {
       const comments: TrackerComment[] = [{author: {login}, body}]
-      expect(selectStateMarker(comments)?.state.goal).toBe('goal-1')
+      expect(selectStateMarker(comments, FRO_BOT_POLICY.stateAuthors)?.state.goal).toBe('goal-1')
     }
   })
 
@@ -227,14 +228,14 @@ describe('selectStateMarker author filter', () => {
     const state = makeState({goal: 'spoofed'})
     const body = buildMarkerComment(state)
     const comments: TrackerComment[] = [{author: {login: 'marcusrbrown'}, body}]
-    expect(selectStateMarker(comments)).toBeNull()
+    expect(selectStateMarker(comments, FRO_BOT_POLICY.stateAuthors)).toBeNull()
   })
 
   it('rejects any other non-bot author', () => {
     const state = makeState({goal: 'spoofed'})
     const body = buildMarkerComment(state)
     const comments: TrackerComment[] = [{author: {login: 'random-user'}, body}]
-    expect(selectStateMarker(comments)).toBeNull()
+    expect(selectStateMarker(comments, FRO_BOT_POLICY.stateAuthors)).toBeNull()
   })
 
   it('picks the latest bot marker via findLast semantics', () => {
@@ -245,7 +246,7 @@ describe('selectStateMarker author filter', () => {
       {author: {login: 'marcusrbrown'}, body: buildMarkerComment(makeState({goal: 'ignored'}))},
       {author: {login: 'fro-bot[bot]'}, body: newer},
     ]
-    expect(selectStateMarker(comments)?.state.goal).toBe('newer')
+    expect(selectStateMarker(comments, FRO_BOT_POLICY.stateAuthors)?.state.goal).toBe('newer')
   })
 })
 
@@ -775,42 +776,48 @@ describe('gateTarget', () => {
   const base: GateEntry = {owner: 'fro-bot', name: 'agent', has_fro_bot_workflow: true, private: false}
 
   it('allows an owner repo with the workflow and definitively public', () => {
-    expect(gateTarget(base)).toBe('ok')
+    expect(gateTarget(base, FRO_BOT_POLICY.eligibleOwners)).toBe('ok')
   })
 
   it('allows marcusrbrown-owned repos too', () => {
-    expect(gateTarget({...base, owner: 'marcusrbrown'})).toBe('ok')
+    expect(gateTarget({...base, owner: 'marcusrbrown'}, FRO_BOT_POLICY.eligibleOwners)).toBe('ok')
   })
 
   it('blocks a non-owner repo as ineligible', () => {
-    expect(gateTarget({...base, owner: 'some-other-org'})).toBe('blocked-ineligible')
+    expect(gateTarget({...base, owner: 'some-other-org'}, FRO_BOT_POLICY.eligibleOwners)).toBe('blocked-ineligible')
   })
 
   it('blocks a private repo as ineligible', () => {
-    expect(gateTarget({...base, private: true})).toBe('blocked-ineligible')
+    expect(gateTarget({...base, private: true}, FRO_BOT_POLICY.eligibleOwners)).toBe('blocked-ineligible')
   })
 
   it('blocks an indeterminate-privacy repo (private undefined) as ineligible, fail-closed', () => {
-    expect(gateTarget({...base, private: undefined})).toBe('blocked-ineligible')
+    expect(gateTarget({...base, private: undefined}, FRO_BOT_POLICY.eligibleOwners)).toBe('blocked-ineligible')
   })
 
   it('blocks missing has_fro_bot_workflow as not-onboarded', () => {
-    expect(gateTarget({...base, has_fro_bot_workflow: false})).toBe('blocked-not-onboarded')
+    expect(gateTarget({...base, has_fro_bot_workflow: false}, FRO_BOT_POLICY.eligibleOwners)).toBe(
+      'blocked-not-onboarded',
+    )
   })
 
   it('blocks a missing registry entry as ineligible', () => {
-    expect(gateTarget(undefined)).toBe('blocked-ineligible')
+    expect(gateTarget(undefined, FRO_BOT_POLICY.eligibleOwners)).toBe('blocked-ineligible')
   })
 
   it('blocks an archived row with its own reason and allows the same row onboarded', () => {
-    expect(gateTarget({...base, onboarding_status: 'archived'})).toBe('blocked-archived')
-    expect(gateTarget({...base, onboarding_status: 'onboarded'})).toBe('ok')
-    expect(gateTarget({...base, onboarding_status: 'pending'})).toBe('ok')
+    expect(gateTarget({...base, onboarding_status: 'archived'}, FRO_BOT_POLICY.eligibleOwners)).toBe('blocked-archived')
+    expect(gateTarget({...base, onboarding_status: 'onboarded'}, FRO_BOT_POLICY.eligibleOwners)).toBe('ok')
+    expect(gateTarget({...base, onboarding_status: 'pending'}, FRO_BOT_POLICY.eligibleOwners)).toBe('ok')
   })
 
   it('reports an archived row as archived whatever else would block it', () => {
-    expect(gateTarget({...base, onboarding_status: 'archived', has_fro_bot_workflow: false})).toBe('blocked-archived')
-    expect(gateTarget({...base, onboarding_status: 'archived', owner: 'some-other-org'})).toBe('blocked-archived')
+    expect(
+      gateTarget({...base, onboarding_status: 'archived', has_fro_bot_workflow: false}, FRO_BOT_POLICY.eligibleOwners),
+    ).toBe('blocked-archived')
+    expect(
+      gateTarget({...base, onboarding_status: 'archived', owner: 'some-other-org'}, FRO_BOT_POLICY.eligibleOwners),
+    ).toBe('blocked-archived')
   })
 })
 
@@ -1149,7 +1156,7 @@ function makeDecompositionBody(items: {owner: string; name: string; prompt: stri
 function makeLabeledEvent(overrides: Partial<LabeledEventPayload> = {}): LabeledEventPayload {
   return {
     label: {name: 'dispatch-approved'},
-    sender: {login: REQUIRED_APPROVER},
+    sender: {login: FRO_BOT_POLICY.approver},
     issue: {number: 42},
     ...overrides,
   }
@@ -1185,6 +1192,7 @@ describe('runDispatch — actor gate', () => {
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent({sender: {login: 'some-attacker'}}),
       repo: REPO,
@@ -1205,6 +1213,7 @@ describe('runDispatch — actor gate', () => {
   it('refuses when the label name does not match approveLabel', async () => {
     const {octokit} = mockOctokit()
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent({label: {name: 'wrong-label'}}),
       repo: REPO,
@@ -1249,6 +1258,7 @@ describe('runDispatch — happy sequential dispatch', () => {
     )
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -1296,6 +1306,7 @@ describe('runDispatch — an archived target', () => {
       seedMarkerComment(comments, {goal: 'goal-1', items: [item], markerHash: ''})
       const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
       const result = await runDispatch({
+        policy: FRO_BOT_POLICY,
         octokit,
         event: makeLabeledEvent(),
         repo: REPO,
@@ -1334,6 +1345,7 @@ describe('runDispatch — an archived target', () => {
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
     await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -1369,6 +1381,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
     await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -1401,7 +1414,10 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     expect(prompt).toContain('"status":"success"')
     expect(prompt).toContain('"status":"noop"')
 
-    const finalMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const finalMarker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const storedItem = finalMarker?.state.items.find(i => i.id === 'item-1')
     expect(storedItem?.nonceHash).toBeDefined()
     expect(storedItem?.nonceHash).toMatch(/^[a-f0-9]{64}$/)
@@ -1423,6 +1439,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     seedMarkerComment(comments, state)
 
     await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -1436,7 +1453,10 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     const markerBodies = comments.map(c => c.body).join('\n')
     expect(markerBodies).not.toContain('super-secret-raw-nonce')
 
-    const finalMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const finalMarker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const storedItem = finalMarker?.state.items.find(i => i.id === 'item-1')
     expect(storedItem?.nonceHash).toBeDefined()
     // Full SHA-256 hex is 64 chars; hashState truncates to 16.
@@ -1465,6 +1485,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     const seenNonces: string[] = []
 
     await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -1486,7 +1507,10 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
 
     expect(new Set(seenNonces).size).toBe(2)
 
-    const finalMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const finalMarker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const hashes = finalMarker?.state.items.map(i => i.nonceHash) ?? []
     expect(hashes).toHaveLength(2)
     expect(new Set(hashes).size).toBe(2)
@@ -1510,6 +1534,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
     await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -1527,7 +1552,10 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     const rawNonceFromPrompt = nonceLine?.slice('nonce: '.length)
     expect(rawNonceFromPrompt).toBe('consistency-check-nonce')
 
-    const finalMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const finalMarker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const storedItem = finalMarker?.state.items.find(i => i.id === 'item-1')
 
     expect(rawNonceFromPrompt).toBeDefined()
@@ -1580,6 +1608,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     }
 
     await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit: patchedOctokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -1590,7 +1619,10 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
       nonceSource: () => 'intent-only-nonce',
     })
 
-    const finalMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const finalMarker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const storedItem = finalMarker?.state.items.find(i => i.id === 'item-1')
     expect(storedItem?.status).toBe('intent')
     expect(storedItem?.epoch).toBeUndefined()
@@ -1623,6 +1655,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     let thrown: unknown
     try {
       result = await runDispatch({
+        policy: FRO_BOT_POLICY,
         octokit,
         event: makeLabeledEvent(),
         repo: REPO,
@@ -1645,7 +1678,10 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     expect(result?.counts.dispatchError).toBe(1)
     expect(result?.counts.dispatched).toBe(1)
 
-    const finalMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const finalMarker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const failedItem = finalMarker?.state.items.find(i => i.id === 'item-1')
     const succeededItem = finalMarker?.state.items.find(i => i.id === 'item-2')
     expect(failedItem?.status).toBe('intent')
@@ -1673,6 +1709,7 @@ describe('runDispatch — nonce mint + receipt-carrying prompt', () => {
     seedMarkerComment(comments, state)
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -1707,6 +1744,7 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
     seedMarkerComment(comments, state)
 
     await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -1717,7 +1755,10 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
       nonceSource: () => 'nonce-1',
     })
 
-    const finalMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const finalMarker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const storedItem = finalMarker?.state.items.find(i => i.id === 'item-1')
     expect(storedItem?.receiptContract).toBe('receipt-accountable')
   })
@@ -1738,6 +1779,7 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
     seedMarkerComment(comments, state)
 
     await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -1748,7 +1790,10 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
       nonceSource: () => 'nonce-1',
     })
 
-    const finalMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const finalMarker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const storedItem = finalMarker?.state.items.find(i => i.id === 'item-1')
     expect(storedItem?.receiptContract).toBe('legacy-best-effort')
   })
@@ -1768,6 +1813,7 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
     const {octokit, comments} = mockOctokitForGoal(goalIssue)
 
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -1804,6 +1850,7 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
 
     // Dispatch-time metadata has NO receipt capability -> item snapshots legacy-best-effort.
     await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -1814,7 +1861,10 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
       nonceSource: () => 'nonce-1',
     })
 
-    const seededMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const seededMarker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const seededItem = seededMarker?.state.items.find(i => i.id === 'item-1')
     expect(seededItem?.receiptContract).toBe('legacy-best-effort')
 
@@ -1826,6 +1876,7 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
       marker: {hash: seededMarker?.hash ?? '', state: seededMarker?.state ?? state},
     }
     await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -1834,7 +1885,10 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
       now: () => 0,
     })
 
-    const afterMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const afterMarker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const afterItem = afterMarker?.state.items.find(i => i.id === 'item-1')
     expect(afterItem?.receiptContract).toBe('legacy-best-effort')
   })
@@ -1857,6 +1911,7 @@ describe('runDispatch — snapshots receiptContract per item at dispatch', () =>
     const {octokit, comments} = mockOctokitForGoal(goalIssue)
 
     await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -1903,6 +1958,7 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
     )
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit: {...octokit, rest: {...octokit.rest, issues: {...octokit.rest.issues, createComment}}},
       event: makeLabeledEvent(),
       repo: REPO,
@@ -1968,6 +2024,7 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
       )
       const {octokit} = mockOctokit({comments, createComment, updateComment})
       const result = await runDispatch({
+        policy: FRO_BOT_POLICY,
         octokit,
         event: makeLabeledEvent(),
         repo: REPO,
@@ -1979,7 +2036,10 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
         },
         nonceSource: () => 'nonce-1',
       })
-      const marker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+      const marker = selectStateMarker(
+        comments.map(c => ({author: {login: c.login}, body: c.body})),
+        FRO_BOT_POLICY.stateAuthors,
+      )
       return {
         result,
         createComment,
@@ -2120,6 +2180,7 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -2148,6 +2209,7 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
     const loadRegistry = vi.fn(async () => [])
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -2195,6 +2257,7 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -2221,6 +2284,7 @@ describe('runDispatch — seeds marker from decomposition checklist', () => {
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -2274,6 +2338,7 @@ describe('runDispatch — marker comment upsert (no comment spam)', () => {
     })
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit: {
         ...octokit,
         rest: {...octokit.rest, issues: {...octokit.rest.issues, createComment, updateComment}},
@@ -2334,6 +2399,7 @@ describe('runDispatch — marker comment upsert (no comment spam)', () => {
     })
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit: {
         ...octokit,
         rest: {...octokit.rest, issues: {...octokit.rest.issues, createComment, updateComment}},
@@ -2405,6 +2471,7 @@ describe('runDispatch — fingerprint halt on mid-loop edit', () => {
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit: {
         ...octokit,
         rest: {...octokit.rest, issues: {...octokit.rest.issues, updateComment: baseUpdateComment}},
@@ -2454,6 +2521,7 @@ describe('runDispatch — blocked target dispatches the rest', () => {
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -2496,6 +2564,7 @@ describe('runDispatch — malformed cross_repo_receipts fails closed before disp
 
     await expect(
       runDispatch({
+        policy: FRO_BOT_POLICY,
         octokit,
         event: makeLabeledEvent(),
         repo: REPO,
@@ -2550,6 +2619,7 @@ describe('runDispatch — CAS mismatch defers', () => {
     }
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit: {
         ...octokit,
         rest: {...octokit.rest, issues: {...octokit.rest.issues, listComments: rotatingListComments}},
@@ -2598,6 +2668,7 @@ describe('runDispatch — the cold-start marker write retries its compare-and-sw
     })
     const {octokit} = mockOctokit()
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit: {
         ...octokit,
         rest: {
@@ -2686,6 +2757,7 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     const {octokit} = mockOctokitForGoal(goalIssue)
     const getRunConclusion = vi.fn(async () => 'success' as const)
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -2715,6 +2787,7 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     const goalIssue = makeOpenGoal({goal: 'g', items: [item], markerHash: ''})
     const {octokit} = mockOctokitForGoal(goalIssue)
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -2743,6 +2816,7 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     const {octokit, comments} = mockOctokitForGoal(goalIssue)
     const getRunConclusion = vi.fn(async () => 'success' as const)
     await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -2773,6 +2847,7 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     const {octokit, comments} = mockOctokitForGoal(goalIssue)
     const getRunConclusion = vi.fn(async () => undefined)
     await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -2803,6 +2878,7 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     const {octokit, comments} = mockOctokitForGoal(goalIssue)
     const getRunConclusion = vi.fn(async () => 'failure' as const)
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -2834,6 +2910,7 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     const {octokit} = mockOctokitForGoal(goalIssue)
     const getRunConclusion = vi.fn(async () => 'success' as const)
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -2855,6 +2932,7 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     const createComment = vi.fn(async () => ({data: {id: 1}}))
     const {octokit} = mockOctokit({createComment})
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -2954,7 +3032,7 @@ describe('resolveReceipts — three-gate trust + earliest-wins (pure core)', () 
         body: buildResultMarker(makeReceipt({correlationId: 'corr-1', nonce: RAW_NONCE, status: 'success'})),
       },
     ]
-    const resolutions = resolveReceipts([item], comments)
+    const resolutions = resolveReceipts([item], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutions.get('item-1')?.terminal).toBe('success')
   })
 
@@ -2965,7 +3043,7 @@ describe('resolveReceipts — three-gate trust + earliest-wins (pure core)', () 
         body: buildResultMarker(makeReceipt({correlationId: 'corr-1', nonce: RAW_NONCE, status: 'noop'})),
       },
     ]
-    const resolutions = resolveReceipts([item], comments)
+    const resolutions = resolveReceipts([item], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutions.get('item-1')?.terminal).toBe('noop')
   })
 
@@ -2976,7 +3054,7 @@ describe('resolveReceipts — three-gate trust + earliest-wins (pure core)', () 
         body: buildResultMarker(makeReceipt({correlationId: 'corr-1', nonce: RAW_NONCE, status: 'failed'})),
       },
     ]
-    const resolutions = resolveReceipts([item], comments)
+    const resolutions = resolveReceipts([item], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutions.get('item-1')?.terminal).toBe('failed')
   })
 
@@ -2987,7 +3065,7 @@ describe('resolveReceipts — three-gate trust + earliest-wins (pure core)', () 
         body: buildResultMarker(makeReceipt({correlationId: 'corr-1', nonce: 'wrong-nonce', status: 'success'})),
       },
     ]
-    const resolutions = resolveReceipts([item], comments)
+    const resolutions = resolveReceipts([item], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutions.get('item-1')?.terminal).toBeUndefined()
   })
 
@@ -3000,7 +3078,7 @@ describe('resolveReceipts — three-gate trust + earliest-wins (pure core)', () 
     const comments: TrackerComment[] = [{author: {login: 'fro-bot'}, body}]
     // Sanity: the repair does make this parseable at all (parseResult succeeds).
     expect(parseResult(body).ok).toBe(true)
-    const resolutions = resolveReceipts([item], comments)
+    const resolutions = resolveReceipts([item], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutions.get('item-1')?.terminal).toBeUndefined()
   })
 
@@ -3023,7 +3101,7 @@ describe('resolveReceipts — three-gate trust + earliest-wins (pure core)', () 
         ),
       },
     ]
-    const resolutions = resolveReceipts([item, itemB], comments)
+    const resolutions = resolveReceipts([item, itemB], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutions.get('item-1')?.terminal).toBeUndefined()
     expect(resolutions.get('item-2')?.terminal).toBeUndefined()
   })
@@ -3035,7 +3113,7 @@ describe('resolveReceipts — three-gate trust + earliest-wins (pure core)', () 
         body: buildResultMarker(makeReceipt({correlationId: 'corr-1', nonce: RAW_NONCE, status: 'success'})),
       },
     ]
-    const resolutions = resolveReceipts([item], comments)
+    const resolutions = resolveReceipts([item], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutions.get('item-1')?.terminal).toBeUndefined()
   })
 
@@ -3046,7 +3124,7 @@ describe('resolveReceipts — three-gate trust + earliest-wins (pure core)', () 
         body: buildResultMarker(makeReceipt({correlationId: 'no-such-item', nonce: RAW_NONCE, status: 'success'})),
       },
     ]
-    const resolutions = resolveReceipts([item], comments)
+    const resolutions = resolveReceipts([item], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutions.size).toBe(0)
   })
 
@@ -3057,7 +3135,7 @@ describe('resolveReceipts — three-gate trust + earliest-wins (pure core)', () 
         body: `<!-- fro-bot:cross-repo-result {"correlation_id":"corr-1","nonce":"x"} -->`, // missing status/summary
       },
     ]
-    const resolutions = resolveReceipts([item], comments)
+    const resolutions = resolveReceipts([item], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutions.get('item-1')?.terminal).toBeUndefined()
     expect(resolutions.get('item-1')?.attentionReason).toBe('unparseable-receipt')
   })
@@ -3070,12 +3148,12 @@ describe('resolveReceipts — three-gate trust + earliest-wins (pure core)', () 
         body: buildResultMarker(makeReceipt({correlationId: 'corr-1', nonce: RAW_NONCE, status: 'success'})),
       },
     ]
-    const resolutions = resolveReceipts([unconfirmed], comments)
+    const resolutions = resolveReceipts([unconfirmed], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutions.get('item-1')?.terminal).toBeUndefined()
     expect(resolutions.get('item-1')?.retainedUnconfirmed).toBe(true)
 
     // Next pass, once confirmed (epoch set): the SAME receipt now resolves it.
-    const resolutionsNextPass = resolveReceipts([item], comments)
+    const resolutionsNextPass = resolveReceipts([item], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutionsNextPass.get('item-1')?.terminal).toBe('success')
   })
 
@@ -3090,7 +3168,7 @@ describe('resolveReceipts — three-gate trust + earliest-wins (pure core)', () 
         body: buildResultMarker(makeReceipt({correlationId: 'corr-1', nonce: RAW_NONCE, status: 'success'})),
       },
     ]
-    const resolutions = resolveReceipts([item], comments)
+    const resolutions = resolveReceipts([item], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutions.get('item-1')?.terminal).toBe('failed')
   })
 
@@ -3106,7 +3184,7 @@ describe('resolveReceipts — three-gate trust + earliest-wins (pure core)', () 
         body: buildResultMarker(makeReceipt({correlationId: 'corr-1', nonce: RAW_NONCE, status: 'failed'})),
       },
     ]
-    const resolutions = resolveReceipts([item], comments)
+    const resolutions = resolveReceipts([item], comments, FRO_BOT_POLICY.receiptAuthors)
     expect(resolutions.get('item-1')?.terminal).toBe('success')
   })
 })
@@ -3152,6 +3230,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       ],
     })
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -3175,6 +3254,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       comments: [makeReceiptComment(makeReceipt({correlationId: 'corr-1', nonce: 'forged-nonce', status: 'success'}))],
     })
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -3195,6 +3275,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       comments: [makeReceiptComment(makeReceipt({correlationId: 'corr-a', nonce: 'nonce-b', status: 'success'}))],
     })
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -3217,6 +3298,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       ],
     })
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -3236,6 +3318,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       ],
     })
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -3263,6 +3346,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       ],
     })
     await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -3279,6 +3363,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
           issue_number: goalIssue.issueNumber,
         })
       ).data.map(comment => ({author: {login: comment.user?.login ?? ''}, body: comment.body ?? ''})),
+      FRO_BOT_POLICY.stateAuthors,
     )
     const updatedItem = latestMarker?.state.items.find(candidate => candidate.id === 'item-1')
     expect(updatedItem?.needsAttentionReason).toBe('unparseable-receipt')
@@ -3301,6 +3386,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       comments: [makeReceiptComment(makeReceipt({correlationId: 'corr-1', nonce: RAW, status: 'success'}))],
     })
     const result1 = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit: octokit1,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue1],
@@ -3318,6 +3404,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       comments: [makeReceiptComment(makeReceipt({correlationId: 'corr-1', nonce: RAW, status: 'success'}))],
     })
     const result2 = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit: octokit2,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue2],
@@ -3341,6 +3428,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
     const goalStale = makeOpenGoal({goal: 'g1', items: [staleItem], markerHash: ''})
     const {octokit: octokitStale} = mockOctokitForGoal(goalStale)
     const resultStale = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit: octokitStale,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalStale],
@@ -3362,6 +3450,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
     const goalFresh = makeOpenGoal({goal: 'g2', items: [freshItem], markerHash: ''})
     const {octokit: octokitFresh} = mockOctokitForGoal(goalFresh)
     const resultFresh = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit: octokitFresh,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalFresh],
@@ -3381,6 +3470,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
     const goalNever = makeOpenGoal({goal: 'g3', items: [neverConfirmedItem], markerHash: ''})
     const {octokit: octokitNever} = mockOctokitForGoal(goalNever)
     const resultNever = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit: octokitNever,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalNever],
@@ -3409,6 +3499,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       ],
     })
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -3430,6 +3521,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       ],
     })
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -3466,6 +3558,7 @@ describe('runTrack — receipt-driven resolution integration', () => {
       comments: [makeReceiptComment(makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success'}))],
     })
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -3490,6 +3583,7 @@ describe('counts-only leak check', () => {
     seedMarkerComment(comments, state)
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -3518,7 +3612,7 @@ describe('loadOpenGoalIssues', () => {
     const {octokit} = mockOctokit({listForRepo})
     const patched = {...octokit, rest: {...octokit.rest, issues: {...octokit.rest.issues, listComments}}}
 
-    const result = await loadOpenGoalIssues(patched, REPO)
+    const result = await loadOpenGoalIssues(patched, REPO, FRO_BOT_POLICY.stateAuthors)
     expect(listForRepo).toHaveBeenCalledWith(
       expect.objectContaining({owner: REPO.owner, repo: REPO.repo, labels: CROSS_REPO_GOAL_LABEL, state: 'open'}),
     )
@@ -3532,7 +3626,7 @@ describe('loadOpenGoalIssues', () => {
     const listComments = vi.fn(async () => ({data: [{id: 1, body: 'no marker here', user: {login: 'fro-bot'}}]}))
     const {octokit} = mockOctokit({listForRepo})
     const patched = {...octokit, rest: {...octokit.rest, issues: {...octokit.rest.issues, listComments}}}
-    expect(await loadOpenGoalIssues(patched, REPO)).toHaveLength(0)
+    expect(await loadOpenGoalIssues(patched, REPO, FRO_BOT_POLICY.stateAuthors)).toHaveLength(0)
   })
 })
 
@@ -3549,7 +3643,7 @@ describe('loadOtherOpenGoalMarkers', () => {
     const {octokit} = mockOctokit({listForRepo})
     const patched = {octokit: {...octokit, rest: {...octokit.rest, issues: {...octokit.rest.issues, listComments}}}}
 
-    const result = await loadOtherOpenGoalMarkers(patched.octokit, REPO, 42)
+    const result = await loadOtherOpenGoalMarkers(patched.octokit, REPO, 42, FRO_BOT_POLICY)
     expect(result).toHaveLength(1)
     expect(result[0]?.goal).toBe('goal-other')
   })
@@ -3614,12 +3708,13 @@ describe('the same-target guard reads another goal as the tracker does, not as i
     const before = JSON.stringify(old)
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit: routed,
       event: makeLabeledEvent(),
       repo: REPO,
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      loadOtherOpenGoalMarkers: async () => loadOtherOpenGoalMarkers(routed, REPO, 42, () => now),
+      loadOtherOpenGoalMarkers: async () => loadOtherOpenGoalMarkers(routed, REPO, 42, FRO_BOT_POLICY, () => now),
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -3688,7 +3783,7 @@ describe('the same-target guard reads another goal as the tracker does, not as i
     const {octokit} = mockOctokit({listForRepo})
     const patched = {...octokit, rest: {...octokit.rest, issues: {...octokit.rest.issues, listComments}}}
 
-    const [settled] = await loadOtherOpenGoalMarkers(patched, REPO, 42, () => NOW)
+    const [settled] = await loadOtherOpenGoalMarkers(patched, REPO, 42, FRO_BOT_POLICY, () => NOW)
 
     expect(settled?.items[0]).toMatchObject({status: 'needs-attention', needsAttentionReason: 'no-receipt'})
     expect(listComments).toHaveBeenCalledTimes(1)
@@ -3745,6 +3840,7 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
 
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
+    Object.assign(process.env, FRO_BOT_POLICY_ENV)
     process.env.GITHUB_EVENT_PATH = eventPath
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
     try {
@@ -3805,6 +3901,7 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
 
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
+    Object.assign(process.env, FRO_BOT_POLICY_ENV)
     process.env.GITHUB_EVENT_PATH = eventPath
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
     try {
@@ -3888,6 +3985,7 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -3907,7 +4005,10 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
     expect(createWorkflowDispatch).toHaveBeenCalledWith(expect.objectContaining({owner: 'fro-bot', repo: 'agent'}))
     expect(result.counts.dispatched).toBe(1)
 
-    const finalMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const finalMarker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const marcusrbrownItem = finalMarker?.state.items.find(candidate => candidate.id === 'item-2')
     expect(marcusrbrownItem?.status).toBe('blocked')
   })
@@ -3938,6 +4039,7 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -4017,6 +4119,7 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
     const originalEnv = {...process.env}
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
+    Object.assign(process.env, FRO_BOT_POLICY_ENV)
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
     try {
       await runTrackCli(
@@ -4047,6 +4150,7 @@ describe('CLI wiring — real collaborators, not stubs', () => {
     const originalEnv = {...process.env}
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
+    Object.assign(process.env, FRO_BOT_POLICY_ENV)
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
     try {
       const listForRepo = vi.fn(async () => ({data: []}))
@@ -4067,11 +4171,16 @@ describe('CLI wiring — real collaborators, not stubs', () => {
     const eventPath = path.join(dir, 'event.json')
     await writeFile(
       eventPath,
-      JSON.stringify({label: {name: 'dispatch-approved'}, sender: {login: REQUIRED_APPROVER}, issue: {number: 42}}),
+      JSON.stringify({
+        label: {name: 'dispatch-approved'},
+        sender: {login: FRO_BOT_POLICY.approver},
+        issue: {number: 42},
+      }),
     )
 
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
+    Object.assign(process.env, FRO_BOT_POLICY_ENV)
     process.env.GITHUB_EVENT_PATH = eventPath
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
     try {
@@ -4161,13 +4270,14 @@ describe('golden path — real production composition (runDispatchCli then runTr
       eventPath,
       JSON.stringify({
         label: {name: 'dispatch-approved'},
-        sender: {login: REQUIRED_APPROVER},
+        sender: {login: FRO_BOT_POLICY.approver},
         issue: {number: 42},
       }),
     )
 
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
+    Object.assign(process.env, FRO_BOT_POLICY_ENV)
     process.env.GITHUB_EVENT_PATH = eventPath
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
 
@@ -4225,7 +4335,10 @@ describe('golden path — real production composition (runDispatchCli then runTr
 
       // dispatch result is what runDispatchCli wrote via writeResult (stdout);
       // re-derive counts from the marker state left on the issue instead.
-      const finalMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+      const finalMarker = selectStateMarker(
+        comments.map(c => ({author: {login: c.login}, body: c.body})),
+        FRO_BOT_POLICY.stateAuthors,
+      )
       expect(finalMarker).not.toBeNull()
       const dispatchedItems = finalMarker?.state.items.filter(item => item.status === 'dispatched') ?? []
       expect(dispatchedItems).toHaveLength(2)
@@ -4278,7 +4391,10 @@ describe('golden path — real production composition (runDispatchCli then runTr
 
       expect(update).toHaveBeenCalledWith(expect.objectContaining({issue_number: 42, state: 'closed'}))
 
-      const closedMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+      const closedMarker = selectStateMarker(
+        comments.map(c => ({author: {login: c.login}, body: c.body})),
+        FRO_BOT_POLICY.stateAuthors,
+      )
       // A no-op receipt closes its item too, same as success (R7).
       expect(closedMarker?.state.items.find(item => item.target.name === 'sparkle')?.status).toBe('completed')
       expect(closedMarker?.state.items.find(item => item.target.name === 'renovate-config')?.status).toBe('completed')
@@ -4305,13 +4421,14 @@ describe('golden path — real production composition (runDispatchCli then runTr
       eventPath,
       JSON.stringify({
         label: {name: 'dispatch-approved'},
-        sender: {login: REQUIRED_APPROVER},
+        sender: {login: FRO_BOT_POLICY.approver},
         issue: {number: 42},
       }),
     )
 
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
+    Object.assign(process.env, FRO_BOT_POLICY_ENV)
     process.env.GITHUB_EVENT_PATH = eventPath
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
 
@@ -4384,7 +4501,10 @@ describe('golden path — real production composition (runDispatchCli then runTr
       await runTrackCli(async () => trackOctokitHostile, singleOwnerResolver(trackOctokitHostile))
 
       expect(updateHostile).not.toHaveBeenCalledWith(expect.objectContaining({state: 'closed'}))
-      const markerAfterForgery = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+      const markerAfterForgery = selectStateMarker(
+        comments.map(c => ({author: {login: c.login}, body: c.body})),
+        FRO_BOT_POLICY.stateAuthors,
+      )
       expect(markerAfterForgery?.state.items.every(item => item.status !== 'completed')).toBe(true)
       expect(markerAfterForgery?.state.items.every(item => item.status !== 'failed')).toBe(true)
 
@@ -4424,7 +4544,10 @@ describe('golden path — real production composition (runDispatchCli then runTr
       await runTrackCli(async () => trackOctokitReal, singleOwnerResolver(trackOctokitReal))
 
       expect(updateReal).toHaveBeenCalledWith(expect.objectContaining({issue_number: 42, state: 'closed'}))
-      const finalMarker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+      const finalMarker = selectStateMarker(
+        comments.map(c => ({author: {login: c.login}, body: c.body})),
+        FRO_BOT_POLICY.stateAuthors,
+      )
       expect(finalMarker?.state.items.every(item => item.status === 'completed')).toBe(true)
     } finally {
       process.env = originalEnv
@@ -4435,6 +4558,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
     const originalEnv = {...process.env}
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
+    Object.assign(process.env, FRO_BOT_POLICY_ENV)
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
     try {
       const RAW = 'raw-nonce-early-golden'
@@ -4463,7 +4587,10 @@ describe('golden path — real production composition (runDispatchCli then runTr
       })
       await runTrackCli(async () => octokit1, singleOwnerResolver(octokit1))
 
-      const markerAfterPass1 = selectStateMarker(comments1.map(c => ({author: {login: c.login}, body: c.body})))
+      const markerAfterPass1 = selectStateMarker(
+        comments1.map(c => ({author: {login: c.login}, body: c.body})),
+        FRO_BOT_POLICY.stateAuthors,
+      )
       expect(markerAfterPass1?.state.items.find(candidate => candidate.id === 'item-1')?.status).toBe('intent')
 
       // Pass 2: confirm has now landed (status 'dispatched', epoch set). The
@@ -4480,7 +4607,10 @@ describe('golden path — real production composition (runDispatchCli then runTr
       })
       await runTrackCli(async () => octokit2, singleOwnerResolver(octokit2))
 
-      const markerAfterPass2 = selectStateMarker(comments2.map(c => ({author: {login: c.login}, body: c.body})))
+      const markerAfterPass2 = selectStateMarker(
+        comments2.map(c => ({author: {login: c.login}, body: c.body})),
+        FRO_BOT_POLICY.stateAuthors,
+      )
       expect(markerAfterPass2?.state.items.find(candidate => candidate.id === 'item-1')?.status).toBe('completed')
     } finally {
       process.env = originalEnv
@@ -4514,6 +4644,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
     )
 
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -4529,7 +4660,10 @@ describe('golden path — real production composition (runDispatchCli then runTr
     expect(result.counts.itemsCompleted).toBe(0)
     expect(result.counts.goalsClosed).toBe(0)
 
-    const marker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const marker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const ran = marker?.state.items.find(candidate => candidate.id === 'item-ran')
     const neverRan = marker?.state.items.find(candidate => candidate.id === 'item-never')
     expect(ran?.status).toBe('needs-attention')
@@ -4564,6 +4698,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
     })
 
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -4573,7 +4708,10 @@ describe('golden path — real production composition (runDispatchCli then runTr
     })
 
     expect(result.counts.itemsCompleted).toBe(1)
-    const marker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const marker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     const resolved = marker?.state.items.find(candidate => candidate.id === 'item-late')
     expect(resolved?.status).toBe('completed')
     expect(resolved?.needsAttentionReason).toBeUndefined()
@@ -4661,6 +4799,7 @@ describe('runTrack — production fixture regression (#3652: five targets, two w
     })
 
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -4679,7 +4818,10 @@ describe('runTrack — production fixture regression (#3652: five targets, two w
     expect(result.counts.itemsFailed).toBe(0)
     expect(result.counts.goalsClosed).toBe(0)
 
-    const marker = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+    const marker = selectStateMarker(
+      comments.map(c => ({author: {login: c.login}, body: c.body})),
+      FRO_BOT_POLICY.stateAuthors,
+    )
     for (const target of acceptedTargets) {
       const settled = marker?.state.items.find(candidate => candidate.id === `item-${target.name}`)
       expect(settled?.status).toBe('completed')
@@ -4723,6 +4865,7 @@ async function track(items: DispatchItem[], receipts: CrossRepoResult[], now: nu
   const {octokit, comments} = mockOctokitForGoal(goalIssue, {comments: receipts.map(r => makeReceiptComment(r, login))})
   const update = vi.fn(async () => ({data: {}}))
   const result = await runTrack({
+    policy: FRO_BOT_POLICY,
     octokit: {
       ...octokit,
       rest: {...octokit.rest, issues: {...octokit.rest.issues, update}},
@@ -4748,6 +4891,7 @@ describe('goal comments past the first page', () => {
     const {octokit, comments} = mockOctokitForGoal(goalIssue, {comments: [...chatter(), receipt]})
 
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -4791,6 +4935,7 @@ describe('goal comments past the first page', () => {
 
     await expect(
       runTrack({
+        policy: FRO_BOT_POLICY,
         octokit: failing,
         repo: REPO,
         loadOpenGoalIssues: async () => [goalIssue],
@@ -4813,8 +4958,10 @@ describe('goal comments past the first page', () => {
     comments.push(...chatter())
     seedMarkerComment(comments, state)
 
-    expect((await readLatestMarker(octokit, REPO, 7))?.state.goal).toBe('goal-late')
-    expect((await loadOpenGoalIssues(octokit, REPO)).map(entry => entry.marker.state.goal)).toStrictEqual(['goal-late'])
+    expect((await readLatestMarker(octokit, REPO, 7, FRO_BOT_POLICY.stateAuthors))?.state.goal).toBe('goal-late')
+    expect(
+      (await loadOpenGoalIssues(octokit, REPO, FRO_BOT_POLICY.stateAuthors)).map(entry => entry.marker.state.goal),
+    ).toStrictEqual(['goal-late'])
   })
 
   it('runDispatch reads the checklist and the marker that follow 120 ordinary comments', async () => {
@@ -4832,6 +4979,7 @@ describe('goal comments past the first page', () => {
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
 
     const result = await runDispatch({
+      policy: FRO_BOT_POLICY,
       octokit,
       event: makeLabeledEvent(),
       repo: REPO,
@@ -4880,6 +5028,7 @@ describe('runTrack — receipt status mapping and the receipt SLA (characterizat
       ],
     })
     const result = await runTrack({
+      policy: FRO_BOT_POLICY,
       octokit,
       repo: REPO,
       loadOpenGoalIssues: async () => [goalIssue],
@@ -4958,7 +5107,7 @@ describe('a success receipt completes the item only when it links a pull request
     const comments = receiptsOf(linkless())
 
     // Before the marker write: settleItem reads the receipt over the dispatched marker.
-    expect(settleItem(item, comments, EPOCH + HOUR_MS).status).toBe('failed')
+    expect(settleItem(item, comments, EPOCH + HOUR_MS, FRO_BOT_POLICY.receiptAuthors).status).toBe('failed')
 
     const {written, result} = await track([item], [linkless()], EPOCH + HOUR_MS)
     expect(written[0]?.status).toBe('failed')
@@ -4969,7 +5118,7 @@ describe('a success receipt completes the item only when it links a pull request
 
     // After the marker write: the terminal item is read as it was written.
     const after = written[0] as DispatchItem
-    expect(settleItem(after, comments, EPOCH + HOUR_MS)).toBe(after)
+    expect(settleItem(after, comments, EPOCH + HOUR_MS, FRO_BOT_POLICY.receiptAuthors)).toBe(after)
   })
 
   it.each([
@@ -4988,7 +5137,9 @@ describe('a success receipt completes the item only when it links a pull request
     const {written, result} = await track([pinnedItem()], [receipt], EPOCH + HOUR_MS)
     expect(written[0]?.status).toBe('failed')
     expect(result.counts.itemsCompleted).toBe(0)
-    expect(settleItem(pinnedItem(), receiptsOf(receipt), EPOCH + HOUR_MS).status).toBe('failed')
+    expect(settleItem(pinnedItem(), receiptsOf(receipt), EPOCH + HOUR_MS, FRO_BOT_POLICY.receiptAuthors).status).toBe(
+      'failed',
+    )
   })
 
   it('consumes the receipt like any terminal one: a second receipt under the same nonce is not accepted', async () => {
@@ -5000,8 +5151,12 @@ describe('a success receipt completes the item only when it links a pull request
       const receipts = [linkless(), second]
       const {written} = await track([pinnedItem()], receipts, EPOCH + HOUR_MS)
       expect(written[0]?.status).toBe('failed')
-      expect(settleItem(pinnedItem(), receiptsOf(...receipts), EPOCH + HOUR_MS).status).toBe('failed')
-      expect(resolveReceipts([pinnedItem()], receiptsOf(...receipts)).get('item-1')?.terminal).toBe('success')
+      expect(
+        settleItem(pinnedItem(), receiptsOf(...receipts), EPOCH + HOUR_MS, FRO_BOT_POLICY.receiptAuthors).status,
+      ).toBe('failed')
+      expect(
+        resolveReceipts([pinnedItem()], receiptsOf(...receipts), FRO_BOT_POLICY.receiptAuthors).get('item-1')?.terminal,
+      ).toBe('success')
     }
   })
 
@@ -5025,7 +5180,9 @@ describe('a success receipt completes the item only when it links a pull request
     const receipt = makeReceipt({correlationId: 'c1', nonce: RAW, status: 'noop', pr: undefined})
     const {written} = await track([pinnedItem()], [receipt], EPOCH + HOUR_MS)
     expect(written[0]?.status).toBe('completed')
-    expect(settleItem(pinnedItem(), receiptsOf(receipt), EPOCH + HOUR_MS).status).toBe('completed')
+    expect(settleItem(pinnedItem(), receiptsOf(receipt), EPOCH + HOUR_MS, FRO_BOT_POLICY.receiptAuthors).status).toBe(
+      'completed',
+    )
   })
 
   it('itemOutcomeForReceipt is the one mapping: success needs a link on the target, nothing else changes', () => {
@@ -5110,6 +5267,7 @@ describe('a declined or countered receipt ends the dispatch attempt', () => {
         const resolutions = resolveReceipts(
           [item],
           [from('fro-bot', makeReceipt({correlationId: 'c1', nonce: RAW, status}))],
+          FRO_BOT_POLICY.receiptAuthors,
         )
         expect(resolutions.get('item-1')?.terminal).toBe(status)
       },
@@ -5119,6 +5277,7 @@ describe('a declined or countered receipt ends the dispatch attempt', () => {
       const resolutions = resolveReceipts(
         [item],
         [from('fro-bot', makeReceipt({correlationId: 'c1', nonce: 'forged', status}))],
+        FRO_BOT_POLICY.receiptAuthors,
       )
       expect(resolutions.get('item-1')).toBeUndefined()
     })
@@ -5127,6 +5286,7 @@ describe('a declined or countered receipt ends the dispatch attempt', () => {
       const resolutions = resolveReceipts(
         [item],
         [from('someone-else', makeReceipt({correlationId: 'c1', nonce: RAW, status}))],
+        FRO_BOT_POLICY.receiptAuthors,
       )
       expect(resolutions.get('item-1')).toBeUndefined()
     })
@@ -5137,6 +5297,7 @@ describe('a declined or countered receipt ends the dispatch attempt', () => {
         const resolutions = resolveReceipts(
           [item],
           [from('fro-bot', makeReceipt({correlationId: 'other', nonce: RAW, status}))],
+          FRO_BOT_POLICY.receiptAuthors,
         )
         expect(resolutions.size).toBe(0)
       },
@@ -5149,6 +5310,7 @@ describe('a declined or countered receipt ends the dispatch attempt', () => {
           from('fro-bot', declined()),
           from('fro-bot', makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success'})),
         ],
+        FRO_BOT_POLICY.receiptAuthors,
       )
       expect(first.get('item-1')?.terminal).toBe('declined')
       const second = resolveReceipts(
@@ -5157,6 +5319,7 @@ describe('a declined or countered receipt ends the dispatch attempt', () => {
           from('fro-bot', makeReceipt({correlationId: 'c1', nonce: RAW, status: 'success'})),
           from('fro-bot', countered()),
         ],
+        FRO_BOT_POLICY.receiptAuthors,
       )
       expect(second.get('item-1')?.terminal).toBe('success')
     })
@@ -5177,7 +5340,10 @@ describe('a declined or countered receipt ends the dispatch attempt', () => {
         expect(result.counts.goalsClosed).toBe(1)
         expect(update).toHaveBeenCalledWith(expect.objectContaining({state: 'closed'}))
         // The marker the track wrote reloads with its reason, and the next pass leaves the goal alone.
-        const reloaded = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+        const reloaded = selectStateMarker(
+          comments.map(c => ({author: {login: c.login}, body: c.body})),
+          FRO_BOT_POLICY.stateAuthors,
+        )
         expect(reloaded?.state.items[0]).toMatchObject({status: 'blocked', blockedReason: reason})
       },
     )
@@ -5308,5 +5474,207 @@ describe('a declined or countered receipt ends the dispatch attempt', () => {
       expect(isPromptSafe('x'.repeat(MAX_PROMPT_LENGTH + 1))).toBe(false)
       expect(buildDispatchPrompt(base).length).toBe(PROMPT_OVERHEAD)
     })
+  })
+})
+
+// Another control plane: other owners, approver, workflow and ref, and two author lists that do not overlap.
+const OTHER_POLICY: DispatchPolicy = {
+  eligibleOwners: new Set(['bfra-me']),
+  approver: 'other-approver',
+  stateAuthors: new Set(['other-app[bot]']),
+  receiptAuthors: new Set(['other-user']),
+  targetWorkflow: 'agent.yaml',
+  targetRef: 'trunk',
+  repositoryListPath: 'lists/repos.yaml',
+}
+const OTHER_REPO = {owner: 'bfra-me', repo: '.github'}
+const OTHER_TARGET = {owner: 'bfra-me', name: 'works'}
+
+/** A goal of `OTHER_POLICY` with no state marker yet: one checklist by `author` naming `targets`. */
+function otherGoal(targets: readonly DispatchTarget[], author = 'other-app[bot]') {
+  const comments: MockComment[] = [
+    {
+      id: 1,
+      body: makeDecompositionBody(targets.map(target => ({...target, prompt: `update ${target.name}`}))),
+      login: author,
+    },
+  ]
+  const createComment = vi.fn(async (params: {body: string}) => {
+    const comment = {id: comments.length + 1, body: params.body, login: 'other-app[bot]'}
+    comments.push(comment)
+    return {data: {id: comment.id}}
+  })
+  const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
+  const {octokit} = mockOctokit({comments, createComment})
+  const run = async (overrides: {registry?: GateEntry[]; tokens?: readonly string[]} = {}) =>
+    runDispatch({
+      policy: OTHER_POLICY,
+      octokit,
+      event: makeLabeledEvent({sender: {login: 'other-approver'}}),
+      repo: OTHER_REPO,
+      approveLabel: 'dispatch-approved',
+      loadRegistry: async () => overrides.registry ?? targets.map(gateEntryFor),
+      loadOtherOpenGoalMarkers: async () => [],
+      createWorkflowDispatch,
+      nonceSource: () => 'nonce-1',
+      hasTargetToken: owner => (overrides.tokens ?? [...OTHER_POLICY.eligibleOwners]).includes(owner),
+    })
+  const items = (): DispatchItem[] =>
+    selectStateMarker(
+      comments.map(comment => ({author: {login: comment.login}, body: comment.body})),
+      OTHER_POLICY.stateAuthors,
+    )?.state.items ?? []
+  return {run, items, comments, createComment, createWorkflowDispatch}
+}
+
+describe('runDispatch — the caller policy', () => {
+  it('dispatches a listed repository of an eligible owner on the configured workflow and ref', async () => {
+    const goal = otherGoal([OTHER_TARGET])
+
+    const {counts} = await goal.run()
+
+    expect(counts).toMatchObject({dispatched: 1, blocked: 0})
+    expect(goal.createWorkflowDispatch).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({owner: 'bfra-me', repo: 'works', workflow_id: 'agent.yaml', ref: 'trunk'}),
+    )
+    expect(goal.items()[0]).not.toHaveProperty('refusalReason')
+  })
+
+  it('refuses a listed repository of another owner, dispatches nothing to it and records why', async () => {
+    const goal = otherGoal([TARGET_A, OTHER_TARGET])
+
+    const {counts} = await goal.run()
+
+    expect(counts).toMatchObject({dispatched: 1, blocked: 1})
+    expect(goal.createWorkflowDispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({owner: 'bfra-me'}))
+    expect(goal.items().map(item => [item.target.owner, item.status, item.refusalReason])).toStrictEqual([
+      ['fro-bot', 'blocked', 'blocked-ineligible'],
+      ['bfra-me', 'dispatched', undefined],
+    ])
+  })
+
+  const listed = gateEntryFor(OTHER_TARGET)
+  it.each<[string, {registry?: GateEntry[]; tokens?: string[]}]>([
+    ['blocked-ineligible', {registry: []}],
+    ['blocked-not-onboarded', {registry: [{...listed, has_fro_bot_workflow: false}]}],
+    ['blocked-archived', {registry: [{...listed, onboarding_status: 'archived'}]}],
+    ['no-target-token', {tokens: []}],
+  ])('records %s on the part it refuses', async (reason, overrides) => {
+    const goal = otherGoal([OTHER_TARGET])
+
+    const {counts} = await goal.run(overrides)
+
+    expect(counts).toMatchObject({dispatched: 0, blocked: 1})
+    expect(goal.createWorkflowDispatch).not.toHaveBeenCalled()
+    expect(goal.items()[0]).toMatchObject({status: 'blocked', refusalReason: reason})
+    expect(goal.items()[0]).not.toHaveProperty('gateReason')
+  })
+
+  it('ignores a checklist written by a login that is only a receipt author', async () => {
+    const goal = otherGoal([OTHER_TARGET], 'other-user')
+
+    const {counts} = await goal.run()
+
+    expect(counts).toMatchObject({dispatched: 0, seedRejected: 0})
+    expect(goal.createComment).not.toHaveBeenCalled()
+    expect(goal.createWorkflowDispatch).not.toHaveBeenCalled()
+  })
+
+  it('refuses the approver of another control plane', async () => {
+    const removeLabel = vi.fn(async () => ({}))
+    const {octokit} = mockOctokit({removeLabel})
+
+    const {counts} = await runDispatch({
+      policy: OTHER_POLICY,
+      octokit,
+      event: makeLabeledEvent(),
+      repo: OTHER_REPO,
+      approveLabel: 'dispatch-approved',
+      loadRegistry: async () => [],
+      loadOtherOpenGoalMarkers: async () => [],
+      createWorkflowDispatch: async () => ({}),
+      nonceSource: () => 'nonce-1',
+    })
+
+    expect(counts.refused).toBe(1)
+    expect(removeLabel).toHaveBeenCalledOnce()
+  })
+})
+
+describe('runTrack — the caller policy', () => {
+  const dispatched: DispatchItem = {
+    id: 'item-1',
+    target: OTHER_TARGET,
+    promptHash: 'abcd1234abcd1234',
+    status: 'dispatched',
+    correlationId: 'corr-1',
+    nonceHash: hashNonce('nonce-1'),
+    epoch: 1_000,
+  }
+
+  async function track(options: {receiptBy?: string; registry?: GateEntry[]; tokens?: boolean} = {}) {
+    const state: GoalState = {goal: 'goal-1', items: [dispatched], markerHash: ''}
+    const marker = buildMarkerComment(state)
+    const comments: MockComment[] = [{id: 1, body: marker, login: 'other-app[bot]'}]
+    if (options.receiptBy !== undefined) {
+      const body = buildResultMarker({correlationId: 'corr-1', nonce: 'nonce-1', status: 'noop', summary: 'Done.'})
+      comments.push({id: 2, body, login: options.receiptBy})
+    }
+    const {octokit} = mockOctokit({comments})
+    const stored = selectStateMarker([{author: {login: 'other-app[bot]'}, body: marker}], OTHER_POLICY.stateAuthors)
+    if (stored === null) throw new TypeError('the fixture marker did not parse')
+    await runTrack({
+      policy: OTHER_POLICY,
+      octokit,
+      repo: OTHER_REPO,
+      loadOpenGoalIssues: async () => [{issueNumber: 42, marker: stored}],
+      loadRegistry: async () => options.registry ?? [gateEntryFor(OTHER_TARGET)],
+      getRunConclusion: async () => undefined,
+      hasTargetToken: () => options.tokens ?? true,
+      now: () => 2_000,
+    })
+    return selectStateMarker(
+      comments.map(comment => ({author: {login: comment.login}, body: comment.body})),
+      OTHER_POLICY.stateAuthors,
+    )?.state.items[0]
+  }
+
+  it('completes the item on a receipt of a receipt author', async () => {
+    expect(await track({receiptBy: 'other-user'})).toMatchObject({status: 'completed'})
+  })
+
+  it('ignores a receipt written by a login that is only a state author', async () => {
+    expect(await track({receiptBy: 'other-app[bot]'})).toStrictEqual(dispatched)
+  })
+
+  it('records why the registry gate refused a dispatched item', async () => {
+    const item = await track({registry: [{...gateEntryFor(OTHER_TARGET), private: true}]})
+
+    expect(item).toMatchObject({status: 'blocked', refusalReason: 'blocked-ineligible'})
+  })
+
+  it('records a missing target token as the reason', async () => {
+    expect(await track({tokens: false})).toMatchObject({status: 'blocked', refusalReason: 'no-target-token'})
+  })
+})
+
+describe('the state marker and the refusal reason', () => {
+  const body = (item: Record<string, unknown>) =>
+    `<!-- cross-repo-dispatch:${JSON.stringify({hash: 'h', state: {goal: 'goal-1', items: [item]}})} -->`
+  const stored = {id: 'item-1', target: TARGET_A, promptHash: 'abcd1234abcd1234', status: 'blocked'}
+
+  it('parses a marker written without the field', () => {
+    expect(extractMarker(body(stored))?.state.items[0]).toStrictEqual(stored)
+  })
+
+  it.each(['blocked-not-onboarded', 'blocked-ineligible', 'blocked-archived', 'no-target-token'])(
+    'parses the reason %s',
+    refusalReason => {
+      expect(extractMarker(body({...stored, refusalReason}))?.state.items[0]).toMatchObject({refusalReason})
+    },
+  )
+
+  it.each(['ok', 'free text', 7])('rejects %j as a reason', refusalReason => {
+    expect(extractMarker(body({...stored, refusalReason}))).toBeNull()
   })
 })

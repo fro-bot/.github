@@ -10,6 +10,7 @@ import {join} from 'node:path'
 import process from 'node:process'
 import {runCli} from '@fro-bot/core/cli'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {FRO_BOT_POLICY_ENV} from '../fixtures/fro-bot-policy.ts'
 import {crossRepoDispatchCli} from './dispatch-cli.ts'
 
 interface IssueCall {
@@ -57,6 +58,9 @@ const AMBIENT = {
   GITHUB_TOKEN: 'ambient-token',
   CROSS_REPO_DISPATCH_TARGET_TOKENS: JSON.stringify({'ambient-owner': 'ambient-target'}),
   CROSS_REPO_DISPATCH_APPROVE_LABEL: 'ambient-label',
+  CROSS_REPO_DISPATCH_APPROVER: 'ambient-approver',
+  CROSS_REPO_DISPATCH_ELIGIBLE_OWNERS: 'ambient-owner',
+  CROSS_REPO_DISPATCH_REPOSITORY_LIST_PATH: 'ambient-list.yaml',
 } as const
 
 let directory = ''
@@ -68,6 +72,7 @@ function event(issue: number, label: string, sender: string): string {
 
 function suppliedEnv(extra: Readonly<Record<string, string | undefined>> = {}) {
   return {
+    ...FRO_BOT_POLICY_ENV,
     GITHUB_REPOSITORY: 'supplied-owner/supplied-repo',
     GITHUB_TOKEN: 'supplied-token',
     GITHUB_EVENT_PATH: join(directory, 'supplied-event.json'),
@@ -203,6 +208,33 @@ describe('dispatch uses only the supplied env', () => {
 
     expect(existsSync(join(directory, 'ambient-result.json'))).toBe(false)
     expect(existsSync(join(directory, 'supplied-result.json'))).toBe(false)
+  })
+})
+
+describe('a missing or empty policy setting', () => {
+  const cases = Object.keys(FRO_BOT_POLICY_ENV).flatMap(name =>
+    (['dispatch', 'track'] as const).flatMap(mode => [
+      {mode, name, label: 'missing', value: undefined},
+      {mode, name, label: 'empty', value: ''},
+    ]),
+  )
+
+  it.each(cases)('$mode fails on a $label $name before any client exists', async ({mode, name, value}) => {
+    const result = await runCli(crossRepoDispatchCli(), {argv: [mode], env: suppliedEnv({[name]: value})})
+
+    expect(result).toMatchObject({exitCode: 1, stderr: `cross-repo-dispatch: ${name} is required\n`})
+    expect(recorded.constructed).toStrictEqual([])
+    expect(existsSync(join(directory, 'supplied-result.json'))).toBe(false)
+  })
+
+  it('refuses a sender who is not the configured approver, whatever the approver of another control plane is', async () => {
+    const result = await runCli(crossRepoDispatchCli(), {
+      argv: ['dispatch'],
+      env: suppliedEnv({CROSS_REPO_DISPATCH_APPROVER: 'someone-else'}),
+    })
+
+    expect(result.exitCode).toBe(0)
+    expect(recorded.removeLabel).toHaveLength(1)
   })
 })
 

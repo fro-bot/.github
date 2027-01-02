@@ -17,6 +17,7 @@ import {
   type TargetClientResolver,
 } from './dispatch-github.ts'
 import {HELD_MESSAGE} from './dispatch-model.ts'
+import {readDispatchPolicy} from './dispatch-policy.ts'
 import {mintNonce} from './dispatch-receipts.ts'
 import {runDispatch, runTrack, type LabeledEventPayload, type RepoRepository} from './dispatch-run.ts'
 
@@ -34,20 +35,20 @@ async function createOctokitFromEnv(env: Env): Promise<CrossRepoDispatchOctokitC
 const TARGET_TOKENS_ENV_VAR = 'CROSS_REPO_DISPATCH_TARGET_TOKENS'
 
 /**
- * The registry's gate entries, read from `metadata/repos.yaml` in the working directory. Throws when the file cannot
+ * The registry's gate entries, read from the repository list at `path` in the working directory. Throws when the file cannot
  * be read (`unreadable`) or does not parse and validate (`invalid`): an empty list would gate every target, and
  * `track` would then block the dispatched items and close their goals. Both executors call this before their first
  * write. A message never quotes the file, and a parse error would, so no cause is attached. A valid file with zero
  * rows is not an error.
  */
-export async function loadRegistryFromDisk(): Promise<GateEntry[]> {
+export async function loadRegistryFromDisk(path: string): Promise<GateEntry[]> {
   const {readFile} = await import('node:fs/promises')
   const {parse} = await import('yaml')
   const failure = (problem: 'unreadable' | 'invalid'): Error =>
-    new Error(`cross-repo-dispatch: metadata/repos.yaml is ${problem}; nothing was written`)
+    new Error(`cross-repo-dispatch: ${path} is ${problem}; nothing was written`)
   let text: string
   try {
-    text = await readFile('metadata/repos.yaml', 'utf8')
+    text = await readFile(path, 'utf8')
   } catch {
     throw failure('unreadable')
   }
@@ -99,6 +100,7 @@ export async function runDispatchCli(
   const {readFile} = await import('node:fs/promises')
   const event = JSON.parse(await readFile(eventPath, 'utf8')) as LabeledEventPayload
   const repo = parseRepository(env.GITHUB_REPOSITORY)
+  const policy = readDispatchPolicy(env)
   const octokit = await (createOctokit ?? (async () => createOctokitFromEnv(env)))()
   const {targetClientFor, hasTargetToken} = await (
     createTargetClientResolverFn ?? (async () => targetClientResolverFromEnv(env))
@@ -106,13 +108,14 @@ export async function runDispatchCli(
 
   const {counts} = await runDispatch({
     octokit,
+    policy,
     event,
     repo,
     approveLabel,
-    loadRegistry: loadRegistryFromDisk,
+    loadRegistry: async () => loadRegistryFromDisk(policy.repositoryListPath),
     loadBriefFile: async (briefRepo, commit) => loadBriefFile(octokit, briefRepo, commit),
     loadLiveRepository: async target => loadLiveRepository(targetClientFor(target.owner), target),
-    loadOtherOpenGoalMarkers: async () => loadOtherOpenGoalMarkers(octokit, repo, event.issue.number),
+    loadOtherOpenGoalMarkers: async () => loadOtherOpenGoalMarkers(octokit, repo, event.issue.number, policy),
     createWorkflowDispatch: async params => dispatchWorkflow(targetClientFor(params.owner))(params),
     nonceSource: mintNonce,
     resultPath,
@@ -133,6 +136,7 @@ export async function runTrackCli(
 ): Promise<void> {
   const resultPath = env.CROSS_REPO_DISPATCH_RESULT_PATH
   const repo = parseRepository(env.GITHUB_REPOSITORY)
+  const policy = readDispatchPolicy(env)
   const octokit = await (createOctokit ?? (async () => createOctokitFromEnv(env)))()
   const {targetClientFor, hasTargetToken} = await (
     createTargetClientResolverFn ?? (async () => targetClientResolverFromEnv(env))
@@ -140,9 +144,10 @@ export async function runTrackCli(
 
   const {counts} = await runTrack({
     octokit,
+    policy,
     repo,
-    loadOpenGoalIssues: async () => loadOpenGoalIssues(octokit, repo),
-    loadRegistry: loadRegistryFromDisk,
+    loadOpenGoalIssues: async () => loadOpenGoalIssues(octokit, repo, policy.stateAuthors),
+    loadRegistry: async () => loadRegistryFromDisk(policy.repositoryListPath),
     getRunConclusion: async (target, runId) => getRunConclusion(targetClientFor(target.owner))(target, runId),
     resultPath,
     hasTargetToken,

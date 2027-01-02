@@ -5,7 +5,6 @@
 
 import {createHash, randomBytes} from 'node:crypto'
 import {
-  FROBOT_COMMENT_AUTHORS,
   MAX_ITEMS_PER_GOAL,
   RECEIPT_SLA_MS,
   TERMINAL_STATUSES,
@@ -301,7 +300,7 @@ export function extractResultMarkerJson(scope: string): string | null {
 
 /**
  * Best-effort, non-trust-bearing extraction of a `correlation_id` string
- * from a bot-authored receipt marker that failed strict JSON/field
+ * from a receipt author's marker that failed strict JSON/field
  * validation (R6b). Used ONLY to attribute a distinct `unparseable-receipt`
  * non-terminal attention reason to the right item — never to resolve
  * terminal state, so a loose/partial match here carries no security weight.
@@ -357,7 +356,7 @@ const HEX_DIGIT = /[0-9a-f]/i
  *   backslash dropped, keeping the literal character.
  *
  * Security note: this only widens which receipts can ATTEMPT JSON.parse.
- * The three trust gates in `resolveReceipts` (Fro Bot author, correlation_id
+ * The three trust gates in `resolveReceipts` (receipt author, correlation_id
  * maps to a dispatched item, hash(nonce) === nonceHash) run unchanged AFTER
  * parse — repairing escapes cannot forge a nonce preimage or an author.
  */
@@ -499,16 +498,20 @@ export interface ReceiptResolution {
 /**
  * Resolve the receipt-driven terminal/attention state for every item in
  * `items`, given the goal's ordered comment stream (chronological — earliest
- * first). Implements R6 (three-gate trust: author, correlation-id mapping,
+ * first) and the logins whose receipts count. Implements R6 (three-gate trust: author, correlation-id mapping,
  * hash-bound nonce), R6c (earliest-authentic-receipt-wins, never
- * `findLast`/latest), R6b (malformed bot-authored marker → distinct
+ * `findLast`/latest), R6b (a receipt author's malformed marker → distinct
  * `unparseable-receipt`), and early-receipt tolerance (an authentic receipt
  * for a not-yet-confirmed item is retained, never dropped). The SLA check
  * (R9) is a separate, purely time-based concern applied by the caller
  * (`runTrack`) using the injected clock — this resolver has no notion of
  * wall time. Pure.
  */
-export function resolveReceipts(items: DispatchItem[], comments: TrackerComment[]): Map<string, ReceiptResolution> {
+export function resolveReceipts(
+  items: DispatchItem[],
+  comments: TrackerComment[],
+  receiptAuthors: ReadonlySet<string>,
+): Map<string, ReceiptResolution> {
   const itemsByCorrelationId = new Map(
     items.filter(item => item.correlationId !== undefined).map(item => [item.correlationId as string, item]),
   )
@@ -518,14 +521,14 @@ export function resolveReceipts(items: DispatchItem[], comments: TrackerComment[
   // (given) order, never `findLast`/latest-wins, and never let a later
   // receipt overwrite an item that already has a terminal resolution.
   for (const comment of comments) {
-    if (!FROBOT_COMMENT_AUTHORS.has(comment.author.login)) continue
+    if (!receiptAuthors.has(comment.author.login)) continue
 
     const outcome = parseResult(comment.body)
     if (!outcome.ok) {
       // `absent` (no receipt marker in this comment at all) is not a signal.
       if (outcome.reason !== 'malformed') continue
 
-      // A bot-authored marker IS receipt-shaped but failed strict field
+      // A receipt author's marker IS receipt-shaped but failed strict field
       // validation (R6b). Best-effort attribution to a dispatched item via a
       // loosely-recovered `correlation_id` (NOT trust-bearing — this never
       // resolves terminal state, it only flags non-terminal
@@ -653,11 +656,16 @@ export function withReceiptDeadline(item: DispatchItem, now: number, slaMs: numb
  * a part and `runDispatch`'s same-target guard uses for another goal's item, so the two cannot disagree about whether
  * an earlier attempt is still in flight.
  */
-export function settleItem(item: DispatchItem, comments: TrackerComment[], now: number): DispatchItem {
+export function settleItem(
+  item: DispatchItem,
+  comments: TrackerComment[],
+  now: number,
+  receiptAuthors: ReadonlySet<string>,
+): DispatchItem {
   if (TERMINAL_STATUSES.has(item.status)) return item
   // An `intent` item is never moved by a receipt or by time (as `runTrack` leaves it): it keeps holding its target.
   if (item.status === 'intent') return item
-  const resolution = resolveReceipts([item], comments).get(item.id)
+  const resolution = resolveReceipts([item], comments, receiptAuthors).get(item.id)
   if (resolution?.terminal === undefined) return withReceiptDeadline(item, now)
   const outcome = itemOutcomeForReceipt({status: resolution.terminal, pr: resolution.pr}, item.target)
   return {

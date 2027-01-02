@@ -6,9 +6,10 @@
 import type {CrossRepoDispatchOctokitClient, DispatchItem, GateEntry, GoalState} from './dispatch-model.ts'
 import {describe, expect, it, vi} from 'vitest'
 
+import {FRO_BOT_POLICY} from '../fixtures/fro-bot-policy.ts'
 import {dispatchWorkflow, getRunConclusion} from './dispatch-github.ts'
 import {buildMarkerComment, computeApprovalFingerprint, extractMarker, selectStateMarker} from './dispatch-marker.ts'
-import {RECEIPT_SLA_MS, REQUIRED_APPROVER} from './dispatch-model.ts'
+import {RECEIPT_SLA_MS} from './dispatch-model.ts'
 import {buildResultMarker, hashNonce, parseDecomposition, settleItem} from './dispatch-receipts.ts'
 import {runDispatch, runTrack, type OpenGoalIssue, type RunDispatchInput, type RunTrackInput} from './dispatch-run.ts'
 
@@ -91,7 +92,10 @@ function approvedGoal(): {comments: Comment[]; items: DispatchItem[]} {
 }
 
 function latestItems(comments: Comment[]): DispatchItem[] {
-  const marker = selectStateMarker(comments.map(comment => ({author: {login: comment.login}, body: comment.body})))
+  const marker = selectStateMarker(
+    comments.map(comment => ({author: {login: comment.login}, body: comment.body})),
+    FRO_BOT_POLICY.stateAuthors,
+  )
   return marker?.state.items ?? []
 }
 
@@ -110,7 +114,8 @@ function dispatchInput(
 ): RunDispatchInput {
   return {
     octokit,
-    event: {label: {name: 'dispatch-approved'}, sender: {login: REQUIRED_APPROVER}, issue: {number: 42}},
+    policy: FRO_BOT_POLICY,
+    event: {label: {name: 'dispatch-approved'}, sender: {login: FRO_BOT_POLICY.approver}, issue: {number: 42}},
     repo: REPO,
     approveLabel: 'dispatch-approved',
     loadRegistry: async () => [gateEntry()],
@@ -124,6 +129,7 @@ function dispatchInput(
 function trackInput(octokit: CrossRepoDispatchOctokitClient, goalIssue: OpenGoalIssue, now: number): RunTrackInput {
   return {
     octokit,
+    policy: FRO_BOT_POLICY,
     repo: REPO,
     loadOpenGoalIssues: async () => [goalIssue],
     loadRegistry: async () => [gateEntry()],
@@ -215,7 +221,7 @@ describe('dispatch, confirm and track as they stand (characterization)', () => {
   it('settles an intent item that carries no timestamp as it stands, however late', () => {
     const intent: DispatchItem = {...pendingItem(), status: 'intent', correlationId: 'c0'.repeat(10)}
 
-    expect(settleItem(intent, [], Number.MAX_SAFE_INTEGER)).toBe(intent)
+    expect(settleItem(intent, [], Number.MAX_SAFE_INTEGER, FRO_BOT_POLICY.receiptAuthors)).toBe(intent)
   })
 
   it('reads a marker written with only today\u2019s fields back unchanged', () => {
@@ -388,7 +394,7 @@ describe('an intent item stays intent and keeps holding its target', () => {
   })
 
   it('is settled as intent by the tracker overlay and the same-target guard, however late', () => {
-    expect(settleItem(intent, [], Number.MAX_SAFE_INTEGER)).toBe(intent)
+    expect(settleItem(intent, [], Number.MAX_SAFE_INTEGER, FRO_BOT_POLICY.receiptAuthors)).toBe(intent)
   })
 
   describe('a receipt that matches its correlation ID does not move it', () => {
@@ -431,6 +437,7 @@ describe('an intent item stays intent and keeps holding its target', () => {
           {...withNonce, epoch: ANCIENT},
           [{author: {login: 'fro-bot'}, body: receipt}],
           ANCIENT + RECEIPT_SLA_MS * 10,
+          FRO_BOT_POLICY.receiptAuthors,
         )
         expect(settled.status).toBe('intent')
 
@@ -451,7 +458,7 @@ describe('an intent item stays intent and keeps holding its target', () => {
   it('still defers a second goal for the same target, at any age of the first attempt', async () => {
     const otherGoal: GoalState = {
       goal: 'goal-0',
-      items: [settleItem(intent, [], Number.MAX_SAFE_INTEGER)],
+      items: [settleItem(intent, [], Number.MAX_SAFE_INTEGER, FRO_BOT_POLICY.receiptAuthors)],
       markerHash: '',
     }
     const {comments} = approvedGoal()
@@ -481,7 +488,10 @@ describe('the no-receipt diagnostic reads the recorded run', () => {
     const {goalIssue, comments} = openGoal([item])
     const {octokit} = fakeOctokit(comments)
     const read = vi.fn(conclusion)
-    const result = await runTrack({...trackInput(octokit, goalIssue, RECEIPT_SLA_MS + 1), getRunConclusion: read})
+    const result = await runTrack({
+      ...trackInput(octokit, goalIssue, RECEIPT_SLA_MS + 1),
+      getRunConclusion: read,
+    })
     return {result, read, item: latestItems(comments)[0]}
   }
 
@@ -558,7 +568,10 @@ describe('a diagnostic that observed the run is kept', () => {
     const {octokit} = fakeOctokit(comments)
     const read = vi.fn(async () => 'success' as const)
 
-    await runTrack({...trackInput(octokit, goalIssue, RECEIPT_SLA_MS * 5), getRunConclusion: read})
+    await runTrack({
+      ...trackInput(octokit, goalIssue, RECEIPT_SLA_MS * 5),
+      getRunConclusion: read,
+    })
 
     expect(read).toHaveBeenCalledExactlyOnceWith(TARGET, 4242)
     expect(latestItems(comments)[0]).toMatchObject({noReceiptDiagnostic: 'run-observed-no-receipt'})
@@ -571,7 +584,10 @@ describe('a confirm write that loses its compare-and-swap after GitHub returned 
     const {octokit} = fakeOctokit(comments)
     const createWorkflowDispatch = vi.fn(async (_params: DispatchParams) => {
       // Another writer edits the marker between the intent write and the confirm write.
-      const latest = selectStateMarker(comments.map(c => ({author: {login: c.login}, body: c.body})))
+      const latest = selectStateMarker(
+        comments.map(c => ({author: {login: c.login}, body: c.body})),
+        FRO_BOT_POLICY.stateAuthors,
+      )
       if (latest === null) throw new TypeError('the intent write left no marker')
       const marker = comments.find(c => c.id === 2)
       if (marker !== undefined)
@@ -640,7 +656,9 @@ describe('track keeps intentAt and runId on every state it writes', () => {
       pr: DELIVERED_PR,
     })
 
-    expect(settleItem(confirmed, [{author: {login: 'fro-bot'}, body: receipt}], 20)).toMatchObject({
+    expect(
+      settleItem(confirmed, [{author: {login: 'fro-bot'}, body: receipt}], 20, FRO_BOT_POLICY.receiptAuthors),
+    ).toMatchObject({
       status: 'completed',
       intentAt: 5,
       runId: 4242,

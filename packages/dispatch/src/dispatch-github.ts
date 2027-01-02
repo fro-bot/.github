@@ -1,5 +1,6 @@
 /** GitHub adapters: the dispatch call, the run read by ID, goal-issue lookups, the per-owner token map and the per-owner client resolver. */
 
+import type {DispatchAuthors} from './dispatch-policy.ts'
 import {Buffer} from 'node:buffer'
 import {createOctokit} from '@fro-bot/core/github'
 import {
@@ -134,12 +135,13 @@ export function getRunConclusion(
 
 /**
  * Enumerate this repo's OPEN `cross-repo-goal`-labeled issues and resolve
- * each one's latest bot-authored state marker. Issues without a readable
+ * each one's latest state marker by a state author. Issues without a readable
  * marker are skipped (nothing to track yet).
  */
 export async function loadOpenGoalIssues(
   octokit: CrossRepoDispatchOctokitClient,
   repo: RepoRepository,
+  stateAuthors: ReadonlySet<string>,
 ): Promise<OpenGoalIssue[]> {
   const issuesResponse = await octokit.rest.issues.listForRepo({
     owner: repo.owner,
@@ -151,7 +153,7 @@ export async function loadOpenGoalIssues(
 
   const results: OpenGoalIssue[] = []
   for (const issue of issuesResponse.data) {
-    const marker = await readLatestMarker(octokit, repo, issue.number)
+    const marker = await readLatestMarker(octokit, repo, issue.number, stateAuthors)
     if (marker === null) continue
     results.push({issueNumber: issue.number, marker})
   }
@@ -170,6 +172,7 @@ export async function loadOtherOpenGoalMarkers(
   octokit: CrossRepoDispatchOctokitClient,
   repo: RepoRepository,
   currentIssueNumber: number,
+  authors: DispatchAuthors,
   now: () => number = Date.now,
 ): Promise<GoalState[]> {
   const issuesResponse = await octokit.rest.issues.listForRepo({
@@ -184,9 +187,9 @@ export async function loadOtherOpenGoalMarkers(
   const results: GoalState[] = []
   for (const issue of issuesResponse.data) {
     if (issue.number === currentIssueNumber) continue
-    const found = await readLatestMarkerComment(octokit, repo, issue.number)
+    const found = await readLatestMarkerComment(octokit, repo, issue.number, authors.stateAuthors)
     if (found === null) continue
-    const items = found.marker.state.items.map(item => settleItem(item, found.comments, clock))
+    const items = found.marker.state.items.map(item => settleItem(item, found.comments, clock, authors.receiptAuthors))
     results.push({...found.marker.state, items, markerHash: found.marker.hash})
   }
   return results
@@ -201,8 +204,8 @@ async function createOctokitForToken(token: string): Promise<CrossRepoDispatchOc
 /**
  * Parse the owner→token JSON map. The App private key never enters this
  * script — only already-minted per-owner tokens, one per eligible owner
- * (fro-bot and marcusrbrown are separate App installations; one token can't
- * span both). Malformed/absent input yields an empty map (fail-closed: every
+ * (each owner is its own App installation; one token can't
+ * span two). Malformed/absent input yields an empty map (fail-closed: every
  * target owner is then treated as missing a token).
  */
 export function parseTargetTokens(raw: string | undefined): Record<string, string> {
@@ -221,9 +224,9 @@ export function parseTargetTokens(raw: string | undefined): Record<string, strin
 }
 
 /**
- * Per-owner target-repo client resolver. fro-bot and marcusrbrown are
- * separate App installations — a token minted for one owner 403s against
- * the other's repos, so every target-repo operation (dispatch,
+ * Per-owner target-repo client resolver. Each owner is its own App
+ * installation — a token minted for one owner 403s against
+ * another's repos, so every target-repo operation (dispatch,
  * run-lookup, PR search) must go through the client for THAT target's
  * owner, never the control-plane client.
  */

@@ -4,6 +4,7 @@ import {join} from 'node:path'
 import process from 'node:process'
 import {fileURLToPath} from 'node:url'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {FRO_BOT_POLICY_ENV} from '../packages/dispatch/fixtures/fro-bot-policy.ts'
 
 /**
  * The client options each entrypoint hands the core factory, observed through its own entry: the
@@ -19,6 +20,7 @@ const ENVIRONMENT = [
   'GITHUB_REPOSITORY',
   'GITHUB_EVENT_PATH',
   'CROSS_REPO_DISPATCH_TARGET_TOKENS',
+  ...Object.keys(FRO_BOT_POLICY_ENV),
   'STATUS_TRUTH_REPORT_PATH',
   'STATUS_TRUTH_OPEN_RESULT_PATH',
   'STATUS_TRUTH_DRY_RUN',
@@ -251,6 +253,7 @@ describe('wiki-lint-issues', () => {
 describe('cross-repo-dispatch', () => {
   it('builds the tracker client and every target client with a 15 s timeout and no logger', async () => {
     await writeEvent()
+    Object.assign(process.env, FRO_BOT_POLICY_ENV)
     process.env.GITHUB_TOKEN = 'tracker-token'
     process.env.CROSS_REPO_DISPATCH_TARGET_TOKENS = JSON.stringify({
       'fro-bot': 'target-one',
@@ -269,6 +272,7 @@ describe('cross-repo-dispatch', () => {
 
   it('without GITHUB_TOKEN, fails with its own message before building any client', async () => {
     await writeEvent()
+    Object.assign(process.env, FRO_BOT_POLICY_ENV)
     const {runDispatchCli} = await import('@fro-bot/dispatch/dispatch-cli')
 
     const failure = await runDispatchCli().then(

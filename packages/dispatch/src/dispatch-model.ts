@@ -43,7 +43,7 @@ export interface DispatchItem {
   /**
    * Set only when `status === 'needs-attention'` (R9/R9a): why no terminal
    * receipt has resolved this item yet. `no-receipt` = no authentic receipt
-   * seen and the item is past the SLA; `unparseable-receipt` = a bot-authored
+   * seen and the item is past the SLA; `unparseable-receipt` = a receipt author's
    * receipt marker is present but failed strict field validation. Cleared
    * the moment a later authentic well-formed receipt resolves the item.
    */
@@ -86,6 +86,11 @@ export interface DispatchItem {
    * marker written before the field existed still loads. It never means a worker answered.
    */
   gateReason?: GateReason
+  /**
+   * Set only when the registry gate or a missing target token blocked this item: why it was refused. Optional so a
+   * marker written before the field existed still loads.
+   */
+  refusalReason?: RefusalReason
   /**
    * Set while a domain item is held pending because a read it needs before dispatch failed (the brief at its pinned
    * commit, or the live repository behind its name). Not terminal: the item is neither dispatched nor blocked, and
@@ -177,6 +182,9 @@ export interface ParseResultOutcome {
 
 export type GateResult = 'ok' | 'blocked-not-onboarded' | 'blocked-ineligible' | 'blocked-archived'
 
+/** Why a part was refused: the registry gate's answer, or no dispatch token for the target's owner. */
+export type RefusalReason = Exclude<GateResult, 'ok'> | 'no-target-token'
+
 /**
  * Operator-declared receipt contract classification for a target. Sourced only from the
  * data-branch `metadata/repos.yaml` field `cross_repo_receipts` (see `metadata/README.md`).
@@ -232,7 +240,7 @@ export interface DispatchPlanResult {
  * flip an item to `blocked` independent of any receipt.
  */
 export interface SnapshotSignals {
-  [itemId: string]: {gateBlocked?: boolean}
+  [itemId: string]: {gateBlocked?: boolean; refusalReason?: RefusalReason}
 }
 
 export interface SnapshotPlanInput {
@@ -248,12 +256,6 @@ export interface SnapshotPlanResult {
 
 /** HTML marker prefix embedded in coordination-issue comments. */
 export const MARKER_PREFIX = 'cross-repo-dispatch:'
-
-/** Fro Bot identities permitted to author state marker comments. Mirrors rollout-tracker. */
-export const FROBOT_COMMENT_AUTHORS: ReadonlySet<string> = new Set(['fro-bot', 'fro-bot[bot]'])
-
-/** Owner repos eligible as dispatch targets — v1 is owner-repos-only. */
-export const ELIGIBLE_OWNERS: ReadonlySet<string> = new Set(['fro-bot', 'marcusrbrown'])
 
 /** Hard cap on items per goal, keeping the serialized marker well under GitHub's comment limit. */
 export const MAX_ITEMS_PER_GOAL = 20
@@ -282,6 +284,13 @@ const GATE_REASONS: ReadonlySet<GateReason> = new Set([
   'brief-identity-mismatch',
   'brief-identity-ambiguous',
   'target-not-public',
+])
+
+const REFUSAL_REASONS: ReadonlySet<RefusalReason> = new Set([
+  'blocked-not-onboarded',
+  'blocked-ineligible',
+  'blocked-archived',
+  'no-target-token',
 ])
 
 function isDispatchTarget(value: unknown): value is DispatchTarget {
@@ -334,6 +343,7 @@ function isDispatchItem(value: unknown): value is DispatchItem {
     return false
   }
   if (record.gateReason !== undefined && !GATE_REASONS.has(record.gateReason as GateReason)) return false
+  if (record.refusalReason !== undefined && !REFUSAL_REASONS.has(record.refusalReason as RefusalReason)) return false
   if (record.hold !== undefined && record.hold !== 'brief-read-failed') return false
   return true
 }
@@ -421,15 +431,6 @@ export interface CrossRepoDispatchOctokitClient {
     }
   }
 }
-
-/** Target workflow file dispatched into every approved item's target repo. */
-export const TARGET_WORKFLOW_ID = 'fro-bot.yaml'
-
-/** Default ref dispatched against in target repos. */
-export const TARGET_WORKFLOW_REF = 'main'
-
-/** Actor required to approve dispatch — script-side gate independent of the workflow gate. */
-export const REQUIRED_APPROVER = 'marcusrbrown'
 
 /** Bounded retry count for compare-and-swap marker writes. */
 export const CAS_MAX_RETRIES = 3

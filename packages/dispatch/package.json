@@ -10,6 +10,7 @@
     "./dispatch-marker": "./src/dispatch-marker.ts",
     "./dispatch-model": "./src/dispatch-model.ts",
     "./dispatch-plan": "./src/dispatch-plan.ts",
+    "./dispatch-policy": "./src/dispatch-policy.ts",
     "./dispatch-receipts": "./src/dispatch-receipts.ts",
     "./dispatch-renovate": "./src/dispatch-renovate.ts",
     "./dispatch-renovate-cli": "./src/dispatch-renovate-cli.ts",
