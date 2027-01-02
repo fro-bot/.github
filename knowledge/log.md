@@ -12696,3 +12696,15 @@ In [[github-actions-ci]] I added two dated notes, one repository list entry and 
 Reads: repository metadata, the recursive tree, the compare from `4fb9471`, the README, `docs/README.md`, the root and `games/nr` `CMakeLists.txt`, `scripts/deps.lock`, `.gitignore` and every file under `.github/`. Not checked: `AGENTS.md`, ADRs, plans, source, test scripts, issues, pull requests, workflow runs and live branch protection. The corrections context was empty. No target code was run.
 
 Sources: https://github.com/marcusrbrown/nr
+
+## [2027-01-02 12:23] ingest | repo:marcusrbrown/panthea
+
+Surveyed marcusrbrown/panthea and updated the control-plane wiki.
+
+Repeat survey of marcusrbrown/panthea. `main` moved `2c202ae` → `45e8e20` (committed 2026-12-31) across 7 commits, all by `mrbro-bot[bot]`: four `fro-bot/agent` bumps (#333, #349, #353, #356), `@types/react` 19.3.4 (#340), and two security updates, Vite 7.3.8 (#337) and the `serde_json` crate 1.0.157 (#326). The repo is still public, MIT, TypeScript and not archived, with default branch `main` and the same four workflows. Fro Bot and Renovate are both still set up, so no onboarding follow-up is needed. Nothing material changed, so I added no dated note.
+
+In [[marcusrbrown--panthea]] I corrected the top current-state line in place: the date and HEAD, and the agent pin v0.165.0 (`c344418`) → v0.174.0 (`fb35314`). The rest of that line was checked at HEAD and still holds: `isolate-agent`, the trace endpoint, `systematic-config`, and the Tauri crate, JS API and CLI pins. I bumped `updated` and added no `sources` entry. Dated sections are unchanged. PR #356 is titled v0.172.0 but pins the v0.174.0 SHA, which I checked against the agent's tag. [[github-actions-ci]] already records that mismatch for #329, so no topic, entity or comparison page changed.
+
+Reads: repository metadata, directory listings, the compare from `2c202ae`, the root README, the root, client, Studio and desktop manifests, both Tauri `Cargo.toml` files and the four workflow files. I also opened `.github/renovate.json5` and `.github/settings.yml`, which are outside the survey's read limits; nothing from them is recorded here or on the page. Not checked: the other READMEs, source, lockfile contents, issues, alerts and run results. The corrections context was empty. No target code was run.
+
+Sources: https://github.com/marcusrbrown/panthea
