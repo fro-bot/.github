@@ -56,7 +56,7 @@ vi.mock('@octokit/rest', () => ({
 const AMBIENT = {
   GITHUB_REPOSITORY: 'ambient-owner/ambient-repo',
   GITHUB_TOKEN: 'ambient-token',
-  CROSS_REPO_DISPATCH_TARGET_TOKENS: JSON.stringify({'ambient-owner': 'ambient-target'}),
+  CROSS_REPO_DISPATCH_TARGET_TOKENS: JSON.stringify({'fro-bot': 'ambient-target', marcusrbrown: 'ambient-target'}),
   CROSS_REPO_DISPATCH_APPROVE_LABEL: 'ambient-label',
   CROSS_REPO_DISPATCH_APPROVER: 'ambient-approver',
   CROSS_REPO_DISPATCH_ELIGIBLE_OWNERS: 'ambient-owner',
@@ -77,7 +77,7 @@ function suppliedEnv(extra: Readonly<Record<string, string | undefined>> = {}) {
     GITHUB_TOKEN: 'supplied-token',
     GITHUB_EVENT_PATH: join(directory, 'supplied-event.json'),
     CROSS_REPO_DISPATCH_RESULT_PATH: join(directory, 'supplied-result.json'),
-    CROSS_REPO_DISPATCH_TARGET_TOKENS: JSON.stringify({'fro-bot': 'supplied-target'}),
+    CROSS_REPO_DISPATCH_TARGET_TOKENS: JSON.stringify({'fro-bot': 'supplied-target', marcusrbrown: 'supplied-target'}),
     CROSS_REPO_DISPATCH_APPROVE_LABEL: 'supplied-label',
     ...extra,
   }
@@ -191,13 +191,17 @@ describe('dispatch uses only the supplied env', () => {
     expect(recorded.constructed).toStrictEqual([])
   })
 
-  it('does not fall back to the ambient target-token map: an absent one builds no target client', async () => {
-    await runCli(crossRepoDispatchCli(), {
+  it('does not fall back to the ambient target-token map: an absent one fails before any client', async () => {
+    const result = await runCli(crossRepoDispatchCli(), {
       argv: ['dispatch'],
       env: suppliedEnv({CROSS_REPO_DISPATCH_TARGET_TOKENS: undefined}),
     })
 
-    expect(recorded.constructed.map(options => options.auth)).toStrictEqual(['supplied-token'])
+    expect(result).toMatchObject({
+      exitCode: 1,
+      stderr: 'cross-repo-dispatch: CROSS_REPO_DISPATCH_TARGET_TOKENS has no token for fro-bot\n',
+    })
+    expect(recorded.constructed).toStrictEqual([])
   })
 
   it('writes no result file when the supplied env names none, whatever the ambient env names', async () => {
@@ -212,17 +216,35 @@ describe('dispatch uses only the supplied env', () => {
 })
 
 describe('a missing or empty policy setting', () => {
-  const cases = Object.keys(FRO_BOT_POLICY_ENV).flatMap(name =>
-    (['dispatch', 'track'] as const).flatMap(mode => [
-      {mode, name, label: 'missing', value: undefined},
-      {mode, name, label: 'empty', value: ''},
-    ]),
+  const TOKENS = 'CROSS_REPO_DISPATCH_TARGET_TOKENS'
+  const policyRows = Object.keys(FRO_BOT_POLICY_ENV).flatMap(name =>
+    (
+      [
+        ['missing', undefined],
+        ['empty', ''],
+      ] as const
+    ).map(([label, value]) => ({name, label, value, problem: 'is required'})),
+  )
+  // The first eligible owner with no token is named. A skipped mint step leaves its owner with an empty string.
+  const tokenRows = (
+    [
+      ['missing', undefined, 'fro-bot'],
+      ['empty', '', 'fro-bot'],
+      ['empty-object', '{}', 'fro-bot'],
+      ['malformed', '{"fro-bot":', 'fro-bot'],
+      ['all-empty-token', '{"fro-bot":"","marcusrbrown":""}', 'fro-bot'],
+      ['one-owner', '{"fro-bot":"supplied-target"}', 'marcusrbrown'],
+      ['one-empty-token', '{"fro-bot":"","marcusrbrown":"supplied-target"}', 'fro-bot'],
+    ] as const
+  ).map(([label, value, owner]) => ({name: TOKENS, label, value, problem: `has no token for ${owner}`}))
+  const cases = [...policyRows, ...tokenRows].flatMap(row =>
+    (['dispatch', 'track'] as const).map(mode => ({mode, ...row})),
   )
 
-  it.each(cases)('$mode fails on a $label $name before any client exists', async ({mode, name, value}) => {
+  it.each(cases)('$mode fails on a $label $name before any client exists', async ({mode, name, value, problem}) => {
     const result = await runCli(crossRepoDispatchCli(), {argv: [mode], env: suppliedEnv({[name]: value})})
 
-    expect(result).toMatchObject({exitCode: 1, stderr: `cross-repo-dispatch: ${name} is required\n`})
+    expect(result).toMatchObject({exitCode: 1, stderr: `cross-repo-dispatch: ${name} ${problem}\n`})
     expect(recorded.constructed).toStrictEqual([])
     expect(existsSync(join(directory, 'supplied-result.json'))).toBe(false)
   })
@@ -272,13 +294,13 @@ describe('track uses only the supplied env', () => {
     expect(recorded.constructed).toStrictEqual([])
   })
 
-  it('does not fall back to the ambient target-token map or result path', async () => {
+  it('does not fall back to the ambient result path', async () => {
     await runCli(crossRepoDispatchCli(), {
       argv: ['track'],
-      env: suppliedEnv({CROSS_REPO_DISPATCH_TARGET_TOKENS: undefined, CROSS_REPO_DISPATCH_RESULT_PATH: undefined}),
+      env: suppliedEnv({CROSS_REPO_DISPATCH_RESULT_PATH: undefined}),
     })
 
-    expect(recorded.constructed.map(options => options.auth)).toStrictEqual(['supplied-token'])
+    expect(recorded.listForRepo).toHaveLength(1)
     expect(existsSync(join(directory, 'ambient-result.json'))).toBe(false)
     expect(existsSync(join(directory, 'supplied-result.json'))).toBe(false)
   })

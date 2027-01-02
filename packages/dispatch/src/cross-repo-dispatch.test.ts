@@ -58,6 +58,12 @@ import {
 } from './dispatch-receipts.ts'
 import {readLatestMarker, runDispatch, runTrack} from './dispatch-run.ts'
 
+/** What the tests that run a CLI body set: the policy, and the target tokens it requires before its injected clients. */
+const CLI_ENV = {
+  ...FRO_BOT_POLICY_ENV,
+  CROSS_REPO_DISPATCH_TARGET_TOKENS: JSON.stringify({'fro-bot': 'test-target', marcusrbrown: 'test-target'}),
+}
+
 function makeItem(overrides: Partial<DispatchItem> = {}): DispatchItem {
   return {
     id: 'item-1',
@@ -3987,7 +3993,7 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
 
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
-    Object.assign(process.env, FRO_BOT_POLICY_ENV)
+    Object.assign(process.env, CLI_ENV)
     process.env.GITHUB_EVENT_PATH = eventPath
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
     try {
@@ -4048,7 +4054,7 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
 
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
-    Object.assign(process.env, FRO_BOT_POLICY_ENV)
+    Object.assign(process.env, CLI_ENV)
     process.env.GITHUB_EVENT_PATH = eventPath
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
     try {
@@ -4266,7 +4272,7 @@ describe('owner-aware dispatch/track routing — fro-bot and marcusrbrown are se
     const originalEnv = {...process.env}
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
-    Object.assign(process.env, FRO_BOT_POLICY_ENV)
+    Object.assign(process.env, CLI_ENV)
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
     try {
       await runTrackCli(
@@ -4297,7 +4303,7 @@ describe('CLI wiring — real collaborators, not stubs', () => {
     const originalEnv = {...process.env}
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
-    Object.assign(process.env, FRO_BOT_POLICY_ENV)
+    Object.assign(process.env, CLI_ENV)
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
     try {
       const listForRepo = vi.fn(async () => ({data: []}))
@@ -4327,7 +4333,7 @@ describe('CLI wiring — real collaborators, not stubs', () => {
 
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
-    Object.assign(process.env, FRO_BOT_POLICY_ENV)
+    Object.assign(process.env, CLI_ENV)
     process.env.GITHUB_EVENT_PATH = eventPath
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
     try {
@@ -4424,7 +4430,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
 
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
-    Object.assign(process.env, FRO_BOT_POLICY_ENV)
+    Object.assign(process.env, CLI_ENV)
     process.env.GITHUB_EVENT_PATH = eventPath
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
 
@@ -4575,7 +4581,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
 
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
-    Object.assign(process.env, FRO_BOT_POLICY_ENV)
+    Object.assign(process.env, CLI_ENV)
     process.env.GITHUB_EVENT_PATH = eventPath
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
 
@@ -4705,7 +4711,7 @@ describe('golden path — real production composition (runDispatchCli then runTr
     const originalEnv = {...process.env}
     process.env.GITHUB_TOKEN = 'test-token'
     process.env.GITHUB_REPOSITORY = 'fro-bot/.github'
-    Object.assign(process.env, FRO_BOT_POLICY_ENV)
+    Object.assign(process.env, CLI_ENV)
     process.env.CROSS_REPO_DISPATCH_RESULT_PATH = ''
     try {
       const RAW = 'raw-nonce-early-golden'

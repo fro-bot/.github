@@ -2,6 +2,7 @@ import {chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import process from 'node:process'
+import {evaluateExpressionValue} from '@fro-bot/test-kit/workflow-expression'
 import {runStepWithStubs} from '@fro-bot/test-kit/workflow-step'
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {parse} from 'yaml'
@@ -14,19 +15,40 @@ interface Step {
   id?: string
   if?: string
   'continue-on-error'?: boolean
+  uses?: string
   run?: string
+  with?: Record<string, unknown>
   env?: Record<string, string>
 }
 
 interface Job {
+  concurrency?: unknown
   steps: Step[]
 }
 
 const workflow = parse(
   readFileSync(new URL('../.github/workflows/cross-repo-dispatch.yaml', import.meta.url), 'utf8'),
 ) as {
+  concurrency?: unknown
   jobs: Record<string, Job>
 }
+
+const ACTION = './.github/actions/program-steps'
+const action = parse(readFileSync(new URL(`../${ACTION}/action.yaml`, import.meta.url), 'utf8')) as {
+  runs: {steps: Step[]}
+}
+
+/** The environment the action gives the dispatcher when a step calls it with these inputs. */
+const actionEnv = (inputs: Record<string, unknown>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(action.runs.steps.find(step => step.id === 'run')?.env ?? {}).map(([name, source]) => [
+      name,
+      String(
+        evaluateExpressionValue(source.replaceAll(/^\$\{\{|\}\}$/g, '').trim(), {inputs, github: {action_path: ''}}) ??
+          '',
+      ),
+    ]),
+  )
 
 const HELD_MESSAGE = 'brief read failed; remove and reapply dispatch-approved to retry'
 
@@ -66,19 +88,59 @@ describe('the policy this repository passes', () => {
     jobs: Record<string, Job>
   }
   const steps = [
-    {name: 'dispatch', step: stepNamed(dispatchJob, /Dispatch approved goal items/)},
-    {name: 'track', step: stepNamed(trackJob, /Track dispatched goal items/)},
-    {name: 'dispatch report', step: stepNamed(auditWorkflow.jobs['fro-bot-trace-audit'] as Job, /goal dispatches/)},
+    {name: 'dispatch', env: actionEnv(stepNamed(dispatchJob, /Dispatch approved goal items/).with ?? {})},
+    {name: 'track', env: actionEnv(stepNamed(trackJob, /Track dispatched goal items/).with ?? {})},
+    {name: 'dispatch report', env: stepNamed(auditWorkflow.jobs['fro-bot-trace-audit'] as Job, /goal dispatches/).env},
   ]
 
-  it.each(steps)('the $name step passes every setting, as literals', ({step}) => {
-    expect(readDispatchPolicy(step.env ?? {})).toStrictEqual(FRO_BOT_POLICY)
+  it.each(steps)('the $name step passes every setting, as literals', ({env}) => {
+    expect(readDispatchPolicy(env ?? {})).toStrictEqual(FRO_BOT_POLICY)
   })
 
   it('is what the rollout tracker reads', () => {
     const {eligibleOwners, stateAuthors, receiptAuthors} = FRO_BOT_POLICY
 
     expect(TRACKER_POLICY).toStrictEqual({eligibleOwners, stateAuthors, receiptAuthors})
+  })
+})
+
+describe('cross-repo-dispatch.yaml: the modes run through the action', () => {
+  const calls = [
+    {mode: 'dispatch', job: dispatchJob, summary: /Write dispatch summary/},
+    {mode: 'track', job: trackJob, summary: /Write track summary/},
+  ]
+
+  it.each(calls)('the $mode job calls it by local path, on the step id $mode', ({mode, job, summary}) => {
+    const step = job.steps.find(candidate => candidate.id === mode)
+
+    expect(step?.uses).toBe(ACTION)
+    expect(step?.with?.mode).toBe(mode)
+    expect(step?.with?.['result-path']).toBe(stepNamed(job, summary).env?.CROSS_REPO_DISPATCH_RESULT_PATH)
+    // The action installs Bun and what it runs; the job installs nothing itself.
+    expect(job.steps.filter(candidate => candidate.uses === './.github/actions/setup')).toStrictEqual([])
+  })
+
+  it.each(calls)('the $mode job passes a target token for every eligible owner', ({mode, job}) => {
+    const inputs = job.steps.find(step => step.id === mode)?.with ?? {}
+    const tokens = JSON.parse(String(inputs['target-tokens'])) as Record<string, string>
+
+    expect(Object.keys(tokens)).toStrictEqual(String(inputs['eligible-owners']).split(','))
+  })
+
+  it.each(calls)('the $mode job persists no git credential', ({job}) => {
+    const checkouts = job.steps.filter(step => step.uses?.startsWith('actions/checkout@') === true)
+
+    expect(checkouts).toHaveLength(1)
+    expect(checkouts[0]?.with?.['persist-credentials']).toBe(false)
+  })
+
+  it('runs one at a time and keeps a waiting run, from one declaration at workflow level', () => {
+    expect(workflow.concurrency).toStrictEqual({
+      group: 'cross-repo-dispatch',
+      'cancel-in-progress': false,
+      queue: 'max',
+    })
+    for (const [name, job] of Object.entries(workflow.jobs)) expect(job.concurrency, name).toBeUndefined()
   })
 })
 
@@ -89,7 +151,7 @@ describe('cross-repo-dispatch.yaml: a held dispatch is visible', () => {
 
   it('lets the dispatch step fail the job: no continue-on-error, so a held item turns the run red', () => {
     expect(dispatchStep['continue-on-error']).toBeUndefined()
-    expect(String(dispatchStep.run)).toContain('bun scripts/cross-repo-dispatch.ts dispatch')
+    expect(dispatchStep.uses).toBe(ACTION)
   })
 
   it('still writes the summary after a failed dispatch step', () => {

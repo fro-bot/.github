@@ -4,7 +4,7 @@ The dispatchers of the Fro Bot control plane: `cross-repo-dispatch`, which runs 
 
 It depends on `@fro-bot/core` (the Octokit client factory, the `$GITHUB_OUTPUT` writer, retry, and the goke runner for the three CLI modules), `@fro.bot/wiki-write-core` (the `schemas` subpath, for the registry read), `@octokit/rest` and `yaml`. It depends on no other package in the workspace.
 
-Each CLI keeps a `scripts/<name>.ts` entrypoint of six lines: `main` from the package's `-cli` module under the entry guard. Workflows run the same paths as before.
+Each CLI keeps a `scripts/<name>.ts` entrypoint of a few lines: `main` from the package's `-cli` module under an entry guard. `cross-repo-dispatch` also runs through [an action](#the-action).
 
 ## Modules
 
@@ -31,8 +31,8 @@ Each command declares `readOnly`, a static capability: `true` unless the command
 
 | CLI | Caller and argv | Runtime | `readOnly` | Exit codes and outputs |
 | --- | --- | --- | --- | --- |
-| `cross-repo-dispatch dispatch` | `cross-repo-dispatch.yaml`: argv `dispatch`, [settings](#the-policy) | Bun | `false` | The result file `.counts.{refused,dispatched,deferred,blocked,reconciled,skippedUnsafePrompt,casDeferred}`, also printed on stdout; `reconciled` is always 0 (nothing resumes an `intent` item), kept because the job summary reads it. Without `GITHUB_EVENT_PATH` it writes a message to stderr and exits 1. With a registry it cannot use, it exits 1 with no result file ([registry read](#the-coordination-contract)). |
-| `cross-repo-dispatch track` | `cross-repo-dispatch.yaml`: argv `track`, [settings](#the-policy) | Bun | `false` | The result file `.counts.{goalsProcessed,itemsCompleted,itemsFailed,itemsBlocked,itemsStillOpen,goalsClosed,idempotentNoop,casDeferred}`. With a registry it cannot use, it exits 1 with no result file, open goals or none. |
+| `cross-repo-dispatch dispatch` | [The action](#the-action): argv `dispatch`, [settings](#the-policy) | Bun | `false` | The result file `.counts.{refused,dispatched,deferred,blocked,reconciled,skippedUnsafePrompt,casDeferred}`, also printed on stdout; `reconciled` is always 0 (nothing resumes an `intent` item), kept because the job summary reads it. Without `GITHUB_EVENT_PATH` it writes a message to stderr and exits 1. With a registry it cannot use, it exits 1 with no result file ([registry read](#the-coordination-contract)). |
+| `cross-repo-dispatch track` | [The action](#the-action): argv `track`, [settings](#the-policy) | Bun | `false` | The result file `.counts.{goalsProcessed,itemsCompleted,itemsFailed,itemsBlocked,itemsStillOpen,goalsClosed,idempotentNoop,casDeferred}`. With a registry it cannot use, it exits 1 with no result file, open goals or none. |
 | `dispatch-renovate plan` | `dispatch-renovate.yaml`: argv `plan` | Bun | `true` | `repositories=a,b` on `$GITHUB_OUTPUT`. Throws `GITHUB_OUTPUT is required in plan mode` when the variable is unset. With an unreadable registry it writes `repositories=`, then exits 1 with `dispatch-renovate: registry unreadable; planning no repositories` on stderr. |
 | `dispatch-renovate` | `dispatch-renovate.yaml`: no argv, step-if `plan.outputs.repositories != ''` | Bun | `false` | A JSON summary on stdout; `dispatch-renovate: failed <name>: <error>` on stderr for each failed dispatch. |
 | `dispatch-report` | `fro-bot.yaml`, the `Read the goal dispatches` step of `fro-bot-trace-audit`: no argv, token `github.token`, [settings](#the-policy) | Bun | `true` | One `rows=<json>` line (at most 16 KiB) on `$GITHUB_OUTPUT` and `dispatch-report: <status>, <n> rows` on stdout. A missing token or repository, or a failed read, is a `failed` report and exit 0; a missing or empty policy setting writes no output and exits 1 (the step continues on error); any argv is a usage error that reads nothing. |
@@ -42,6 +42,21 @@ Each command declares `readOnly`, a static capability: `true` unless the command
 `dispatch-renovate` accepts `plan` or no argument. Any other argv, `--help` and `pln` included, is a usage error: exit 1, usage on stderr, nothing planned or dispatched.
 
 A thrown error prints its message and exits 1; no stack trace reaches stderr.
+
+## The action
+
+[`.github/actions/program-steps`](../../.github/actions/program-steps/action.yaml) runs `cross-repo-dispatch dispatch` or `track` against the workspace of the job that calls it. This repository calls it by local path; another repository calls it as `fro-bot/.github/.github/actions/program-steps@<commit SHA>`. It installs the Bun version its own `package.json` pins and this package's production dependencies in its own tree, then starts `scripts/cross-repo-dispatch.ts` in the caller's workspace with its own `bunfig.toml`, `--no-env-file` and `--no-install`, so the workspace's Bun configuration and `.env` files do not reach the run.
+
+The caller checks out its repository and mints its tokens. A `dispatch` run reads the caller's `issues` event.
+
+| Input | Reaches the dispatcher as |
+| --- | --- |
+| `mode` | The `dispatch` or `track` argument. |
+| `control-plane-token` | `GITHUB_TOKEN` |
+| `target-tokens` | `CROSS_REPO_DISPATCH_TARGET_TOKENS`, a JSON object of owner to token. It must hold a token for every eligible owner. |
+| `eligible-owners`, `approver`, `state-authors`, `receipt-authors`, `target-workflow`, `target-ref`, `repository-list-path` | The [policy](#the-policy) setting of the same name. An empty one stops the run before any request. |
+| `approve-label` | `CROSS_REPO_DISPATCH_APPROVE_LABEL`, `dispatch-approved` when empty. |
+| `result-path` | `CROSS_REPO_DISPATCH_RESULT_PATH`, no result file when empty. |
 
 ## The policy
 
@@ -61,9 +76,11 @@ The token that writes state comments (`GITHUB_TOKEN`) must belong to a login in 
 
 Owners and logins in the settings are matched exactly, including case, against the repository list and GitHub's login. Before a login is removed from the state authors, its open goals must be finished or closed: a marker by a login that is no longer listed is not read, and its in-flight work no longer holds its targets.
 
+For `dispatch` and `track`, `CROSS_REPO_DISPATCH_TARGET_TOKENS` must hold a token for every eligible owner. Otherwise the run exits 1 with `cross-repo-dispatch: CROSS_REPO_DISPATCH_TARGET_TOKENS has no token for <owner>` and no request.
+
 The gate reads the `has_fro_bot_workflow` flag of a repository list row; for a control plane that sets another target workflow, the flag means "has the workflow this control plane dispatches".
 
-The two workflows of this repository pass them as literals, and `scripts/cross-repo-dispatch-workflow.test.ts` checks that they agree with each other and with the rollout tracker's `TRACKER_POLICY`.
+The two workflows of this repository pass them as literals (`cross-repo-dispatch.yaml` as inputs of [the action](#the-action), `fro-bot.yaml` as environment), and `scripts/cross-repo-dispatch-workflow.test.ts` checks that they agree with each other and with the rollout tracker's `TRACKER_POLICY`.
 
 ## The coordination contract
 
@@ -186,6 +203,7 @@ C4Component
 - `packages/dispatch/src/cross-repo-dispatch.test.ts` pins the pure modules and the executors against injected clients.
 - `packages/dispatch/src/dispatch-policy.test.ts` pins the settings and that each is required. `packages/dispatch/fixtures/fro-bot-policy.ts` holds the values the other tests pass.
 - `packages/dispatch/src/dispatch-cli.test.ts`, `dispatch-renovate-cli.test.ts` and `dispatch-report-cli.test.ts` pin the three CLI configs and their argv rules. `dispatch-report.test.ts` pins the report against injected clients: a newer invalid marker falls back to the older valid one (`selectStateMarker`), a receipt with a numeric `pr` leaves the item unsettled (`settleItem`), the closed-goal window and the cap.
+- `scripts/program-steps-action.test.ts` pins the action's inputs and `run:` text. `scripts/program-steps-foreign-caller.test.ts` runs that text with the real Bun in another repository's workspace.
 - `scripts/dispatch-flows.test.ts` runs the real `scripts/<name>.ts` shims in a child process against a fake GitHub API: the result-file keys the workflow reads, the per-owner token on each lookup, the mode errors, the Renovate usage errors and the `dispatch-report` output.
 
 ## Adding a module
@@ -195,4 +213,4 @@ C4Component
 3. Keep the import direction: `dispatch-model` imports nothing from the package, and nothing imports `dispatch-cli`. A new `cross-repo-dispatch` module goes in the seam that owns its responsibility; keep every module under 2,000 lines.
 4. List the module in `stryker.config.json` `mutate` (and its test in `testFiles`), or in `mutation-guards.json` `not-mutated` with a reason. `packages/ci-checks/src/mutation-guards-config.test.ts` fails an unlisted module. A `mutate` entry also joins exactly one list under `shards` in `mutation-guards.json`; the same test fails an entry in no list or in two.
 5. Update the diagram above and the package graph in the root `README.md`.
-6. A new CLI gets a `*-cli.ts` module (the only kind that may import `@fro-bot/core/cli`), a six-line `scripts/<name>.ts` entrypoint, and a case in `scripts/dispatch-flows.test.ts`.
+6. A new CLI gets a `*-cli.ts` module (the only kind that may import `@fro-bot/core/cli`), a `scripts/<name>.ts` entrypoint, and a case in `scripts/dispatch-flows.test.ts`.

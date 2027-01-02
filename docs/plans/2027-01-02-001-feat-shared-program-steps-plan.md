@@ -332,7 +332,7 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 
 **Verification:** `dispatch-model.ts`, `dispatch-plan.ts`, `dispatch-run.ts`, `dispatch-marker.ts`, `dispatch-receipts.ts` and `dispatch-report.ts` hold no owner or login literal; the tracker tests pass with the policy passed in.
 
-- [ ] **Unit 2: The action, and this repository's workflow uses it**
+- [x] **Unit 2: The action, and this repository's workflow uses it**
 
 **Goal:** The dispatcher's modes run as a composite action from any caller's workspace. `cross-repo-dispatch.yaml` runs them through the action, one run at a time, with no waiting run dropped.
 
@@ -441,7 +441,7 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 - Every repository the operator names gets a checklist line, in the `- [ ] owner/repo: prompt` form the parser reads. The seeder's comment also says which lines the gate will refuse and why. A refused part stays a part: dispatch refuses it, and it keeps the goal open until it is waived.
 - The task text of each line carries the standard word for word and says to answer "not needed" when it is already met.
 - Adding the label again before approval seeds again, and the latest checklist wins as today. A refusal posted after an earlier checklist withdraws it: the checklist reader in `dispatch-run.ts` treats the refusal comment as a rejected checklist, so an approval dispatches nothing until a later seed succeeds. After a state marker exists, the mode posts one note that the scope is fixed and changes nothing.
-- The mode never dispatches and never touches a label.
+- The mode never dispatches and never touches a label. It needs no target token: the check that every eligible owner has one applies to `dispatch` and `track` only, and the action's `target-tokens` input becomes optional.
 - A code-seeded checklist and an agent-written one go through the same parser, approval fingerprint and dispatch flow. One contract test covers both.
 
 **Patterns to follow:** the brief loading and identity checks in `dispatch-github.ts` and `dispatch-plan.ts`; the once-only comment marker the tracker uses for revisions in `rollout-tracker-goals.ts`.
@@ -537,7 +537,7 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 - The `record` job runs whenever tracking listed a task, also when a leg failed. It runs no agent. Its steps are in a fixed order: download, validate, mint, record.
 - Validation takes the goal, part, repository, send count, attempt and commit from the tracking job's list and the artifact's name, never from the verdict's content. A verdict that names another request is rejected.
 - Validation bounds the number of artifacts, their size and the verdict's size, reads them outside the workspace, and rejects any entry that is not the one expected regular file.
-- The recording job reads nothing from the target repository. The judge's paths and quotes stay in the artifact and the run log.
+- The recording job reads nothing from the target repository and gets no target token, so its mode does not go through the target-token check. The judge's paths and quotes stay in the artifact and the run log.
 - A missing, malformed or oversized verdict is recorded as could not check with a reason code. When the `record` job itself fails, nothing is recorded, and the next pass lists the part again as its next attempt.
 - Only the answer, the commit, the time, the run and a reason code go into the marker, so the status can link to the judge's run.
 

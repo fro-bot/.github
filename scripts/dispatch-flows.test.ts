@@ -35,7 +35,7 @@ const PINNED_FILL = 7
 const PINNED_NOW = 1_795_000_000_000
 const pinNoncePreload = join(repoRoot, 'packages', 'dispatch', 'fixtures', 'pin-random-bytes-preload.mjs')
 
-/** The keys `cross-repo-dispatch.yaml` reads from the result file (`:143-150` and `:290-297`). */
+/** The keys the summary steps of `cross-repo-dispatch.yaml` read from the result file. */
 const WORKFLOW_DISPATCH_KEYS = [
   'refused',
   'dispatched',

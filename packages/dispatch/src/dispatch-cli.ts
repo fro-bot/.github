@@ -77,8 +77,20 @@ function parseRepository(raw: string | undefined): RepoRepository {
   return {owner, repo}
 }
 
-async function targetClientResolverFromEnv(env: Env): Promise<TargetClientResolver> {
+/**
+ * The owner→token map in `env`. Throws unless every eligible owner has a token: a caller that passes fewer is
+ * misconfigured, and `track` would block that owner's items.
+ */
+function readTargetTokens(env: Env, eligibleOwners: ReadonlySet<string>): Record<string, string> {
   const tokens = parseTargetTokens(env[TARGET_TOKENS_ENV_VAR])
+  const owners = new Set(Object.keys(tokens))
+  for (const owner of eligibleOwners) {
+    if (!owners.has(owner)) throw new Error(`cross-repo-dispatch: ${TARGET_TOKENS_ENV_VAR} has no token for ${owner}`)
+  }
+  return tokens
+}
+
+async function buildTargetClientResolver(tokens: Record<string, string>): Promise<TargetClientResolver> {
   const clientsByOwner = await buildTargetClients(tokens)
   return createTargetClientResolver(clientsByOwner)
 }
@@ -101,9 +113,10 @@ export async function runDispatchCli(
   const event = JSON.parse(await readFile(eventPath, 'utf8')) as LabeledEventPayload
   const repo = parseRepository(env.GITHUB_REPOSITORY)
   const policy = readDispatchPolicy(env)
+  const targetTokens = readTargetTokens(env, policy.eligibleOwners)
   const octokit = await (createOctokit ?? (async () => createOctokitFromEnv(env)))()
   const {targetClientFor, hasTargetToken} = await (
-    createTargetClientResolverFn ?? (async () => targetClientResolverFromEnv(env))
+    createTargetClientResolverFn ?? (async () => buildTargetClientResolver(targetTokens))
   )()
 
   const {counts} = await runDispatch({
@@ -137,9 +150,10 @@ export async function runTrackCli(
   const resultPath = env.CROSS_REPO_DISPATCH_RESULT_PATH
   const repo = parseRepository(env.GITHUB_REPOSITORY)
   const policy = readDispatchPolicy(env)
+  const targetTokens = readTargetTokens(env, policy.eligibleOwners)
   const octokit = await (createOctokit ?? (async () => createOctokitFromEnv(env)))()
   const {targetClientFor, hasTargetToken} = await (
-    createTargetClientResolverFn ?? (async () => targetClientResolverFromEnv(env))
+    createTargetClientResolverFn ?? (async () => buildTargetClientResolver(targetTokens))
   )()
 
   const {counts} = await runTrack({
