@@ -7,10 +7,10 @@
  * Regexes and other values whose mutants matter are built inside the functions that use them.
  */
 
+import type {TrackPolicy} from '@fro-bot/dispatch/dispatch-policy'
 import {execFileSync} from 'node:child_process'
 import {selectStateMarker} from '@fro-bot/dispatch/dispatch-marker'
 import {
-  FROBOT_COMMENT_AUTHORS,
   MAX_ITEMS_PER_GOAL,
   MAX_PROMPT_LENGTH,
   RECEIPT_SLA_MS,
@@ -21,6 +21,21 @@ import {resolveReceipts, settleItem} from '@fro-bot/dispatch/dispatch-receipts'
 import {isOperatorComment, type CommentLike, type ConfirmedRepo, type ProgramEntry} from './program-trackers.ts'
 
 type Env = Readonly<Record<string, string | undefined>>
+
+/** The agent's user account: the one actor whose answer label counts. */
+const AGENT_USER = 'fro-bot'
+
+/**
+ * This repository's dispatch values. The tracker is code for `fro-bot/.github` only, so they are defined here once and
+ * match the settings its workflows pass. The authors are the two logins GitHub shows for the agent: `fro-bot` (a token
+ * of the user) and `fro-bot[bot]` (an App installation token), kept symmetric with `frobotAuthors()` in
+ * `packages/core/src/wiki-authority.ts`.
+ */
+export const TRACKER_POLICY: TrackPolicy = {
+  eligibleOwners: new Set([AGENT_USER, 'marcusrbrown']),
+  stateAuthors: new Set([AGENT_USER, `${AGENT_USER}[bot]`]),
+  receiptAuthors: new Set([AGENT_USER, `${AGENT_USER}[bot]`]),
+}
 
 /** One batch of repos that gets one goal issue, from the preflight to the agent: every text is already written. */
 export interface GoalBatch {
@@ -266,7 +281,7 @@ interface Candidate {
   readonly commentId?: number
 }
 
-const isFroBot = (author: string): boolean => FROBOT_COMMENT_AUTHORS.has(author)
+const isFroBot = (author: string): boolean => TRACKER_POLICY.stateAuthors.has(author)
 
 /** The oldest open or closed goal of Fro Bot's that carries the batch's exact marker line. */
 function findGoal(goals: readonly GoalIssue[], marker: string): GoalIssue | undefined {
@@ -695,7 +710,8 @@ function attemptEndedAt(item: DispatchItem, comments: readonly GoalComment[]): n
   if (!answerable) return undefined
   let terminal: ResultStatus | undefined
   const receipt = comments.find(comment => {
-    terminal = resolveReceipts([item], [{author: {login: comment.author}, body: comment.body}]).get(item.id)?.terminal
+    const alone = [{author: {login: comment.author}, body: comment.body}]
+    terminal = resolveReceipts([item], alone, TRACKER_POLICY.receiptAuthors).get(item.id)?.terminal
     return terminal !== undefined
   })
   if (receipt !== undefined) return terminal === 'declined' || terminal === 'countered' ? receipt.at : undefined
@@ -857,6 +873,7 @@ function withReceipt(item: DispatchItem, comments: readonly GoalComment[], now: 
     item,
     comments.map(comment => ({author: {login: comment.author}, body: comment.body})),
     now,
+    TRACKER_POLICY.receiptAuthors,
   )
 }
 
@@ -904,7 +921,10 @@ function findItem(
       unreadable = true
       continue
     }
-    const marker = selectStateMarker(comments.map(comment => ({author: {login: comment.author}, body: comment.body})))
+    const marker = selectStateMarker(
+      comments.map(comment => ({author: {login: comment.author}, body: comment.body})),
+      TRACKER_POLICY.stateAuthors,
+    )
     const recorded = marker?.state.items.find(
       candidate =>
         `${candidate.target.owner}/${candidate.target.name}`.toLowerCase() === repo.nameWithOwner.toLowerCase(),
@@ -1004,7 +1024,7 @@ function partStatus(
   }
   const item = found?.item
   const accept = activity.labeled
-    .filter(event => event.label === 'part-accepted' && event.actor === 'fro-bot' && event.at > anchorAt)
+    .filter(event => event.label === 'part-accepted' && event.actor === AGENT_USER && event.at > anchorAt)
     .toSorted((left, right) => left.at - right.at)[0]
   const answered = (state: PartState, stalled: PartStatus['stalled'] = null, ageDays: number | null = null) => ({
     status: make({

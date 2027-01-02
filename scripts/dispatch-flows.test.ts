@@ -23,6 +23,7 @@ import {
 import {createFakeGithub, route, type FakeGithub, type FakeRoute} from '@fro-bot/test-kit/fake-github'
 import {spawnEntrypoint, type SpawnEntrypointResult} from '@fro-bot/test-kit/spawn-entrypoint'
 import {afterAll, afterEach, beforeAll, describe, expect, it} from 'vitest'
+import {FRO_BOT_POLICY_ENV} from '../packages/dispatch/fixtures/fro-bot-policy.ts'
 
 const repoRoot = resolve(import.meta.dirname, '..')
 const CONTROL = '/repos/fro-bot/.github'
@@ -206,6 +207,7 @@ function expectResult(
 
 function crossRepoEnv(directory: string, extra: Readonly<Record<string, string | undefined>> = {}) {
   return {
+    ...FRO_BOT_POLICY_ENV,
     GITHUB_REPOSITORY: 'fro-bot/.github',
     GITHUB_TOKEN: 'tok-control',
     GITHUB_EVENT_PATH: join(directory, 'event.json'),
@@ -1406,7 +1408,7 @@ repos:
 describe('dispatch-report (bun, the trace audit step of fro-bot.yaml)', () => {
   const NONCE = 'r'.repeat(43)
   const CORRELATION = 'd1'.repeat(10)
-  const env = {GITHUB_TOKEN: 'tok-report', GITHUB_REPOSITORY: 'fro-bot/.github'}
+  const env = {...FRO_BOT_POLICY_ENV, GITHUB_TOKEN: 'tok-report', GITHUB_REPOSITORY: 'fro-bot/.github'}
 
   function goalItem(overrides: Record<string, unknown> = {}) {
     return {
@@ -1502,7 +1504,9 @@ describe('dispatch-report (bun, the trace audit step of fro-bot.yaml)', () => {
   })
 
   it('writes a failed report and reads nothing when the token is missing', async () => {
-    const result = await run('dispatch-report', [], [], {env: {GITHUB_REPOSITORY: 'fro-bot/.github'}})
+    const result = await run('dispatch-report', [], [], {
+      env: {...FRO_BOT_POLICY_ENV, GITHUB_REPOSITORY: 'fro-bot/.github'},
+    })
 
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toBe('dispatch-report: failed, 0 rows\n')
@@ -1516,6 +1520,230 @@ describe('dispatch-report (bun, the trace audit step of fro-bot.yaml)', () => {
     expect(result.stdout).toBe('')
     expect(result.githubOutput).toBe('')
     expect(requests()).toStrictEqual([])
+  })
+})
+
+describe('a missing or empty policy setting (bun: every entry point)', () => {
+  const entryPoints = [
+    {entry: 'cross-repo-dispatch dispatch', script: 'cross-repo-dispatch', argv: ['dispatch']},
+    {entry: 'cross-repo-dispatch track', script: 'cross-repo-dispatch', argv: ['track']},
+    {entry: 'dispatch-report', script: 'dispatch-report', argv: []},
+  ]
+  const cases = entryPoints.flatMap(entryPoint =>
+    Object.keys(FRO_BOT_POLICY_ENV).flatMap(name => [
+      {...entryPoint, name, label: 'missing', value: undefined},
+      {...entryPoint, name, label: 'empty', value: ''},
+    ]),
+  )
+
+  it.each(cases)('$entry exits 1 on a $label $name with no request', async ({script, argv, name, value}) => {
+    const cwd = checkout({'event.json': JSON.stringify(EVENT), 'metadata/repos.yaml': REPOS_YAML})
+
+    const result = await run(script, argv, [goalIssues(50)], {cwd, env: crossRepoEnv(cwd, {[name]: value})})
+
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toBe(`cross-repo-dispatch: ${name} is required\n`)
+    expect(result.stdout).toBe('')
+    expect(result.githubOutput).toBe('')
+    expect(requests()).toStrictEqual([])
+    expect(existsSync(join(cwd, 'result.json'))).toBe(false)
+  })
+})
+
+describe('another control plane (bun: its own policy and repository list)', () => {
+  const BFRA = '/repos/bfra-me/.github'
+  const PROMPT = 'Update the agent docs'
+  const RAW_NONCE = Buffer.alloc(32, PINNED_FILL).toString('base64url')
+  const LIST_PATH = 'lists/repositories.yaml'
+  const row = (owner: string, name: string) => `  - owner: ${owner}
+    name: ${name}
+    added: 2026-06-15
+    onboarding_status: onboarded
+    last_survey_at: null
+    last_survey_status: null
+    has_fro_bot_workflow: true
+    has_renovate: false
+    discovery_channel: owned
+    next_survey_eligible_at: null
+    private: false
+    node_id: R_kgDO${owner}${name}
+`
+  // `fro-bot/agent` is listed, and its owner is not eligible here. `bfra-me/unlisted` is not listed.
+  const LIST = `version: 1\nrepos:\n${row('bfra-me', 'works')}${row('fro-bot', 'agent')}`
+  const policy = {
+    CROSS_REPO_DISPATCH_ELIGIBLE_OWNERS: 'bfra-me',
+    CROSS_REPO_DISPATCH_APPROVER: 'other-approver',
+    CROSS_REPO_DISPATCH_STATE_AUTHORS: 'bfra-app[bot]',
+    CROSS_REPO_DISPATCH_RECEIPT_AUTHORS: 'fro-bot',
+    CROSS_REPO_DISPATCH_TARGET_WORKFLOW: 'agent.yaml',
+    CROSS_REPO_DISPATCH_TARGET_REF: 'trunk',
+    CROSS_REPO_DISPATCH_REPOSITORY_LIST_PATH: LIST_PATH,
+  }
+
+  it('dispatches only the listed repository of its own owner, and records why it refused the others', async () => {
+    const event = {...EVENT, sender: {login: 'other-approver'}}
+    const cwd = checkout({'event.json': JSON.stringify(event), [LIST_PATH]: LIST})
+    const checklist = decomposition(
+      `- [ ] bfra-me/works: ${PROMPT}`,
+      `- [ ] fro-bot/agent: ${PROMPT}`,
+      `- [ ] bfra-me/unlisted: ${PROMPT}`,
+    )
+    const [listed, otherOwner, unlisted] = parseDecomposition(checklist).items
+    if (listed === undefined || otherOwner === undefined || unlisted === undefined) {
+      throw new TypeError('the fixture checklist did not parse')
+    }
+    const refused = (item: typeof listed) => ({
+      ...item,
+      status: 'blocked' as const,
+      refusalReason: 'blocked-ineligible' as const,
+    })
+    const seed = {goal: 'issue-50', items: [listed, otherOwner, unlisted], markerHash: ''}
+    const approved = {
+      ...seed,
+      items: [listed, refused(otherOwner), refused(unlisted)],
+      approvalFingerprint: computeApprovalFingerprint(seed.items),
+    }
+    const intent = {
+      ...approved,
+      items: [
+        {
+          ...listed,
+          status: 'intent' as const,
+          correlationId: computeCorrelationId('issue-50', listed.id, RAW_NONCE),
+          nonceHash: hashNonce(RAW_NONCE),
+          intentAt: PINNED_NOW,
+        },
+        refused(otherOwner),
+        refused(unlisted),
+      ],
+    }
+    const app = 'bfra-app[bot]'
+    const planner = comment(1, checklist, app)
+    const marker = (state: Parameters<typeof buildMarkerComment>[0]) => comment(2, buildMarkerComment(state), app)
+
+    // Reads: the initial list; the seed write; the approval write; then the item's re-read, intent and confirm writes.
+    const result = await run(
+      'cross-repo-dispatch',
+      ['dispatch'],
+      [
+        route('GET', `${BFRA}/issues`, {q: 'labels=cross-repo-goal', b: [{number: 50}]}),
+        route('GET', `${BFRA}/issues/50/comments`, {
+          seq: [
+            [planner],
+            [planner],
+            [planner, marker(seed)],
+            [planner, marker(approved)],
+            [planner, marker(approved)],
+            [planner, marker(intent)],
+          ].map(b => ({b})),
+        }),
+        route('POST', `${BFRA}/issues/50/comments`, {s: 201, b: {id: 2}}),
+        route('PATCH', `${BFRA}/issues/comments/2`, {b: {}}),
+        route('POST', '/repos/bfra-me/works/actions/workflows/agent.yaml/dispatches', {s: 204}),
+      ],
+      {
+        cwd,
+        pinNonce: true,
+        env: crossRepoEnv(cwd, {
+          ...policy,
+          GITHUB_REPOSITORY: 'bfra-me/.github',
+          CROSS_REPO_DISPATCH_TARGET_TOKENS: JSON.stringify({'bfra-me': 'tok-bfra', 'fro-bot': 'tok-fro-bot'}),
+        }),
+      },
+    )
+
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    expect(expectResult(result, join(cwd, 'result.json'), DISPATCH_COUNT_KEYS)).toMatchObject({
+      dispatched: 1,
+      blocked: 2,
+      casDeferred: 0,
+    })
+    const dispatches = requests().filter(line => line.includes('/dispatches'))
+    expect(dispatches).toHaveLength(1)
+    expect(dispatches[0]).toMatch(
+      /^POST \/repos\/bfra-me\/works\/actions\/workflows\/agent\.yaml\/dispatches auth=tok-bfra /u,
+    )
+    expect(dispatchBody(dispatches[0] as string).ref).toBe('trunk')
+    const confirm = requestsTo(`PATCH ${BFRA}/issues/comments/2`).at(-1) as string
+    expect(
+      writtenState(confirm).marker.state.items.map(item => [item.target.name, item.status, item.refusalReason]),
+    ).toStrictEqual([
+      ['works', 'dispatched', undefined],
+      ['agent', 'blocked', 'blocked-ineligible'],
+      ['unlisted', 'blocked', 'blocked-ineligible'],
+    ])
+    expect(unhandledMutations()).toStrictEqual([])
+  })
+
+  /** Track one goal whose `bfra-me/works` item is `dispatched`, with the App's state marker and a receipt by `receiptAuthor`. */
+  async function track(receiptAuthor: string) {
+    const [listed] = parseDecomposition(decomposition(`- [ ] bfra-me/works: ${PROMPT}`)).items
+    if (listed === undefined) throw new TypeError('the fixture checklist did not parse')
+    const correlationId = computeCorrelationId('issue-50', listed.id, RAW_NONCE)
+    const dispatched = {
+      ...listed,
+      status: 'dispatched' as const,
+      correlationId,
+      nonceHash: hashNonce(RAW_NONCE),
+      epoch: Date.now() - HOUR,
+    }
+    const marker = buildMarkerComment({goal: 'issue-50', items: [dispatched], markerHash: ''})
+    const receipt = buildResultMarker({
+      correlationId,
+      nonce: RAW_NONCE,
+      status: 'success',
+      summary: 'Done.',
+      pr: 'https://github.com/bfra-me/works/pull/1',
+    })
+    const cwd = checkout({[LIST_PATH]: LIST})
+    const result = await run(
+      'cross-repo-dispatch',
+      ['track'],
+      [
+        route('GET', `${BFRA}/issues`, {q: 'labels=cross-repo-goal', b: [{number: 50}]}),
+        route('GET', `${BFRA}/issues/50/comments`, {
+          b: [comment(5, marker, 'bfra-app[bot]'), comment(6, receipt, receiptAuthor)],
+        }),
+        route('PATCH', `${BFRA}/issues/comments/5`, {b: {}}),
+        route('POST', `${BFRA}/issues/50/comments`, {s: 201, b: {id: 900}}),
+        route('PATCH', `${BFRA}/issues/50`, {b: {}}),
+      ],
+      {
+        cwd,
+        env: crossRepoEnv(cwd, {
+          ...policy,
+          GITHUB_REPOSITORY: 'bfra-me/.github',
+          GITHUB_EVENT_PATH: undefined,
+          CROSS_REPO_DISPATCH_TARGET_TOKENS: JSON.stringify({'bfra-me': 'tok-bfra'}),
+        }),
+      },
+    )
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    return expectResult(result, join(cwd, 'result.json'), TRACK_COUNT_KEYS)
+  }
+
+  it('tracks its own goal: a receipt by its receipt author completes the item in the marker its state author wrote', async () => {
+    const counts = await track('fro-bot')
+
+    expect(counts).toMatchObject({goalsProcessed: 1, itemsCompleted: 1, goalsClosed: 1, casDeferred: 0})
+    const patches = requestsTo(`PATCH ${BFRA}/issues/comments/5`)
+    expect(patches).toHaveLength(1)
+    expect(
+      writtenState(patches[0] as string).marker.state.items.map(item => [item.target.name, item.status]),
+    ).toStrictEqual([['works', 'completed']])
+    expect(requestsTo(`POST ${BFRA}/issues/50/comments`)[0]).toContain('Goal complete. completed=1 failed=0 blocked=0')
+    expect(requestsTo(`PATCH ${BFRA}/issues/50 `)[0]).toContain('"state":"closed"')
+    expect(unhandledMutations()).toStrictEqual([])
+  })
+
+  it('leaves the item dispatched when the same receipt is written by a login that is only a state author', async () => {
+    const counts = await track('bfra-app[bot]')
+
+    // The goal was read and its item is still in flight; nothing is written back.
+    expect(counts).toMatchObject({goalsProcessed: 1, itemsStillOpen: 1, itemsCompleted: 0, itemsBlocked: 0})
+    expect(requests().filter(line => !line.startsWith('GET '))).toStrictEqual([])
   })
 })
 

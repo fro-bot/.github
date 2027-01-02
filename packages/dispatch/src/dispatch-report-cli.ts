@@ -1,6 +1,6 @@
 /**
- * The `scripts/dispatch-report.ts` entrypoint on the goke runner. It takes no argument: it reads this repository's
- * goal issues with `GITHUB_TOKEN`, writes the report as the `rows` output of `$GITHUB_OUTPUT` and prints one status
+ * The `scripts/dispatch-report.ts` entrypoint on the goke runner. It takes no argument: it reads the policy settings
+ * and this repository's goal issues with `GITHUB_TOKEN`, writes the report as the `rows` output of `$GITHUB_OUTPUT` and prints one status
  * line, so it is read-only. Any argv, `--help` included, is a usage error and reads nothing.
  */
 

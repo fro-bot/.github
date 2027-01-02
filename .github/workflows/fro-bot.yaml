@@ -2162,6 +2162,13 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          CROSS_REPO_DISPATCH_ELIGIBLE_OWNERS: fro-bot,marcusrbrown
+          CROSS_REPO_DISPATCH_APPROVER: marcusrbrown
+          CROSS_REPO_DISPATCH_STATE_AUTHORS: fro-bot,fro-bot[bot]
+          CROSS_REPO_DISPATCH_RECEIPT_AUTHORS: fro-bot,fro-bot[bot]
+          CROSS_REPO_DISPATCH_TARGET_WORKFLOW: fro-bot.yaml
+          CROSS_REPO_DISPATCH_TARGET_REF: main
+          CROSS_REPO_DISPATCH_REPOSITORY_LIST_PATH: metadata/repos.yaml
         run: bun scripts/dispatch-report.ts
 
       - name: Resolve the agent model

@@ -28,6 +28,7 @@ import {
   planGoals,
   revisionComment,
   revisionMarker,
+  TRACKER_POLICY,
   type GoalBatch,
   type GoalComment,
   type GoalIssue,
@@ -2559,8 +2560,13 @@ describe('a revised ask after a decline or a missing receipt', () => {
             },
           },
         } as unknown as CrossRepoDispatchOctokitClient
-        const marker = selectStateMarker(listed.map(comment => ({author: {login: comment.author}, body: comment.body})))
+        const marker = selectStateMarker(
+          listed.map(comment => ({author: {login: comment.author}, body: comment.body})),
+          TRACKER_POLICY.stateAuthors,
+        )
         await runTrack({
+          policy: TRACKER_POLICY,
+
           octokit,
           repo: {owner: 'fro-bot', repo: '.github'},
           loadOpenGoalIssues: async () => [{issueNumber: 50, marker: marker as NonNullable<typeof marker>}],
@@ -2570,6 +2576,7 @@ describe('a revised ask after a decline or a missing receipt', () => {
         })
         const written = selectStateMarker(
           comments.map(comment => ({author: {login: comment.author}, body: comment.body})),
+          TRACKER_POLICY.stateAuthors,
         )?.state as Omit<GoalState, 'markerHash'>
         const item = written.items[0]
         const trackState = item?.status === 'blocked' ? item.blockedReason : item?.status
@@ -2781,8 +2788,10 @@ describe('a revised ask after a decline or a missing receipt', () => {
         },
       } as unknown as CrossRepoDispatchOctokitClient
       const asComments = () => listed.map(comment => ({author: {login: comment.author}, body: comment.body}))
-      const marker = selectStateMarker(asComments())
+      const marker = selectStateMarker(asComments(), TRACKER_POLICY.stateAuthors)
       await runTrack({
+        policy: TRACKER_POLICY,
+
         octokit,
         repo: {owner: 'fro-bot', repo: '.github'},
         loadOpenGoalIssues: async () => [{issueNumber: 50, marker: marker as NonNullable<typeof marker>}],
@@ -2790,7 +2799,7 @@ describe('a revised ask after a decline or a missing receipt', () => {
         getRunConclusion: async () => undefined,
         now: () => now,
       })
-      const written = selectStateMarker(asComments())?.state.items[0]
+      const written = selectStateMarker(asComments(), TRACKER_POLICY.stateAuthors)?.state.items[0]
       const overdueAtNow = now - STUCK_EPOCH > 24 * 60 * 60 * 1000
       const recorded: ReaderState = {
         ...state,

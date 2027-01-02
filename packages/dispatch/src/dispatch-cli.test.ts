@@ -4,6 +4,7 @@ import {join} from 'node:path'
 import process from 'node:process'
 import {runCli} from '@fro-bot/core/cli'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {FRO_BOT_POLICY} from '../fixtures/fro-bot-policy.ts'
 import {crossRepoDispatchCli, loadRegistryFromDisk, main, runDispatchCli} from './dispatch-cli.ts'
 
 const MODE_ERROR = 'cross-repo-dispatch: expected argv[2] to be "dispatch" or "track"\n'
@@ -126,7 +127,7 @@ describe('main', () => {
 
 /** The message the loader throws, or `loaded` when it returns. */
 async function loadFailure(): Promise<string> {
-  return loadRegistryFromDisk().then(
+  return loadRegistryFromDisk(FRO_BOT_POLICY.repositoryListPath).then(
     () => 'loaded',
     (error: unknown) => (error instanceof Error ? error.message : 'not an Error'),
   )
@@ -167,7 +168,7 @@ describe('loadRegistryFromDisk', () => {
       `version: 1\nrepos:\n${entry('live-repo', 'onboarded')}${entry('retired-repo', 'archived')}`,
     )
 
-    const registry = await loadRegistryFromDisk()
+    const registry = await loadRegistryFromDisk(FRO_BOT_POLICY.repositoryListPath)
 
     expect(registry.map(row => [row.name, row.onboarding_status])).toEqual([
       ['live-repo', 'onboarded'],
@@ -181,7 +182,7 @@ describe('loadRegistryFromDisk', () => {
       `version: 1\nrepos:\n${entry('live-repo', 'onboarded')}${entry('retired-repo', 'archived')}`,
     )
 
-    const registry = await loadRegistryFromDisk()
+    const registry = await loadRegistryFromDisk(FRO_BOT_POLICY.repositoryListPath)
 
     expect(registry.map(row => [row.name, row.node_id])).toEqual([
       ['live-repo', 'R_kgDOlive-repo'],
@@ -209,6 +210,6 @@ describe('loadRegistryFromDisk', () => {
   it('returns no entries for a valid registry with zero rows', async () => {
     writeFileSync(join(directory, 'metadata/repos.yaml'), 'version: 1\nrepos: []\n')
 
-    expect(await loadRegistryFromDisk()).toEqual([])
+    expect(await loadRegistryFromDisk(FRO_BOT_POLICY.repositoryListPath)).toEqual([])
   })
 })

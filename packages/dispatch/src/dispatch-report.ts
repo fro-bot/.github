@@ -16,6 +16,7 @@ import {
   type ItemStatus,
   type TrackerComment,
 } from './dispatch-model.ts'
+import {readDispatchPolicy, type DispatchAuthors} from './dispatch-policy.ts'
 import {settleItem} from './dispatch-receipts.ts'
 
 /** Closed goals keep an item only this far back from `now`; the goals read are the open ones and those updated in it. */
@@ -121,13 +122,14 @@ function candidatesOf(
   goal: ReportGoalIssue,
   comments: readonly TrackerComment[],
   now: number,
+  authors: DispatchAuthors,
 ): Candidate[] {
-  const marker = selectStateMarker([...comments])
+  const marker = selectStateMarker([...comments], authors.stateAuthors)
   if (marker === null) return []
   const url = `https://github.com/${repo.owner}/${repo.repo}/issues/${goal.number}`
   const found: Candidate[] = []
   marker.state.items.forEach((item, order) => {
-    const settled = settleItem(item, [...comments], now)
+    const settled = settleItem(item, [...comments], now, authors.receiptAuthors)
     const row = rowOf(settled, url)
     if (row === undefined) return
     const at = row.epoch ?? row.intentAt
@@ -154,6 +156,7 @@ export async function buildDispatchReport(
   client: DispatchReportClient,
   repo: ReportRepository,
   now: number,
+  authors: DispatchAuthors,
 ): Promise<DispatchReport> {
   let listed: readonly ReportGoalIssue[]
   try {
@@ -170,7 +173,7 @@ export async function buildDispatchReport(
   let unreadGoals = 0
   for (const goal of listed) {
     try {
-      candidates.push(...candidatesOf(repo, goal, await client.listComments(goal.number), now))
+      candidates.push(...candidatesOf(repo, goal, await client.listComments(goal.number), now, authors))
     } catch {
       unreadGoals += 1
     }
@@ -335,13 +338,15 @@ async function defaultClient(token: string, repo: ReportRepository): Promise<Dis
 /**
  * Builds the report from this repository's goals, writes it as the `rows` output and prints one status line. The step
  * is fail-soft: a missing token or repository, or a read that fails, is a `failed` report, and the step still exits 0,
- * because the audit reports the status and carries on.
+ * because the audit reports the status and carries on. A missing or empty policy setting is the exception: it throws
+ * before any client exists.
  */
 export async function runDispatchReportCli(
   env: Readonly<Record<string, string | undefined>>,
   io: DispatchReportIo,
   deps: DispatchReportDeps = {},
 ): Promise<void> {
+  const policy = readDispatchPolicy(env)
   const now = (deps.now ?? Date.now)()
   const repo = parseRepository(env.GITHUB_REPOSITORY)
   const token = env.GITHUB_TOKEN
@@ -350,7 +355,7 @@ export async function runDispatchReportCli(
     if (repo === undefined || token === undefined || token === '') {
       report = failed(now)
     } else {
-      report = await buildDispatchReport(deps.client ?? (await defaultClient(token, repo)), repo, now)
+      report = await buildDispatchReport(deps.client ?? (await defaultClient(token, repo)), repo, now, policy)
     }
   } catch {
     report = failed(now)

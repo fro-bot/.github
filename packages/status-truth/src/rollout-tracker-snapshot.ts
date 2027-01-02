@@ -42,6 +42,7 @@ import {
   parseRevisionRequests,
   planAnswers,
   planGoals,
+  TRACKER_POLICY,
   type AnswerPlan,
   type GoalBatch,
   type PartStatus,
@@ -260,17 +261,6 @@ export interface TrackerComment {
  * Full marker: `<!-- gateway-rollout-tracker:{...} -->`
  */
 export const MARKER_PREFIX = 'gateway-rollout-tracker:'
-
-/**
- * Fro Bot identities permitted to author tracker marker comments.
- *
- * GitHub issues/PRs surface two distinct login values depending on how the bot
- * authenticated: `fro-bot` (PAT / classic token) and `fro-bot[bot]` (GitHub
- * App installation token). Both are legitimate and must be treated as equivalent.
- *
- * Kept symmetric with `frobotAuthors()` in `packages/core/src/wiki-authority.ts`.
- */
-export const FROBOT_COMMENT_AUTHORS: ReadonlySet<string> = new Set(['fro-bot', 'fro-bot[bot]'])
 
 /** How long a repository's agent has to answer a part, from the item's dispatch epoch: three days. */
 export const ANSWER_WINDOW_MS = 3 * 24 * 60 * 60 * 1000
@@ -510,7 +500,7 @@ function listMarkerComments(
 ): {index: number; comment: TrackerComment; marker: MarkerData}[] {
   const found: {index: number; comment: TrackerComment; marker: MarkerData}[] = []
   for (const [index, comment] of comments.entries()) {
-    if (!FROBOT_COMMENT_AUTHORS.has(comment.author.login)) continue
+    if (!TRACKER_POLICY.stateAuthors.has(comment.author.login)) continue
     const marker = extractPreviousMarker(comment.body)
     if (marker !== null) found.push({index, comment, marker})
   }
@@ -564,7 +554,7 @@ export function scanOperatorMentions(
   if (recordedIds.length > 0) {
     baseline = Math.max(...recordedIds)
   } else {
-    const lastBotIndex = comments.findLastIndex(comment => FROBOT_COMMENT_AUTHORS.has(comment.author.login))
+    const lastBotIndex = comments.findLastIndex(comment => TRACKER_POLICY.stateAuthors.has(comment.author.login))
     baseline = Math.max(
       0,
       ...comments
@@ -1004,7 +994,9 @@ function parseRegistry(text: string): Registry {
       private: row.private !== false,
       archived: row.onboarding_status === 'archived',
     })
-    if (row.onboarding_status === 'onboarded' && gateTarget(row) === 'ok') reachable.add(nameWithOwner.toLowerCase())
+    if (row.onboarding_status === 'onboarded' && gateTarget(row, TRACKER_POLICY.eligibleOwners) === 'ok') {
+      reachable.add(nameWithOwner.toLowerCase())
+    }
   }
   return {rows, reachable}
 }
@@ -1142,7 +1134,7 @@ function readPartIssueItems(
       const issue = readItemIssue(item.content_repo, item.content_number, fixture)
       if (
         !issue.pull_request &&
-        FROBOT_COMMENT_AUTHORS.has(issue.author) &&
+        TRACKER_POLICY.stateAuthors.has(issue.author) &&
         issue.body.includes(partIssueMarker(entry.key, repo.nodeId))
       ) {
         verified.push(item)
@@ -1206,7 +1198,9 @@ interface ItemIssueWithNumber extends ItemIssue {
 function findExistingPartIssue(repo: ConfirmedRepo, program: string, env: Env): number | null {
   const marker = partIssueMarker(program, repo.nodeId)
   const numbers = readCreatedIssues(repo.nameWithOwner, env)
-    .filter(issue => !issue.pull_request && FROBOT_COMMENT_AUTHORS.has(issue.author) && issue.body.includes(marker))
+    .filter(
+      issue => !issue.pull_request && TRACKER_POLICY.stateAuthors.has(issue.author) && issue.body.includes(marker),
+    )
     .map(issue => issue.number)
   return numbers.length === 0 ? null : Math.min(...numbers)
 }

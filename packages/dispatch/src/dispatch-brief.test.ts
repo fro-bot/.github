@@ -7,9 +7,10 @@ import type {
 } from './dispatch-model.ts'
 import {Buffer} from 'node:buffer'
 import {describe, expect, it, vi} from 'vitest'
+import {FRO_BOT_POLICY} from '../fixtures/fro-bot-policy.ts'
 import {loadBriefFile, loadLiveRepository} from './dispatch-github.ts'
 import {buildMarkerComment, extractMarker} from './dispatch-marker.ts'
-import {HELD_MESSAGE, isGoalStateBody, REQUIRED_APPROVER} from './dispatch-model.ts'
+import {HELD_MESSAGE, isGoalStateBody} from './dispatch-model.ts'
 import {checkBriefIdentity, parseBriefDomain, parseBriefReference} from './dispatch-plan.ts'
 import {parseDecomposition} from './dispatch-receipts.ts'
 import {runDispatch, runTrack} from './dispatch-run.ts'
@@ -92,8 +93,9 @@ async function dispatch(input: {
 }> {
   const dispatched: {owner: string; repo: string; prompt: string}[] = []
   const result = await runDispatch({
+    policy: FRO_BOT_POLICY,
     octokit: mockOctokit(input.comments),
-    event: {label: {name: 'dispatch-approved'}, sender: {login: REQUIRED_APPROVER}, issue: {number: 42}},
+    event: {label: {name: 'dispatch-approved'}, sender: {login: FRO_BOT_POLICY.approver}, issue: {number: 42}},
     repo: REPO,
     approveLabel: 'dispatch-approved',
     loadRegistry: async () => input.registry,
@@ -816,6 +818,7 @@ async function track(items: DispatchItem[]) {
   const marker = extractMarker(comments[0]?.body ?? '')
   if (marker === null) throw new TypeError('the fixture marker did not parse')
   return runTrack({
+    policy: FRO_BOT_POLICY,
     octokit: mockOctokit(comments),
     repo: REPO,
     loadOpenGoalIssues: async () => [{issueNumber: 42, marker: {...marker, hash: marker.hash}}],

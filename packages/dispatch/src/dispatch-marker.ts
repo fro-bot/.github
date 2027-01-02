@@ -2,7 +2,6 @@
 
 import {createHash} from 'node:crypto'
 import {
-  FROBOT_COMMENT_AUTHORS,
   isGoalStateBody,
   MARKER_PREFIX,
   type DispatchItem,
@@ -84,14 +83,13 @@ export function extractMarker(body: string): MarkerData | null {
 }
 
 /**
- * Author-filtered latest bot marker: rejects non-bot authors (including `marcusrbrown`).
- * Uses `findLast` semantics — the latest bot-authored marker comment body wins.
+ * Author-filtered latest state marker: a marker by a login outside `stateAuthors` is ignored.
+ * Uses `findLast` semantics: the latest state author's marker comment body wins.
  */
-export function selectStateMarker(comments: TrackerComment[]): MarkerData | null {
+export function selectStateMarker(comments: TrackerComment[], stateAuthors: ReadonlySet<string>): MarkerData | null {
   const body =
-    comments.findLast(
-      comment => FROBOT_COMMENT_AUTHORS.has(comment.author.login) && extractMarker(comment.body) !== null,
-    )?.body ?? ''
+    comments.findLast(comment => stateAuthors.has(comment.author.login) && extractMarker(comment.body) !== null)
+      ?.body ?? ''
   return extractMarker(body)
 }
 
