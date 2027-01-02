@@ -361,6 +361,12 @@ export function isGoalStateBody(value: unknown): value is Omit<GoalState, 'marke
 export interface CrossRepoDispatchOctokitClient {
   readonly rest: {
     readonly issues: {
+      /** The issue as it is now: a label is a name or an object that carries one. */
+      readonly get: (params: {
+        owner: string
+        repo: string
+        issue_number: number
+      }) => Promise<{data: {labels: readonly (string | {name?: string})[]}}>
       readonly listComments: (params: {
         owner: string
         repo: string

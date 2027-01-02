@@ -32,6 +32,8 @@ function fakeOctokit(comments: Comment[], actions: Record<string, unknown> = {})
   const octokit = {
     rest: {
       issues: {
+        // The live issue still carries the approval label.
+        get: async () => ({data: {labels: [{name: 'dispatch-approved'}]}}),
         listComments: async (params: {per_page?: number; page?: number}) => {
           const perPage = params.per_page ?? 30
           const page = params.page ?? 1

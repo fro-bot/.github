@@ -22,6 +22,7 @@ interface IssueCall {
 
 const recorded = vi.hoisted(() => ({
   constructed: [] as {auth?: string; request?: {timeout?: number}}[],
+  getIssue: [] as unknown[],
   listComments: [] as unknown[],
   listForRepo: [] as unknown[],
   removeLabel: [] as unknown[],
@@ -34,6 +35,11 @@ vi.mock('@octokit/rest', () => ({
       recorded.constructed.push(options)
       this.rest = {
         issues: {
+          // The live issue carries both approval labels the tests apply.
+          get: async (params: unknown) => {
+            recorded.getIssue.push(params)
+            return {data: {labels: [{name: 'supplied-label'}, {name: 'dispatch-approved'}]}}
+          },
           listComments: async (params: unknown) => {
             recorded.listComments.push(params)
             return {data: []}
@@ -93,6 +99,7 @@ beforeEach(() => {
   vi.stubEnv('GITHUB_EVENT_PATH', join(directory, 'ambient-event.json'))
   vi.stubEnv('CROSS_REPO_DISPATCH_RESULT_PATH', join(directory, 'ambient-result.json'))
   recorded.constructed.length = 0
+  recorded.getIssue.length = 0
   recorded.listComments.length = 0
   recorded.listForRepo.length = 0
   recorded.removeLabel.length = 0
@@ -119,8 +126,11 @@ describe('dispatch uses only the supplied env', () => {
     // The control client and one client per distinct target token, all from the supplied values.
     expect(recorded.constructed.map(options => options.auth)).toStrictEqual(['supplied-token', 'supplied-target'])
     // The supplied event (issue 7, an approver applying the supplied label) is read, so the run is not refused
-    // and it lists the comments of the supplied repository.
+    // and it reads the issue and lists the comments of the supplied repository.
     expect(recorded.removeLabel).toStrictEqual([])
+    expect(recorded.getIssue as IssueCall[]).toStrictEqual([
+      {owner: 'supplied-owner', repo: 'supplied-repo', issue_number: 7},
+    ])
     expect(recorded.listComments as IssueCall[]).toStrictEqual([
       {owner: 'supplied-owner', repo: 'supplied-repo', issue_number: 7, per_page: 100, page: 1},
     ])
@@ -235,6 +245,7 @@ describe('a missing or empty policy setting', () => {
       ['all-empty-token', '{"fro-bot":"","marcusrbrown":""}', 'fro-bot'],
       ['one-owner', '{"fro-bot":"supplied-target"}', 'marcusrbrown'],
       ['one-empty-token', '{"fro-bot":"","marcusrbrown":"supplied-target"}', 'fro-bot'],
+      ['one-blank-token', '{"fro-bot":"supplied-target","marcusrbrown":" "}', 'marcusrbrown'],
     ] as const
   ).map(([label, value, owner]) => ({name: TOKENS, label, value, problem: `has no token for ${owner}`}))
   const cases = [...policyRows, ...tokenRows].flatMap(row =>

@@ -1093,6 +1093,7 @@ function mockOctokit(
     update?: ReturnType<typeof vi.fn>
     listForRepo?: ReturnType<typeof vi.fn>
     getWorkflowRun?: ReturnType<typeof vi.fn>
+    getIssue?: ReturnType<typeof vi.fn>
   } = {},
 ): {octokit: CrossRepoDispatchOctokitClient; comments: MockComment[]} {
   const comments = overrides.comments ?? []
@@ -1118,6 +1119,11 @@ function mockOctokit(
   const octokit: CrossRepoDispatchOctokitClient = {
     rest: {
       issues: {
+        // The live issue still carries the approval label.
+        get: (overrides.getIssue ??
+          vi.fn(async () => ({
+            data: {labels: [{name: 'dispatch-approved'}]},
+          }))) as CrossRepoDispatchOctokitClient['rest']['issues']['get'],
         // Like GitHub: a page of `per_page` comments (30 when the caller asks for none), oldest first.
         listComments: async params => {
           const perPage = params.per_page ?? 30
@@ -1191,6 +1197,20 @@ function singleOwnerResolver(client: CrossRepoDispatchOctokitClient) {
     )
 }
 
+/** Records the name of every request `octokit` is asked to make from here on. */
+function recordRequests(octokit: CrossRepoDispatchOctokitClient): string[] {
+  const requested: string[] = []
+  for (const group of Object.values(octokit.rest) as Record<string, (params: unknown) => Promise<unknown>>[]) {
+    for (const [name, request] of Object.entries(group)) {
+      group[name] = async params => {
+        requested.push(name)
+        return request(params)
+      }
+    }
+  }
+  return requested
+}
+
 describe('runDispatch — actor gate', () => {
   it('refuses and removes the label when sender is not marcusrbrown, even if workflow gate bypassed', async () => {
     const removeLabel = vi.fn(async () => ({}))
@@ -1213,23 +1233,115 @@ describe('runDispatch — actor gate', () => {
 
     expect(result.counts.refused).toBe(1)
     expect(removeLabel).toHaveBeenCalledOnce()
+    expect(removeLabel).toHaveBeenCalledWith({
+      owner: REPO.owner,
+      repo: REPO.repo,
+      issue_number: 42,
+      name: 'dispatch-approved',
+    })
     expect(createWorkflowDispatch).not.toHaveBeenCalled()
   })
 
-  it('refuses when the label name does not match approveLabel', async () => {
-    const {octokit} = mockOctokit()
-    const result = await runDispatch({
+  it.each([FRO_BOT_POLICY.approver, 'some-attacker'])(
+    'makes no request for a label that is not the approval label, added by %s',
+    async login => {
+      const {octokit} = mockOctokit()
+      const requested = recordRequests(octokit)
+      const loadRegistry = vi.fn(async () => [])
+      const createWorkflowDispatch = vi.fn(async () => undefined)
+
+      const result = await runDispatch({
+        policy: FRO_BOT_POLICY,
+        octokit,
+        event: makeLabeledEvent({label: {name: 'wrong-label'}, sender: {login}}),
+        repo: REPO,
+        approveLabel: 'dispatch-approved',
+        loadRegistry,
+        loadOtherOpenGoalMarkers: async () => [],
+        createWorkflowDispatch,
+        nonceSource: () => 'nonce-1',
+      })
+
+      expect(result.counts).toMatchObject({refused: 1, dispatched: 0})
+      expect(requested).toStrictEqual([])
+      expect(loadRegistry).not.toHaveBeenCalled()
+      expect(createWorkflowDispatch).not.toHaveBeenCalled()
+    },
+  )
+})
+
+/** A goal with a checklist for one target and no state comment yet, run against a live issue that `getIssue` answers. */
+function dispatchAgainstLiveIssue(getIssue: ReturnType<typeof vi.fn>) {
+  const removeLabel = vi.fn(async () => ({}))
+  const createWorkflowDispatch = vi.fn(async () => undefined)
+  const checklist = makeDecompositionBody([{...TARGET_A, prompt: 'do the work'}])
+  const body = `<!-- fro-bot:cross-repo-items:start -->\n${checklist}\n<!-- fro-bot:cross-repo-items:end -->`
+  // Passed in, not pushed afterwards: the fake numbers the comments it creates after the ones it starts with.
+  const {octokit} = mockOctokit({getIssue, removeLabel, comments: [{id: 1, body, login: 'fro-bot'}]})
+  const requested = recordRequests(octokit)
+  const run = async () =>
+    runDispatch({
       policy: FRO_BOT_POLICY,
       octokit,
-      event: makeLabeledEvent({label: {name: 'wrong-label'}}),
+      event: makeLabeledEvent(),
       repo: REPO,
       approveLabel: 'dispatch-approved',
-      loadRegistry: async () => [],
+      loadRegistry: async () => [gateEntryFor(TARGET_A)],
       loadOtherOpenGoalMarkers: async () => [],
-      createWorkflowDispatch: async () => undefined,
+      createWorkflowDispatch,
       nonceSource: () => 'nonce-1',
     })
-    expect(result.counts.refused).toBe(1)
+  return {run, requested, removeLabel, createWorkflowDispatch}
+}
+
+describe('runDispatch — the approval label as the issue carries it when the run starts', () => {
+  const answering = (labels: (string | {name?: string})[]) => vi.fn(async () => ({data: {labels}}))
+
+  it.each([
+    ['no label', []],
+    ['other labels only', ['bug', {name: 'cross-repo-goal'}]],
+    ['a label that differs in case', [{name: 'Dispatch-Approved'}]],
+    ['a label object with no name', [{}]],
+  ])('dispatches nothing and writes nothing when the issue carries %s', async (_name, labels) => {
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+    const getIssue = answering(labels)
+    const {run, requested, removeLabel, createWorkflowDispatch} = dispatchAgainstLiveIssue(getIssue)
+
+    const result = await run()
+    const written = stderr.mock.calls.map(([chunk]) => String(chunk))
+    stderr.mockRestore()
+
+    expect(result.counts).toMatchObject({refused: 1, dispatched: 0})
+    expect(requested).toStrictEqual(['get'])
+    expect(getIssue).toHaveBeenCalledWith({owner: REPO.owner, repo: REPO.repo, issue_number: 42})
+    expect(removeLabel).not.toHaveBeenCalled()
+    expect(createWorkflowDispatch).not.toHaveBeenCalled()
+    expect(written).toStrictEqual([
+      'cross-repo-dispatch: the approval label was removed before this run started; nothing dispatched\n',
+    ])
+  })
+
+  it.each([
+    ['a name', ['dispatch-approved']],
+    ['an object with that name', [{name: 'bug'}, {name: 'dispatch-approved'}]],
+  ])('dispatches when the issue still carries the label as %s', async (_name, labels) => {
+    const {run, createWorkflowDispatch} = dispatchAgainstLiveIssue(answering(labels))
+
+    const result = await run()
+
+    expect(result.counts).toMatchObject({refused: 0, dispatched: 1})
+    expect(createWorkflowDispatch).toHaveBeenCalledOnce()
+  })
+
+  it('fails the run, with nothing written or dispatched, when the issue cannot be read', async () => {
+    const getIssue = vi.fn(async () => {
+      throw new Error('issue read failed')
+    })
+    const {run, requested, createWorkflowDispatch} = dispatchAgainstLiveIssue(getIssue)
+
+    await expect(run()).rejects.toThrow('issue read failed')
+    expect(requested).toStrictEqual(['get'])
+    expect(createWorkflowDispatch).not.toHaveBeenCalled()
   })
 })
 
@@ -4002,6 +4114,11 @@ describe('parseTargetTokens', () => {
 
   it('drops non-string or empty-string token values', () => {
     expect(parseTargetTokens('{"fro-bot":"","marcusrbrown":42,"good":"tok"}')).toEqual({good: 'tok'})
+  })
+
+  it('drops a blank token value, and stores any other value as given', () => {
+    expect(parseTargetTokens(String.raw`{"owner":" ","other":"\n\t "}`)).toStrictEqual({})
+    expect(parseTargetTokens('{"owner":" tok "}')).toStrictEqual({owner: ' tok '})
   })
 
   it('returns an empty map when every owner mint failed (both tokens empty)', () => {

@@ -31,6 +31,8 @@ function mockOctokit(comments: MockComment[]): CrossRepoDispatchOctokitClient {
   return {
     rest: {
       issues: {
+        // The live issue still carries the approval label.
+        get: async () => ({data: {labels: ['dispatch-approved']}}),
         listComments: async () => ({data: comments.map(c => ({id: c.id, body: c.body, user: {login: c.login}}))}),
         createComment: async params => {
           const comment = {id: nextId, body: params.body, login: 'fro-bot'}

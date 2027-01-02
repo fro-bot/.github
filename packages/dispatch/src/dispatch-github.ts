@@ -206,7 +206,7 @@ async function createOctokitForToken(token: string): Promise<CrossRepoDispatchOc
  * script — only already-minted per-owner tokens, one per eligible owner
  * (each owner is its own App installation; one token can't
  * span two). Malformed/absent input yields an empty map (fail-closed: every
- * target owner is then treated as missing a token).
+ * target owner is then treated as missing a token). A blank token is no token.
  */
 export function parseTargetTokens(raw: string | undefined): Record<string, string> {
   if (raw === undefined || raw === '') return {}
@@ -215,7 +215,7 @@ export function parseTargetTokens(raw: string | undefined): Record<string, strin
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
     const result: Record<string, string> = {}
     for (const [owner, token] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof token === 'string' && token !== '') result[owner] = token
+      if (typeof token === 'string' && token.trim() !== '') result[owner] = token
     }
     return result
   } catch {

@@ -274,7 +274,7 @@ function emptyDispatchCounts(): RunDispatchCounts {
 
 /**
  * Dispatch shell: executes an approved goal on the `issues.labeled` event.
- * Script-side actor gate, fingerprint CAS approval record, two-phase
+ * Script-side actor gate, a live read of the approval label, fingerprint CAS approval record, two-phase
  * (intent → confirm) sequential per-item dispatch. An item left at `intent`
  * (a crash, a refused dispatch) is not resumed: nothing flips it to `dispatched`
  * without an accepted dispatch, and it keeps holding its target until the operator
@@ -284,24 +284,42 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
   const counts = emptyDispatchCounts()
   const now = input.now ?? Date.now
 
-  // 1. Script-side actor gate, independent of the workflow gate.
-  if (input.event.sender.login !== input.policy.approver || input.event.label.name !== input.approveLabel) {
-    try {
-      await input.octokit.rest.issues.removeLabel({
-        owner: input.repo.owner,
-        repo: input.repo.repo,
-        issue_number: input.event.issue.number,
-        name: input.event.label.name,
-      })
-    } catch {
-      // Label removal is best-effort; the refusal is still counted.
-    }
+  const issueNumber = input.event.issue.number
+  const refuse = async (): Promise<RunDispatchResult> => {
     counts.refused = 1
     await writeResult(input.resultPath, {counts})
     return {counts}
   }
 
-  const issueNumber = input.event.issue.number
+  // 1. Script-side actor gate, independent of the workflow gate. Any other label is left as it is, with no request.
+  if (input.event.label.name !== input.approveLabel) return refuse()
+  if (input.event.sender.login !== input.policy.approver) {
+    try {
+      await input.octokit.rest.issues.removeLabel({
+        owner: input.repo.owner,
+        repo: input.repo.repo,
+        issue_number: issueNumber,
+        name: input.approveLabel,
+      })
+    } catch {
+      // Label removal is best-effort; the refusal is still counted.
+    }
+    return refuse()
+  }
+
+  // The event is a snapshot: a run can wait in the queue, and the approval can be withdrawn while it does. A failed read
+  // throws, so nothing is dispatched on an approval that cannot be confirmed.
+  const {data: issue} = await input.octokit.rest.issues.get({
+    owner: input.repo.owner,
+    repo: input.repo.repo,
+    issue_number: issueNumber,
+  })
+  if (!issue.labels.some(label => (typeof label === 'string' ? label : label.name) === input.approveLabel)) {
+    process.stderr.write(
+      'cross-repo-dispatch: the approval label was removed before this run started; nothing dispatched\n',
+    )
+    return refuse()
+  }
 
   // 2. Read the issue's state marker.
   const listedComments = await listAllComments(input.octokit, input.repo, issueNumber)
