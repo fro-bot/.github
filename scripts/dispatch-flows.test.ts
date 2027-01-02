@@ -634,6 +634,20 @@ describe('cross-repo-dispatch and the registry (metadata/repos.yaml in the worki
     expect(existsSync(join(cwd, 'result.json'))).toBe(false)
   })
 
+  it('track with no open goals and the registry missing exits 1 before it lists any goal', async () => {
+    const cwd = checkout({})
+
+    const result = await run('cross-repo-dispatch', ['track'], [goalIssues()], {
+      cwd,
+      env: crossRepoEnv(cwd, {GITHUB_EVENT_PATH: undefined}),
+    })
+
+    expect(result.exitCode).toBe(1)
+    // No write, and no read either: a listing that came back empty must not get the chance to end the run early.
+    expect(requests()).toStrictEqual([])
+    expect(existsSync(join(cwd, 'result.json'))).toBe(false)
+  })
+
   const NO_AGENT_ROW = REPOS_YAML.replace('    name: agent\n', '    name: other\n')
 
   it('dispatch with a valid registry that has no row for the target blocks the item and dispatches nothing', async () => {
