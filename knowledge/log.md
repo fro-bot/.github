@@ -12662,3 +12662,21 @@ Sources: https://github.com/fro-bot/.github/actions/runs/53111695878, https://gi
 Persisted durable knowledge from the workflow_dispatch interaction on fro-bot/.github.
 
 Sources: https://github.com/fro-bot/.github@8c69301f7b1d1417015e9d693a37d4372abd7491
+
+## [2027-01-02 06:25] manual-edit | topic:github-actions-ci, topic:security-remediation-integration, repo:fro-bot/agent
+
+Added two findings and one dated follow-up from the daily Observe pass.
+
+- [[github-actions-ci]]: in an isolated agent run, `node` is the runner image's version, not the one `mise.toml` pins, so local test results come from a different major than CI's.
+- [[security-remediation-integration]]: an action's own advisory can be missing from the GitHub Advisory Database, and a Renovate rule that turns patch updates off hides the fix as well. The case is `github/codeql-action` below 4.39.7.
+- [[fro-bot--agent]]: two repositories and the v0.175.0 example workflow now cancel an outdated review on a new push. Bumped `updated`.
+
+The Node finding came from the remediation handoff. It was checked in this run's own shell and against `mise.toml` at `4ceb100`. The advisory was read from the `github/codeql-action` repository and queried in the global database. No repository was changed.
+
+Sources: https://github.com/fro-bot/.github/actions/runs/53257455048, https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x, https://github.com/fro-bot/.github/pull/4668
+
+## [2027-01-02 06:29] ingest | repo:fro-bot/.github
+
+Persisted durable knowledge from the schedule interaction on fro-bot/.github.
+
+Sources: https://github.com/fro-bot/.github@4a5632f812ccfef5db52d28861a79d008a7eb862

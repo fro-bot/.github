@@ -2,9 +2,12 @@
 type: repo
 title: fro-bot/agent
 created: 2026-05-07
-updated: 2027-01-01
+updated: 2027-01-02
 node_id: R_kgDOQyTMEw
 sources:
+  - url: https://github.com/fro-bot/.github/pull/4668
+    sha: cc687c4048796c65eb7ba9055a6b9aae9eb6de0f
+    accessed: 2027-01-02
   - url: https://github.com/fro-bot/agent
     sha: f49a72e96e1d891c61cecd02a768d626817a7831
     accessed: 2026-11-18
@@ -1097,6 +1100,14 @@ The failed run is the guard working. The push that moved the head also starts a 
 commit. In `fro-bot/.github`, [run 53198823521](https://github.com/fro-bot/.github/actions/runs/53198823521)
 was blocked this way on #4655, and [run 53200865393](https://github.com/fro-bot/.github/actions/runs/53200865393)
 then reviewed the new head and approved it. Look into it only when no run followed for the new head.
+
+_Update (2027-01-02):_ callers can now stop the outdated review instead of letting it run to the guard.
+`fro-bot/.github` ([#4668](https://github.com/fro-bot/.github/pull/4668)) and
+[[marcusrbrown--systematic]] ([#1907](https://github.com/marcusrbrown/systematic/pull/1907)) put pull
+request reviews in their own concurrency group and cancel on a new push, and the example workflow in
+[v0.175.0](https://github.com/fro-bot/agent/releases/tag/v0.175.0) does the same. In those repositories an
+outdated review normally shows as `cancelled`, not as a failed run. Callers without the change still
+fail with the message above.
 
 ## The Execution Budget Is Derived, Not Constant
 
