@@ -142,7 +142,7 @@
         "@fro-bot/core": "workspace:*",
         "@fro-bot/privacy": "workspace:*",
         "@fro.bot/wiki-write-core": "workspace:*",
-        "@goke/mcp": "0.1.2",
+        "@goke/mcp": "0.3.0",
         "@octokit/rest": "^22.0.1",
         "goke": "6.20.0",
         "yaml": "^2.6.0",
@@ -332,7 +332,7 @@
 
     "@fro.bot/wiki-write-core": ["@fro.bot/wiki-write-core@workspace:packages/wiki-write-core"],
 
-    "@goke/mcp": ["@goke/mcp@0.1.2", "", { "dependencies": { "@modelcontextprotocol/sdk": "^1.30.0", "js-yaml": "^4.1.1" }, "peerDependencies": { "goke": "*" } }, "sha512-zJMCGsIaMuHVTZ1L5yzsMP2bBrV+UbcvEquH1wY2nL5sBBpsFENFCjBzq2P7bs4TUt+HYPl2wSrwV2S3yyx5kg=="],
+    "@goke/mcp": ["@goke/mcp@0.3.0", "", { "dependencies": { "@modelcontextprotocol/sdk": "^1.30.0", "js-yaml": "^4.1.1" }, "peerDependencies": { "goke": "^6.19.0" } }, "sha512-Qs+xUFmQ/eQ0q++XkN77pDsQjuP0LYqRI1puVNK2Mgd4l8FIaNLHLyJmqGBTeMBkxv7lvqv4IiPdSRKrU41dsA=="],
 
     "@hono/node-server": ["@hono/node-server@2.1.6", "", { "peerDependencies": { "hono": "^4 || ^5.0.0-0" } }, "sha512-p/KH9MnfNcsm3sR6x4lNgm5j+QN4Et8srKredl9DZfXiyZ1UQ3aQ2YVpFLbqktYN5JI+DB+VZFKM2PqE5hLKjQ=="],
 
