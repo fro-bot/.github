@@ -1,8 +1,8 @@
 /**
  * Minimal GitHub Actions expression evaluator, just enough for the workflow `if:` predicates under test:
  * `||`, `&&`, `!`, `==`, `!=`, parentheses, string and integer literals, dotted property access (missing
- * paths are null; `.*.` maps a property over an array), and the endsWith/contains/fromJSON functions. `||`/`&&` return operand
- * values like Actions does; string comparison is case-insensitive.
+ * paths are null; `.*.` maps a property over an array), and the endsWith/contains/fromJSON/format functions.
+ * `||`/`&&` return operand values like Actions does; string comparison is case-insensitive.
  */
 const truthy = (value: unknown): boolean =>
   value !== null && value !== undefined && value !== '' && value !== false && value !== 0
@@ -19,6 +19,8 @@ function callFunction(name: string, args: unknown[]): unknown {
         : String(first).toLowerCase().includes(String(second).toLowerCase())
     case 'fromJSON':
       return JSON.parse(String(first)) as unknown
+    case 'format':
+      return String(first).replaceAll(/\{(\d+)\}/g, (_match, index) => String(args[Number(index) + 1] ?? ''))
     default:
       throw new Error(`unsupported function ${name}`)
   }

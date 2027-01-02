@@ -2409,11 +2409,15 @@ describe('fro-bot.yaml agent prompts leave knowledge/index.md to the trusted ing
 })
 
 describe('fro-bot.yaml concurrency group', () => {
-  const concurrency = froBotParsed.concurrency as {group?: string; 'cancel-in-progress'?: boolean} | undefined
+  const concurrency = froBotParsed.concurrency as
+    {group?: string; 'cancel-in-progress'?: string; queue?: string} | undefined
   const group = String(concurrency?.group)
-  const inner = /\$\{\{([\s\S]*)\}\}/.exec(group)?.[1] ?? ''
+  const innerOf = (value: unknown): string => /\$\{\{([\s\S]*)\}\}/.exec(String(value))?.[1]?.trim() ?? ''
   const groupFor = (context: unknown): string =>
-    `${group.slice(0, group.indexOf('$'))}${String(evaluateExpressionValue(inner, context))}`
+    `${group.slice(0, group.indexOf('$'))}${String(evaluateExpressionValue(innerOf(group), context))}`
+  const cancelFor = (context: unknown): unknown =>
+    evaluateExpressionValue(innerOf(concurrency?.['cancel-in-progress']), context)
+  const queueFor = (context: unknown): unknown => evaluateExpressionValue(innerOf(concurrency?.queue), context)
 
   it('declares a concurrency-key input for reusable callers, empty by default', () => {
     const inputs = (froBotParsed.on.workflow_call as {inputs?: Record<string, WorkflowInput>}).inputs ?? {}
@@ -2468,8 +2472,16 @@ describe('fro-bot.yaml concurrency group', () => {
       'fro-bot-7',
     ],
     [
-      'a pull request 12',
+      'a pull request 12, in its own review group',
       {github: {event_name: 'pull_request', run_id: 55, event: {pull_request: {number: 12}}}, inputs: {}},
+      'fro-review-12',
+    ],
+    [
+      'a review comment on pull request 12',
+      {
+        github: {event_name: 'pull_request_review_comment', run_id: 55, event: {pull_request: {number: 12}}},
+        inputs: {},
+      },
       'fro-bot-12',
     ],
     [
@@ -2482,15 +2494,78 @@ describe('fro-bot.yaml concurrency group', () => {
     expect(groupFor(context)).toBe(expected)
   })
 
-  it('never cancels a run in progress', () => {
-    expect(concurrency?.['cancel-in-progress']).toBe(false)
+  const push = (overrides: {action?: string; run_attempt?: string; inputs?: Record<string, string>} = {}) => ({
+    github: {
+      event_name: 'pull_request',
+      run_id: 55,
+      run_attempt: overrides.run_attempt ?? '1',
+      event: {action: overrides.action ?? 'synchronize', pull_request: {number: 12}},
+    },
+    inputs: overrides.inputs ?? {},
+  })
+  const onThread = (eventName: string, event: Record<string, unknown>) => ({
+    github: {event_name: eventName, run_id: 55, run_attempt: '1', event},
+    inputs: {},
   })
 
-  it('queues every waiting run of a group instead of replacing the waiting one', () => {
-    // `queue: max` is rejected with cancel-in-progress: true, so the literal false above is what allows it. An
-    // expression there could turn cancelling on for some events and fail validation.
-    expect(concurrency).toMatchObject({'cancel-in-progress': false, queue: 'max'})
-    expect(typeof concurrency?.['cancel-in-progress']).toBe('boolean')
+  // GitHub compares group names without regard to case.
+  it.each(['review-12', 'Review-12', 'REVIEW-12', 'fro-review-12'])(
+    'keeps a dispatch with concurrency-key %s out of the review group a push to pull request 12 cancels',
+    key => {
+      const dispatch = {
+        github: {event_name: 'workflow_dispatch', run_id: 55, run_attempt: '1', event: {}},
+        inputs: {'concurrency-key': key},
+      }
+
+      expect(groupFor(dispatch).toLowerCase()).not.toBe(groupFor(push()).toLowerCase())
+      expect(groupFor(dispatch)).toBe(`fro-bot-${key}`)
+    },
+  )
+
+  it('names review groups outside the `fro-bot-` prefix that every concurrency-key is put under', () => {
+    expect(groupFor(push()).toLowerCase().startsWith('fro-bot-')).toBe(false)
+  })
+
+  it('cancels the outdated review on a push, and replaces the reviews waiting behind it', () => {
+    expect(cancelFor(push())).toBe(true)
+    expect(queueFor(push())).toBe('single')
+  })
+
+  it.each([
+    ['opened', push({action: 'opened'})],
+    ['reopened', push({action: 'reopened'})],
+    ['ready_for_review', push({action: 'ready_for_review'})],
+    ['review_requested', push({action: 'review_requested'})],
+    ['a re-run of an earlier push', push({run_attempt: '2'})],
+    ['a caller that passes a concurrency-key', push({inputs: {'concurrency-key': 'program-tracker-gateway'}})],
+  ])('lets %s wait instead of cancelling', (_name, context) => {
+    expect(cancelFor(context)).toBe(false)
+    expect(queueFor(context)).toBe('max')
+  })
+
+  it.each([
+    ['a mention on the pull request', onThread('issue_comment', {action: 'created', issue: {number: 12}})],
+    [
+      'a review thread mention',
+      onThread('pull_request_review_comment', {action: 'created', pull_request: {number: 12}}),
+    ],
+    ['a discussion mention', onThread('discussion_comment', {action: 'created', discussion: {number: 12}})],
+    ['an issue event', onThread('issues', {action: 'edited', issue: {number: 12}})],
+    ['a scheduled run', onThread('schedule', {})],
+    ['a manual dispatch', onThread('workflow_dispatch', {})],
+  ])('never lets a push cancel %s', (_name, context) => {
+    // A run is cancelled only by a newer run of its own group that cancels. A push is the one run that cancels, so
+    // its group must hold no other kind of run.
+    expect(groupFor(context)).not.toBe(groupFor(push()))
+    expect(cancelFor(context)).toBe(false)
+    expect(queueFor(context)).toBe('max')
+  })
+
+  it('cancels and queues on one condition, because `queue: max` with cancelling is a validation error', () => {
+    const cancel = innerOf(concurrency?.['cancel-in-progress'])
+
+    expect(cancel).not.toBe('')
+    expect(innerOf(concurrency?.queue)).toBe(`(${cancel}) && 'single' || 'max'`)
   })
 })
 
