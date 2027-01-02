@@ -33,12 +33,12 @@ env:
   # workflow files keeps them current. They are not repo dependencies: semantic-release's tree carries
   # `braces` with no patched version, which `check:override-floors` fails on. `publish` installs the first
   # four; `decide` installs all eight.
-  SEMANTIC_RELEASE_VERSION: 25.0.9 # renovate: datasource=npm depName=semantic-release
-  SEMANTIC_RELEASE_EXEC_VERSION: 7.1.0 # renovate: datasource=npm depName=@semantic-release/exec
-  SEMANTIC_RELEASE_NPM_VERSION: 13.2.0 # renovate: datasource=npm depName=@semantic-release/npm
-  SEMANTIC_RELEASE_GITHUB_VERSION: 12.0.11 # renovate: datasource=npm depName=@semantic-release/github
-  SEMANTIC_RELEASE_COMMIT_ANALYZER_VERSION: 13.0.1 # renovate: datasource=npm depName=@semantic-release/commit-analyzer
-  SEMANTIC_RELEASE_NOTES_GENERATOR_VERSION: 14.1.1 # renovate: datasource=npm depName=@semantic-release/release-notes-generator
+  SEMANTIC_RELEASE_VERSION: 26.0.3 # renovate: datasource=npm depName=semantic-release
+  SEMANTIC_RELEASE_EXEC_VERSION: 8.0.1 # renovate: datasource=npm depName=@semantic-release/exec
+  SEMANTIC_RELEASE_NPM_VERSION: 14.0.1 # renovate: datasource=npm depName=@semantic-release/npm
+  SEMANTIC_RELEASE_GITHUB_VERSION: 13.0.2 # renovate: datasource=npm depName=@semantic-release/github
+  SEMANTIC_RELEASE_COMMIT_ANALYZER_VERSION: 14.0.0 # renovate: datasource=npm depName=@semantic-release/commit-analyzer
+  SEMANTIC_RELEASE_NOTES_GENERATOR_VERSION: 15.0.1 # renovate: datasource=npm depName=@semantic-release/release-notes-generator
   CONVENTIONAL_CHANGELOG_CONVENTIONALCOMMITS_VERSION: 10.4.3 # renovate: datasource=npm depName=conventional-changelog-conventionalcommits
   CONVENTIONAL_CHANGELOG_WRITER_VERSION: 9.3.0 # renovate: datasource=npm depName=conventional-changelog-writer
 
