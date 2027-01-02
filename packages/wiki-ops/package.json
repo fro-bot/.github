@@ -41,7 +41,7 @@
     "@fro-bot/core": "workspace:*",
     "@fro-bot/privacy": "workspace:*",
     "@fro.bot/wiki-write-core": "workspace:*",
-    "@goke/mcp": "0.1.2",
+    "@goke/mcp": "0.3.0",
     "@octokit/rest": "^22.0.1",
     "goke": "6.20.0",
     "yaml": "^2.6.0",
