@@ -2686,6 +2686,8 @@ The day-gated category is still a sound replacement for a second cron. Only the 
 
 _Update (2027-01-01, later the same day):_ [[marcusrbrown--sparkle]] now uses the first form. [#2370](https://github.com/marcusrbrown/sparkle/commit/1ee6319), merged at 08:24 UTC, tells the agent to run `date -u +%u` and removes both the detection step and the `IS_SUNDAY_UTC` variable. The other three were not rechecked.
 
+_Update (2027-01-01, 21:36 UTC):_ the other three now use the first form too: [[marcusrbrown--marcusrbrown-com]] ([#689](https://github.com/marcusrbrown/marcusrbrown.com/pull/689)), [[marcusrbrown--marcusrbrown]] ([#1455](https://github.com/marcusrbrown/marcusrbrown/pull/1455)) and [[marcusrbrown--marcusrbrown-github-io]] ([#490](https://github.com/marcusrbrown/marcusrbrown.github.io/pull/490)). No tracked public prompt reads the flag from the environment any more.
+
 ### A Critical Publish Job That Cannot Be a Required Check (2026-09-05)
 
 [[marcusrbrown--systematic]] advertises three install paths. One of them — Claude Code — is served by a generated branch (`claude-code-plugin`) published by a `main.yaml` job:
@@ -4934,3 +4936,15 @@ turns negative, so tests on small arrays cannot tell them apart.
 [#4590](https://github.com/fro-bot/.github/pull/4590) added a case with bounds of 2^30 and
 2^30 + 1. It assigns one element of an otherwise empty array, so the large index costs
 almost no memory. The bump passed after that test merged.
+
+### Scorecard's `repo unreachable … 401 Bad credentials` means the token, not the repository (2027-01-01)
+
+On 2027-01-01 the Scorecard workflow in `fro-bot/.github` failed three times with
+`repo unreachable: GET https://api.github.com/repos/fro-bot/.github: 401 Bad credentials`.
+The wording points at the repository, but a 401 is GitHub rejecting the credential, here the
+`SCORECARD_TOKEN` secret. The repository was public and reachable throughout.
+
+A re-run with the same secret cannot help. [Run 53111271087](https://github.com/fro-bot/.github/actions/runs/53111271087)
+failed on both attempts, at 08:10 and 08:12 UTC. [Run 53111695878](https://github.com/fro-bot/.github/actions/runs/53111695878)
+failed at 08:14. The secret was replaced at 08:19, and the second attempt of that same run passed
+at 08:31 with no change to the workflow. Every later Scorecard run that day passed as well.
