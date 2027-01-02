@@ -839,18 +839,16 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
     // Registry-gate signal only: the run/PR terminal-resolution precedence
     // table is gone (R8) — a gate-block is the only remaining out-of-band
     // driver `planSnapshot` still applies to a non-terminal item.
+    // The gate is decided before the deadline and the run read, because a refused target is not read with a token.
     const signals: SnapshotSignals = {}
+    const refused = new Set<string>()
     for (const item of preItems) {
-      if (item.status !== 'dispatched') continue
+      if (item.status !== 'dispatched' && item.status !== 'needs-attention') continue
 
       const gate = gateTarget(
         registryByKey.get(`${item.target.owner}/${item.target.name}`),
         input.policy.eligibleOwners,
       )
-      if (gate !== 'ok') {
-        signals[item.id] = {gateBlocked: true, refusalReason: gate}
-        continue
-      }
       // Invariant: this token-gap branch is only safe because the workflow's per-owner
       // mint steps are NOT continue-on-error — a failed mint fails the whole job, so by
       // the time this script runs the token map is always fully populated for every
@@ -859,16 +857,21 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
       // already-dispatched item could be silently re-marked blocked on the next track
       // pass, overwriting a real completed/failed conclusion. Do not soften the mints
       // without addressing this.
-      if (input.hasTargetToken !== undefined && !input.hasTargetToken(item.target.owner)) {
-        signals[item.id] = {gateBlocked: true, refusalReason: 'no-target-token'}
-      }
+      const tokenGap = input.hasTargetToken !== undefined && !input.hasTargetToken(item.target.owner)
+      if (gate === 'ok' && !tokenGap) continue
+      refused.add(item.id)
+      // Only a `dispatched` item is blocked. A `needs-attention` one keeps its status, so a late receipt resolves it.
+      if (item.status !== 'dispatched') continue
+      signals[item.id] = {gateBlocked: true, refusalReason: gate === 'ok' ? 'no-target-token' : gate}
     }
 
     // Apply the SLA needs-attention flag directly (R9). No authentic receipt
     // and past the confirm-time SLA -> needs-attention/no-receipt. An item
     // never confirmed (`epoch` unset) is never SLA-aged (a pre-confirm crash
-    // is a dispatch failure, not an SLA miss).
-    const preItemsWithSla = preItems.map<DispatchItem>(item => withReceiptDeadline(item, now, slaMs))
+    // is a dispatch failure, not an SLA miss). An item about to be blocked is not aged.
+    const preItemsWithSla = preItems.map<DispatchItem>(item =>
+      signals[item.id] === undefined ? withReceiptDeadline(item, now, slaMs) : item,
+    )
 
     // Diagnostic-only annotation (R1/R3/R4): the recorded run is read ONLY for
     // an item that just became `needs-attention`/`no-receipt` and has a
@@ -887,7 +890,7 @@ export async function runTrack(input: RunTrackInput): Promise<RunTrackResult> {
 
         // An item that recorded no run (a 204, or dispatched before the field) has none to read: the conservative default.
         const runConclusion =
-          item.runId === undefined
+          item.runId === undefined || refused.has(item.id)
             ? undefined
             : await input.getRunConclusion(item.target, item.runId).catch(() => undefined)
         const noReceiptDiagnostic: NonNullable<DispatchItem['noReceiptDiagnostic']> =

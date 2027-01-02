@@ -2975,6 +2975,84 @@ describe('runTrack — run-lookup is diagnostic-only, never authoritative', () =
     expect(result.counts.goalsClosed).toBe(1)
   })
 
+  describe('a target the gate refuses is not read with a target token', () => {
+    interface Refusal {
+      registry?: GateEntry[]
+      policy?: DispatchPolicy
+      hasToken?: boolean
+    }
+
+    const listed = gateEntryFor(TARGET_A)
+    const refusals: [string, string, Refusal][] = [
+      ['not in the list', 'blocked-ineligible', {registry: []}],
+      ['archived', 'blocked-archived', {registry: [{...listed, onboarding_status: 'archived'}]}],
+      ['private', 'blocked-ineligible', {registry: [{...listed, private: true}]}],
+      [
+        'of an owner that is not eligible',
+        'blocked-ineligible',
+        {policy: {...FRO_BOT_POLICY, eligibleOwners: new Set(['bfra-me'])}},
+      ],
+      ['of an owner with no token', 'no-target-token', {hasToken: false}],
+    ]
+
+    /** Tracks one overdue item with a recorded run, and returns it as the marker then holds it. */
+    async function track(changes: Partial<DispatchItem>, refusal: Refusal) {
+      const item: DispatchItem = {
+        id: 'item-1',
+        target: TARGET_A,
+        promptHash: 'h',
+        status: 'dispatched',
+        correlationId: 'c1',
+        runId: 4242,
+        epoch: 0,
+        ...changes,
+      }
+      const goalIssue = makeOpenGoal({goal: 'g', items: [item], markerHash: ''})
+      const {octokit, comments} = mockOctokitForGoal(goalIssue)
+      const getRunConclusion = vi.fn(async () => 'success' as const)
+      const {counts} = await runTrack({
+        policy: refusal.policy ?? FRO_BOT_POLICY,
+        octokit,
+        repo: REPO,
+        loadOpenGoalIssues: async () => [goalIssue],
+        loadRegistry: async () => refusal.registry ?? [listed],
+        getRunConclusion,
+        hasTargetToken: () => refusal.hasToken ?? true,
+        now: () => RECEIPT_SLA_MS + 1,
+      })
+      const marker = extractMarker(comments[0]?.body ?? '')
+      return {counts, getRunConclusion, item: marker?.state.items[0]}
+    }
+
+    it.each(refusals)('blocks an overdue dispatched item whose target is %s', async (_name, reason, refusal) => {
+      const {counts, getRunConclusion, item} = await track({}, refusal)
+
+      expect(getRunConclusion).not.toHaveBeenCalled()
+      expect(item).toMatchObject({status: 'blocked', refusalReason: reason})
+      expect(item).not.toHaveProperty('needsAttentionReason')
+      expect(counts).toMatchObject({itemsBlocked: 1, itemsNeedsAttention: 0})
+    })
+
+    it.each(refusals)(
+      'leaves a needs-attention item whose target is %s in needs-attention',
+      async (_name, _reason, refusal) => {
+        const {counts, getRunConclusion, item} = await track(
+          {status: 'needs-attention', needsAttentionReason: 'no-receipt'},
+          refusal,
+        )
+
+        expect(getRunConclusion).not.toHaveBeenCalled()
+        expect(item).toMatchObject({
+          status: 'needs-attention',
+          needsAttentionReason: 'no-receipt',
+          noReceiptDiagnostic: 'dispatch-accepted-no-receipt',
+        })
+        expect(item).not.toHaveProperty('refusalReason')
+        expect(counts).toMatchObject({itemsBlocked: 0, itemsStillOpen: 1})
+      },
+    )
+  })
+
   it('is idempotent — no signal change yields no write and no comment', async () => {
     const item: DispatchItem = {id: 'item-1', target: TARGET_A, promptHash: 'h', status: 'completed'}
     const state: GoalState = {goal: 'g', items: [item], markerHash: ''}
@@ -3726,7 +3804,7 @@ describe('the same-target guard reads another goal as the tracker does, not as i
   ]
 
   /** Goal 99 is the old attempt, as its marker last recorded it; goal 42 is the approved revision with one pending item. */
-  async function approveRevision(old: MockComment[], now = NOW) {
+  async function approveRevision(old: MockComment[], now = NOW, policy: DispatchPolicy = FRO_BOT_POLICY) {
     const decomposition = makeDecompositionBody([{...TARGET_A, prompt: 'do the revised thing'}])
     const fresh: DispatchItem = {
       id: 'new-item',
@@ -3760,13 +3838,13 @@ describe('the same-target guard reads another goal as the tracker does, not as i
     const before = JSON.stringify(old)
     const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
     const result = await runDispatch({
-      policy: FRO_BOT_POLICY,
+      policy,
       octokit: routed,
       event: makeLabeledEvent(),
       repo: REPO,
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => [gateEntryFor(TARGET_A)],
-      loadOtherOpenGoalMarkers: async () => loadOtherOpenGoalMarkers(routed, REPO, 42, FRO_BOT_POLICY, () => now),
+      loadOtherOpenGoalMarkers: async () => loadOtherOpenGoalMarkers(routed, REPO, 42, policy, () => now),
       createWorkflowDispatch: async params => {
         await createWorkflowDispatch(params)
       },
@@ -3796,6 +3874,23 @@ describe('the same-target guard reads another goal as the tracker does, not as i
       expect(createWorkflowDispatch).toHaveBeenCalledTimes(1)
     },
   )
+
+  it('releases the target for a receipt of a receipt author, not of a login that is only a state author', async () => {
+    const policy: DispatchPolicy = {
+      ...FRO_BOT_POLICY,
+      stateAuthors: new Set(['fro-bot']),
+      receiptAuthors: new Set(['worker']),
+    }
+    const old = (receiptBy: string) =>
+      goalComments(prior({epoch: NOW - 1000}), {...receiptFrom('success'), login: receiptBy})
+
+    const byReceiptAuthor = await approveRevision(old('worker'), NOW, policy)
+    const byStateAuthor = await approveRevision(old('fro-bot'), NOW, policy)
+
+    expect(byReceiptAuthor.result.counts).toMatchObject({dispatched: 1, deferred: 0})
+    expect(byStateAuthor.result.counts).toMatchObject({dispatched: 0, deferred: 1})
+    expect(byStateAuthor.createWorkflowDispatch).not.toHaveBeenCalled()
+  })
 
   it('still defers the revision while the old item is genuinely in flight: inside the SLA, no receipt', async () => {
     const {result, createWorkflowDispatch} = await approveRevision(goalComments(prior({epoch: NOW - 1000})))
