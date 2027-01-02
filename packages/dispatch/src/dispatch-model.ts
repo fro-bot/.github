@@ -373,7 +373,7 @@ export interface CrossRepoDispatchOctokitClient {
         repo: string
         issue_number: number
         body: string
-      }) => Promise<{data: {id: number}}>
+      }) => Promise<{data: {id: number; user?: {login: string} | null}}>
       readonly updateComment: (params: {
         owner: string
         repo: string

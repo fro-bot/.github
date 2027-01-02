@@ -153,12 +153,17 @@ async function casWriteMarker(input: CasWriteInput): Promise<CasWriteResult> {
       const body = buildMarkerComment(input.nextState)
       if (found === null) {
         // Cold start: no state marker comment exists yet.
-        await input.octokit.rest.issues.createComment({
+        const {data} = await input.octokit.rest.issues.createComment({
           owner: input.owner,
           repo: input.repo,
           issue_number: input.issueNumber,
           body,
         })
+        // No later read sees a marker by another login. The throw is not retried, so no second comment follows.
+        const login = data.user?.login
+        if (login !== undefined && login !== '' && !input.stateAuthors.has(login)) {
+          throw new Error(`cross-repo-dispatch: the state comment was created by ${login}, which is not a state author`)
+        }
       } else {
         // Update the existing marker comment in place — never append a new one.
         await input.octokit.rest.issues.updateComment({
@@ -401,11 +406,15 @@ export async function runDispatch(input: RunDispatchInput): Promise<RunDispatchR
   // 3. Compute current approval fingerprint; store as approval record via CAS.
   const fingerprint = computeApprovalFingerprint(state.items)
   const priorHash = marker.hash
-  // What a run learned about a domain item (a terminal block, or a hold) is written to the marker, and only that: any
-  // other gate block is left to the registry, as before.
+  // With an unchanged fingerprint, only the items whose refusal, brief block or hold this run's gate changed are
+  // rewritten in the marker.
   const learned = state.items.filter(item => {
     const stored = marker.state.items.find(candidate => candidate.id === item.id)
-    return item.gateReason !== stored?.gateReason || item.hold !== stored?.hold
+    return (
+      item.refusalReason !== stored?.refusalReason ||
+      item.gateReason !== stored?.gateReason ||
+      item.hold !== stored?.hold
+    )
   })
   if (state.approvalFingerprint !== fingerprint || learned.length > 0) {
     const approved = state.approvalFingerprint !== fingerprint

@@ -2723,6 +2723,58 @@ describe('runDispatch — the cold-start marker write retries its compare-and-sw
   })
 })
 
+/** A cold start whose `createComment` stores the marker and answers with `user`. */
+function coldStartAnsweredBy(user: {login: string} | null | undefined) {
+  const comments: MockComment[] = [{id: 1, body: '- [ ] fro-bot/agent: do the thing', login: 'fro-bot'}]
+  const createComment = vi.fn(async (params: {body: string}) => {
+    const login = user?.login ?? ''
+    comments.push({id: 2, body: params.body, login: login === '' ? 'fro-bot' : login})
+    return {data: {id: 2, user}}
+  })
+  const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
+  const {octokit} = mockOctokit({comments, createComment})
+  const run = async () =>
+    runDispatch({
+      policy: FRO_BOT_POLICY,
+      octokit,
+      event: makeLabeledEvent(),
+      repo: REPO,
+      approveLabel: 'dispatch-approved',
+      loadRegistry: async () => [gateEntryFor(TARGET_A)],
+      loadOtherOpenGoalMarkers: async () => [],
+      createWorkflowDispatch,
+      nonceSource: () => 'nonce-1',
+    })
+  return {run, createComment, createWorkflowDispatch}
+}
+
+describe('runDispatch — the login GitHub answers the cold-start marker write with', () => {
+  it('fails naming a login that is not a state author, after one comment and no dispatch', async () => {
+    const goal = coldStartAnsweredBy({login: 'some-token-owner'})
+
+    await expect(goal.run()).rejects.toThrow(
+      /^cross-repo-dispatch: the state comment was created by some-token-owner, which is not a state author$/u,
+    )
+    expect(goal.createComment).toHaveBeenCalledOnce()
+    expect(goal.createWorkflowDispatch).not.toHaveBeenCalled()
+  })
+
+  it.each<[string, {login: string} | null | undefined]>([
+    ['a state author', {login: 'fro-bot[bot]'}],
+    ['an empty login', {login: ''}],
+    ['a null user', null],
+    ['no user', undefined],
+  ])('goes on to dispatch when the answer carries %s', async (_name, user) => {
+    const goal = coldStartAnsweredBy(user)
+
+    const {counts} = await goal.run()
+
+    expect(counts).toMatchObject({dispatched: 1, casDeferred: 0})
+    expect(goal.createComment).toHaveBeenCalledOnce()
+    expect(goal.createWorkflowDispatch).toHaveBeenCalledOnce()
+  })
+})
+
 function makeOpenGoal(state: GoalState): OpenGoalIssue {
   const marker = serializeMarker(state)
   return {issueNumber: 7, marker: {hash: marker.hash, state: marker.state}}
@@ -5506,7 +5558,7 @@ function otherGoal(targets: readonly DispatchTarget[], author = 'other-app[bot]'
   })
   const createWorkflowDispatch = vi.fn(async (_params: unknown) => ({}))
   const {octokit} = mockOctokit({comments, createComment})
-  const run = async (overrides: {registry?: GateEntry[]; tokens?: readonly string[]} = {}) =>
+  const run = async (overrides: {registry?: GateEntry[]; tokens?: readonly string[]; others?: GoalState[]} = {}) =>
     runDispatch({
       policy: OTHER_POLICY,
       octokit,
@@ -5514,17 +5566,18 @@ function otherGoal(targets: readonly DispatchTarget[], author = 'other-app[bot]'
       repo: OTHER_REPO,
       approveLabel: 'dispatch-approved',
       loadRegistry: async () => overrides.registry ?? targets.map(gateEntryFor),
-      loadOtherOpenGoalMarkers: async () => [],
+      loadOtherOpenGoalMarkers: async () => overrides.others ?? [],
       createWorkflowDispatch,
       nonceSource: () => 'nonce-1',
       hasTargetToken: owner => (overrides.tokens ?? [...OTHER_POLICY.eligibleOwners]).includes(owner),
     })
-  const items = (): DispatchItem[] =>
+  const state = () =>
     selectStateMarker(
       comments.map(comment => ({author: {login: comment.login}, body: comment.body})),
       OTHER_POLICY.stateAuthors,
-    )?.state.items ?? []
-  return {run, items, comments, createComment, createWorkflowDispatch}
+    )?.state
+  const items = (): DispatchItem[] => state()?.items ?? []
+  return {run, state, items, comments, createComment, createWorkflowDispatch}
 }
 
 describe('runDispatch — the caller policy', () => {
@@ -5598,6 +5651,34 @@ describe('runDispatch — the caller policy', () => {
 
     expect(counts.refused).toBe(1)
     expect(removeLabel).toHaveBeenCalledOnce()
+  })
+})
+
+describe('runDispatch — a refusal that only a later approval finds', () => {
+  const holder: GoalState = {
+    goal: 'issue-7',
+    markerHash: '',
+    items: [{id: 'item-1', target: OTHER_TARGET, promptHash: 'held', status: 'dispatched'}],
+  }
+  const listed = gateEntryFor(OTHER_TARGET)
+
+  it.each<[string, {registry?: GateEntry[]; tokens?: string[]}]>([
+    ['blocked-archived', {registry: [{...listed, onboarding_status: 'archived'}]}],
+    ['no-target-token', {tokens: []}],
+  ])('writes %s to the marker although the approval fingerprint is unchanged', async (reason, overrides) => {
+    const goal = otherGoal([OTHER_TARGET])
+    // Another open goal holds the target, so the approved item stays pending.
+    await goal.run({others: [holder]})
+    const fingerprint = goal.state()?.approvalFingerprint
+    expect(fingerprint).toBeDefined()
+    expect(goal.items()[0]).toMatchObject({status: 'pending'})
+
+    const {counts} = await goal.run(overrides)
+
+    expect(counts).toMatchObject({dispatched: 0, blocked: 1})
+    expect(goal.createWorkflowDispatch).not.toHaveBeenCalled()
+    expect(goal.state()?.approvalFingerprint).toBe(fingerprint)
+    expect(goal.items()[0]).toMatchObject({status: 'blocked', refusalReason: reason})
   })
 })
 

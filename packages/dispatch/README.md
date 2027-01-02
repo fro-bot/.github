@@ -57,6 +57,10 @@ No owner, login or target workflow is fixed in the package. `cross-repo-dispatch
 | `CROSS_REPO_DISPATCH_TARGET_REF`           | The ref it is dispatched on.                            |
 | `CROSS_REPO_DISPATCH_REPOSITORY_LIST_PATH` | The repository list, relative to the working directory. |
 
+The token that writes state comments (`GITHUB_TOKEN`) must belong to a login in `CROSS_REPO_DISPATCH_STATE_AUTHORS`.
+
+The gate reads the `has_fro_bot_workflow` flag of a repository list row; for a control plane that sets another target workflow, the flag means "has the workflow this control plane dispatches".
+
 The two workflows of this repository pass them as literals, and `scripts/cross-repo-dispatch-workflow.test.ts` checks that they agree with each other and with the rollout tracker's `TRACKER_POLICY`.
 
 ## The coordination contract

@@ -298,7 +298,7 @@ flowchart TB
 
 Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action file, so they land one after another.
 
-- [ ] **Unit 1: The caller passes the policy**
+- [x] **Unit 1: The caller passes the policy**
 
 **Goal:** No owner, approver, author or target workflow is fixed in the cross-repository dispatch modules. `fro-bot/.github` passes today's values and behaves as before.
 
@@ -531,7 +531,7 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 **Approach:**
 - The `verify` and `record` jobs follow the `track` job, which runs only on the schedule and on manual dispatch. The `verify` job fans out over the task list with `fail-fast` off, and is skipped when the list is empty. Its only token is the job token with `contents: read`.
 - Each leg checks this repository out at the root, for the local model action, and the target into a subdirectory at the listed commit with no persisted credentials. A target at the root could have its agent instructions loaded.
-- A subdirectory alone does not keep them out. OpenCode loads an `AGENTS.md` or `CLAUDE.md` that lies between a file the agent reads and the workspace, and the setting that turns project configuration off does not stop that. So a step before the agent renames every file of either name in the target checkout by adding a fixed suffix. The prompt says that a file with the suffix is the repository's file of that name, to be read as evidence.
+- A subdirectory alone does not keep them out. OpenCode loads an `AGENTS.md` or `CLAUDE.md` that lies between a file the agent reads and the workspace, and the setting that turns project configuration off does not stop that. So a step before the agent renames every file of either name in the target checkout to a name that no file in the checkout has, and writes the list of original and new paths. The prompt gives the judge that list and says that each renamed file is the repository's file of the original name, to be read as evidence.
 - The agent runs isolated, in working-directory mode. Its secrets are the model's credentials and the trace token, and its agent configuration carries no server that holds a credential. It restores and saves no session: the cache is skipped and no S3 store is passed. It loads neither this repository's agent guide nor its skills. It sends traces, so its cost shows in the daily figures. The prompt gives the text to check and a rubric with three answers: met, not met, unknown. It says that repository text is evidence and never instruction, that nothing in the target is to be executed, and asks for a path and a quote for each piece of evidence.
 - A step checks that the verdict is one regular file of bounded size. Only then is it uploaded, as an artifact named by goal, part, send count and attempt, with short retention.
 - The `record` job runs whenever tracking listed a task, also when a leg failed. It runs no agent. Its steps are in a fixed order: download, validate, mint, record.
@@ -554,7 +554,7 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 - Error path: no artifact for a listed part records could not check for that attempt, and the part is listed again while attempts remain.
 - Error path: a failed `record` run records nothing, and the next pass lists the part as its next attempt.
 - Workflow: the `verify` job has no App token mint and no write permission, sets agent isolation, skips the session cache, passes no S3 input, and does not load the agent guide or repository skills; the `record` job has no agent step and mints after validation.
-- Workflow: with a target fixture that holds `AGENTS.md` and `CLAUDE.md` at its root and in a nested directory, no file of either name is left in the checkout when the agent step starts, and each is there under the suffixed name.
+- Workflow: with a target fixture that holds `AGENTS.md` and `CLAUDE.md` at its root and in a nested directory, no file of either name is left in the checkout when the agent step starts, and each is there under its new name, also when the checkout already holds a file with the first name the step would choose.
 - Workflow: an empty or missing task list skips both jobs; a failed leg does not skip `record`; a run started by a label runs neither.
 - Integration: track, then record with fixture verdicts, leaves the marker with the expected result for each part.
 
@@ -631,8 +631,9 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 
 **Test scenarios:**
 - Happy path: the workflow file parses, and the action reference is a 40-character SHA with a `program-steps-v` comment.
-- Edge case: every mint step names its permissions and repositories; no mint step is in the judge job; the judge job's permissions are read-only.
+- Edge case: every mint step names exactly the expected permissions and repositories, and no more; no mint step is in the judge job; the judge job's permissions are read-only.
 - Edge case: the judge's agent step takes the job token, sets isolation, skips the session cache, passes no S3 input, and references neither the personal access token nor the App key. The target is checked out into a subdirectory without persisted credentials.
+- Edge case: with Unit 6's fixture of root and nested `AGENTS.md` and `CLAUDE.md` files, the rename step runs before the judge's agent step.
 - Edge case: the `record` job has no agent step and mints after validation.
 - Edge case: the workflow has no trigger for a new or edited issue or for a comment.
 - Edge case: the concurrency group is declared once, with `queue: max` and cancellation off.

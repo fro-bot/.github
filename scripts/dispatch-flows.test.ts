@@ -1675,6 +1675,76 @@ describe('another control plane (bun: its own policy and repository list)', () =
     ])
     expect(unhandledMutations()).toStrictEqual([])
   })
+
+  /** Track one goal whose `bfra-me/works` item is `dispatched`, with the App's state marker and a receipt by `receiptAuthor`. */
+  async function track(receiptAuthor: string) {
+    const [listed] = parseDecomposition(decomposition(`- [ ] bfra-me/works: ${PROMPT}`)).items
+    if (listed === undefined) throw new TypeError('the fixture checklist did not parse')
+    const correlationId = computeCorrelationId('issue-50', listed.id, RAW_NONCE)
+    const dispatched = {
+      ...listed,
+      status: 'dispatched' as const,
+      correlationId,
+      nonceHash: hashNonce(RAW_NONCE),
+      epoch: Date.now() - HOUR,
+    }
+    const marker = buildMarkerComment({goal: 'issue-50', items: [dispatched], markerHash: ''})
+    const receipt = buildResultMarker({
+      correlationId,
+      nonce: RAW_NONCE,
+      status: 'success',
+      summary: 'Done.',
+      pr: 'https://github.com/bfra-me/works/pull/1',
+    })
+    const cwd = checkout({[LIST_PATH]: LIST})
+    const result = await run(
+      'cross-repo-dispatch',
+      ['track'],
+      [
+        route('GET', `${BFRA}/issues`, {q: 'labels=cross-repo-goal', b: [{number: 50}]}),
+        route('GET', `${BFRA}/issues/50/comments`, {
+          b: [comment(5, marker, 'bfra-app[bot]'), comment(6, receipt, receiptAuthor)],
+        }),
+        route('PATCH', `${BFRA}/issues/comments/5`, {b: {}}),
+        route('POST', `${BFRA}/issues/50/comments`, {s: 201, b: {id: 900}}),
+        route('PATCH', `${BFRA}/issues/50`, {b: {}}),
+      ],
+      {
+        cwd,
+        env: crossRepoEnv(cwd, {
+          ...policy,
+          GITHUB_REPOSITORY: 'bfra-me/.github',
+          GITHUB_EVENT_PATH: undefined,
+          CROSS_REPO_DISPATCH_TARGET_TOKENS: JSON.stringify({'bfra-me': 'tok-bfra'}),
+        }),
+      },
+    )
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    return expectResult(result, join(cwd, 'result.json'), TRACK_COUNT_KEYS)
+  }
+
+  it('tracks its own goal: a receipt by its receipt author completes the item in the marker its state author wrote', async () => {
+    const counts = await track('fro-bot')
+
+    expect(counts).toMatchObject({goalsProcessed: 1, itemsCompleted: 1, goalsClosed: 1, casDeferred: 0})
+    const patches = requestsTo(`PATCH ${BFRA}/issues/comments/5`)
+    expect(patches).toHaveLength(1)
+    expect(
+      writtenState(patches[0] as string).marker.state.items.map(item => [item.target.name, item.status]),
+    ).toStrictEqual([['works', 'completed']])
+    expect(requestsTo(`POST ${BFRA}/issues/50/comments`)[0]).toContain('Goal complete. completed=1 failed=0 blocked=0')
+    expect(requestsTo(`PATCH ${BFRA}/issues/50 `)[0]).toContain('"state":"closed"')
+    expect(unhandledMutations()).toStrictEqual([])
+  })
+
+  it('leaves the item dispatched when the same receipt is written by a login that is only a state author', async () => {
+    const counts = await track('bfra-app[bot]')
+
+    // The goal was read and its item is still in flight; nothing is written back.
+    expect(counts).toMatchObject({goalsProcessed: 1, itemsStillOpen: 1, itemsCompleted: 0, itemsBlocked: 0})
+    expect(requests().filter(line => !line.startsWith('GET '))).toStrictEqual([])
+  })
 })
 
 describe('the shims run nothing on import', () => {
