@@ -77,7 +77,7 @@ The same month showed where the existing loops stop at the operator:
 **Shared program steps**
 
 - R1. The dispatch and tracking steps of programs run from one implementation in `fro-bot/.github`, which both control planes pin to a full commit SHA.
-- R2. Each control plane mints its tokens in its own workflow and passes them to the shared steps: one for its own goal issues and one for each target owner, each short-lived and limited to named permissions and repositories.
+- R2. Each control plane mints its tokens in its own workflow and passes them to the shared steps: one for its own goal issues and one for each target owner, each short-lived and limited to named permissions and repositories. `fro-bot/.github` keeps its four owner-wide target tokens, which `scripts/app-token-scope-guard.test.ts` lists with their reason; narrowing them is not part of this work.
 - R3. Every value that belongs to an owner is a setting that the owner's workflow passes, with no default: the eligible owners, the approver, the agent identities whose labels and comments count, the target workflow and ref, and the repository list.
 - R4. A control plane acts only on repositories in its own list. The shared steps refuse a part that names any other repository.
 - R5. When the repository list cannot be read or a row is invalid, the shared steps stop before any write.

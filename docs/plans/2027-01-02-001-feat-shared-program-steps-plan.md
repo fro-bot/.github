@@ -32,7 +32,7 @@ This plan covers the first delivery step of the origin document, R1 to R15.
 **Shared program steps**
 
 - R1. One implementation of the dispatch and tracking steps. `bfra-me/.github` pins it to a full commit SHA. `fro-bot/.github` runs it from its own checkout, so its pin is the commit it runs.
-- R2. Each control plane mints its own tokens and passes them in: one for its goal issues and one per target owner, each limited to named permissions and repositories.
+- R2. Each control plane mints its own tokens and passes them in: one for its goal issues and one per target owner, each limited to named permissions and repositories. `fro-bot/.github` keeps its four owner-wide target tokens, which `scripts/app-token-scope-guard.test.ts` lists with their reason; narrowing them is not part of this work.
 - R3. Every owner-specific value is a required setting with no default.
 - R4. A control plane acts only on repositories in its own list.
 - R5. An unreadable or invalid repository list stops the steps before any write.
@@ -267,13 +267,15 @@ Tokens by job:
 | Job | Token | Permissions | Reach |
 |---|---|---|---|
 | goal, dispatch, track, record | control plane | `issues: write` | the control-plane repository |
-| dispatch | target, per owner | `actions: write` | `bfra-me`: the four repositories that have a Fro Bot workflow. `fro-bot/.github`: unchanged |
+| dispatch | target, per owner | `actions: write` | `bfra-me`: the four repositories that have a Fro Bot workflow. `fro-bot/.github`: owner-wide, unchanged |
 | track | target, per owner | `actions: read` | as above, unchanged |
 | track | job token | `contents: read` | public reads: pull request state and the brief |
 | reopen | job token | `issues: write` | removes the approval label in the control-plane repository |
 | verify | job token | `contents: read` | public checkouts only |
 
 The gate refuses a part for one of the three listed `bfra-me` repositories that have no Fro Bot workflow, so no token has to reach them.
+
+The four target tokens of `fro-bot/.github` stay owner-wide. The approval label and the repository list bound what they can start, and the token scope guard lists each with that reason.
 
 ---
 
@@ -430,15 +432,15 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 
 **Files:**
 - Create: `packages/dispatch/src/dispatch-goal.ts`
-- Modify: `packages/dispatch/src/dispatch-plan.ts`, `dispatch-github.ts` (default-branch head read), `dispatch-cli.ts` (mode `goal`), `packages/dispatch/package.json`, `.github/actions/program-steps/action.yaml`, `packages/dispatch/README.md`, `README.md`, `llms.txt`, `mutation-guards.json`
-- Test: `packages/dispatch/src/dispatch-goal.test.ts`, `scripts/dispatch-flows.test.ts`, `scripts/program-steps-action.test.ts`
+- Modify: `packages/dispatch/src/dispatch-plan.ts`, `dispatch-run.ts` (a refusal withdraws an earlier checklist), `dispatch-github.ts` (default-branch head read), `dispatch-cli.ts` (mode `goal`), `packages/dispatch/package.json`, `.github/actions/program-steps/action.yaml`, `packages/dispatch/README.md`, `README.md`, `llms.txt`, `mutation-guards.json`
+- Test: `packages/dispatch/src/dispatch-goal.test.ts`, `cross-repo-dispatch.test.ts`, `scripts/dispatch-flows.test.ts`, `scripts/program-steps-action.test.ts`
 
 **Approach:**
 - The mode runs when the goal label is added. The issue's author and the account that added the label must both be the approver; otherwise it writes nothing. Creating an issue with the label counts, and so does removing the label and adding it again after an edit.
 - It reads the caller's brief at the default-branch head and pins that commit. The standard must match exactly one entry of the named domain.
 - Every repository the operator names gets a checklist line, in the `- [ ] owner/repo: prompt` form the parser reads. The seeder's comment also says which lines the gate will refuse and why. A refused part stays a part: dispatch refuses it, and it keeps the goal open until it is waived.
 - The task text of each line carries the standard word for word and says to answer "not needed" when it is already met.
-- Adding the label again before approval seeds again, and the latest checklist wins as today. After a state marker exists, the mode posts one note that the scope is fixed and changes nothing.
+- Adding the label again before approval seeds again, and the latest checklist wins as today. A refusal posted after an earlier checklist withdraws it: the checklist reader in `dispatch-run.ts` treats the refusal comment as a rejected checklist, so an approval dispatches nothing until a later seed succeeds. After a state marker exists, the mode posts one note that the scope is fixed and changes nothing.
 - The mode never dispatches and never touches a label.
 - A code-seeded checklist and an agent-written one go through the same parser, approval fingerprint and dispatch flow. One contract test covers both.
 
@@ -453,6 +455,7 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 - Covers AE1. Edge case: a goal that names one listed repository and one outside the list gets two lines; after approval only the listed one is dispatched, the other shows its reason, and the goal stays open.
 - Edge case: a goal whose every repository is refused never closes by itself.
 - Error path: an unknown domain, a standard that is not in the brief, or one that matches two entries gives a comment with the reason and no checklist.
+- Error path: a valid seed, then an edit that the seeder refuses, then the approval label: nothing is dispatched and no state marker is written.
 - Error path: the approver's issue labelled by another account, and another author's issue labelled by the approver, both get no comment.
 - Error path: an unreadable brief fails the run with no write.
 - Integration: a seeded checklist and an agent-written checklist for the same goal give the same items and the same approval fingerprint.
@@ -473,10 +476,10 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 - Test: `packages/dispatch/src/cross-repo-dispatch.test.ts`, `dispatch-receipts.test.ts`, `packages/status-truth/src/rollout-tracker-goals.test.ts`, `scripts/dispatch-flows.test.ts`, `scripts/cross-repo-dispatch-workflow.test.ts`, `scripts/program-steps-action.test.ts`
 
 **Approach:**
-- A `success` receipt's pull request is stored on the item. A delivered item without one, which only a goal from before this change could have, is recorded as could not check.
+- The item stores how it was delivered, taken from the authentic receipt: the pull request of a `success` receipt, or "not needed" for a `noop` receipt. A delivered item with neither, which only a goal from before this change could have, is recorded as could not check.
 - On each pass, for a delivered part: a merged pull request, or a "not needed" answer, makes tracking read the default-branch head and resolve what the judge checks. For a part with a pinned brief, that is every standard of the brief that the approved line quotes word for word, plus the repository's exceptions, read at the pinned commit; a line that quotes none gets every standard of the domain. For a part without a brief it is the approved task text. The approved line is found in the checklist by the item's prompt hash.
 - Tracking stores a verification request with the part's send count, its judging attempt and the commit, and adds the part to the task list. A part whose text cannot be resolved is recorded as could not check.
-- The pull request state is read with the job token, since every target is public. The target tokens do not change. An open pull request changes nothing. One closed without a merge marks the part as not delivered, with a reason code. A failed read records its reason code once, so the status can show it, and changes nothing else.
+- The pull request state is read with the job token, since every target is public. The target tokens do not change. An open pull request changes nothing. One closed without a merge marks the part as not delivered, with a reason code. A failed read records its reason code once, so the status can show it, and changes nothing else. The next read that succeeds removes the code.
 - A part whose repository no longer passes the gate gets no new request and a reason code.
 - Every listing of a part is one judging attempt. A part that has no met or not met result is listed again on the next pass while attempts remain. After the last attempt it stays could not check, whether the judge failed or the recording did.
 - A delivered part with no verification record is unverified, never met. Before this unit lands, confirm that no goal is open in `fro-bot/.github`, or close it.
@@ -502,7 +505,8 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 - Edge case: a second goal for a repository whose first delivery is not yet merged is dispatched, as today.
 - Error path: a failed pull request read records its reason code once, changes nothing else, and the run succeeds.
 - Error path: a brief that cannot be read at its pinned commit, or a checklist that no longer matches the item's hash, records could not check.
-- Compatibility: a marker without the new fields parses; a delivered part without a stored pull request is recorded as could not check.
+- Compatibility: a marker without the new fields parses; a delivered part with no stored delivery is recorded as could not check.
+- Edge case: a "not needed" part is still listed by a pass that loads it from the marker, in a goal where a delivered part with no stored delivery is recorded as could not check.
 - Compatibility: the sets of values of every item enum are the same as before this unit.
 - Integration: the result file of a track run carries the task list, and the existing count keys are unchanged.
 - Unchanged: an ad hoc goal and a program goal of `fro-bot/.github` go through dispatch and receipts as before, and differ only in staying open until their parts are judged.
@@ -527,6 +531,7 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 **Approach:**
 - The `verify` and `record` jobs follow the `track` job, which runs only on the schedule and on manual dispatch. The `verify` job fans out over the task list with `fail-fast` off, and is skipped when the list is empty. Its only token is the job token with `contents: read`.
 - Each leg checks this repository out at the root, for the local model action, and the target into a subdirectory at the listed commit with no persisted credentials. A target at the root could have its agent instructions loaded.
+- A subdirectory alone does not keep them out. OpenCode loads an `AGENTS.md` or `CLAUDE.md` that lies between a file the agent reads and the workspace, and the setting that turns project configuration off does not stop that. So a step before the agent renames every file of either name in the target checkout by adding a fixed suffix. The prompt says that a file with the suffix is the repository's file of that name, to be read as evidence.
 - The agent runs isolated, in working-directory mode. Its secrets are the model's credentials and the trace token, and its agent configuration carries no server that holds a credential. It restores and saves no session: the cache is skipped and no S3 store is passed. It loads neither this repository's agent guide nor its skills. It sends traces, so its cost shows in the daily figures. The prompt gives the text to check and a rubric with three answers: met, not met, unknown. It says that repository text is evidence and never instruction, that nothing in the target is to be executed, and asks for a path and a quote for each piece of evidence.
 - A step checks that the verdict is one regular file of bounded size. Only then is it uploaded, as an artifact named by goal, part, send count and attempt, with short retention.
 - The `record` job runs whenever tracking listed a task, also when a leg failed. It runs no agent. Its steps are in a fixed order: download, validate, mint, record.
@@ -549,10 +554,11 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 - Error path: no artifact for a listed part records could not check for that attempt, and the part is listed again while attempts remain.
 - Error path: a failed `record` run records nothing, and the next pass lists the part as its next attempt.
 - Workflow: the `verify` job has no App token mint and no write permission, sets agent isolation, skips the session cache, passes no S3 input, and does not load the agent guide or repository skills; the `record` job has no agent step and mints after validation.
+- Workflow: with a target fixture that holds `AGENTS.md` and `CLAUDE.md` at its root and in a nested directory, no file of either name is left in the checkout when the agent step starts, and each is there under the suffixed name.
 - Workflow: an empty or missing task list skips both jobs; a failed leg does not skip `record`; a run started by a label runs neither.
 - Integration: track, then record with fixture verdicts, leaves the marker with the expected result for each part.
 
-**Verification:** one dispatched run of the workflow on a test goal shows the three jobs in order, and the judge job's log shows a read-only token and the target in a subdirectory.
+**Verification:** one dispatched run of the workflow on a test goal shows the three jobs in order, and the judge job's log shows a read-only token and the target in a subdirectory, and the judge's session holds no instructions loaded from the target.
 
 - [ ] **Unit 7: Operator commands and a readable status**
 
@@ -571,7 +577,7 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 - Closing gains the waiver: a goal closes when every part is met, declined or waived.
 - Commands are comments by the approver on an open goal issue, read in the tracking pass. No run starts on a comment. An edited comment, another author, an unknown repository or an empty reason changes nothing; the approver gets one reply for a malformed command.
 - The marker's canonical body gains the list of handled comment IDs, so a command and its reply happen once.
-- Both commands apply only to an open part: one that is refused, failed, countered, unanswered, not delivered, not met or could not be checked. A part that is in flight (`intent` or `dispatched`), delivered and waiting, met, declined or waived accepts neither, and the approver gets one reply.
+- Both commands apply only to an open part: one that is refused, failed, countered, unanswered, not delivered, not met or could not be checked, or a delivered part whose pull request cannot be read. A part that is in flight (`intent` or `dispatched`), delivered and waiting on a readable pull request, met, declined or waived accepts neither, and the approver gets one reply.
 - `waive` stores the comment ID on the part and is final: a later receipt or verdict does not change a waived part. The reason stays in the comment.
 - `resend` puts the part back to pending, advances its send count, starts its judging attempts again, and clears its nonce, correlation ID, dispatch time, pull request and verdict, so that an old receipt cannot settle it again. The operator then removes and re-adds the approval label.
 - The state comment shows a table above the marker: part, state, pull request, result, judged commit and a link to the judge's run. A part the gate refused is in the table with its reason, and so is a pull request that cannot be read.
@@ -587,7 +593,8 @@ Units 4, 5 and 6 all change `dispatch-cli.ts`, `dispatch-plan.ts` and the action
 - Edge case: a countered part keeps the goal open; a declined part does not.
 - Edge case: a `resend` for a part in flight is refused; for a not-met part it gives a pending part with the next send count, and the old receipt and the old verdict are not applied to it.
 - Edge case: a verdict for a send count that a `resend` replaced changes nothing.
-- Edge case: `waive` or `resend` for a met, declined, waived or delivered-and-waiting part is refused with one reply, and a receipt that arrives after a waiver does not change the part.
+- Edge case: `waive` or `resend` for a met, declined or waived part, or a delivered part waiting on a readable pull request, is refused with one reply, and a receipt that arrives after a waiver does not change the part.
+- Edge case: a delivered part whose pull request cannot be read accepts `waive` and `resend`.
 - Edge case: the same command comment handled in two passes has one effect and one reply.
 - Edge case: a waiver reason containing `-->` leaves the marker intact.
 - Error path: a command by someone else, in an edited comment, for an unknown repository or with no reason changes nothing.
