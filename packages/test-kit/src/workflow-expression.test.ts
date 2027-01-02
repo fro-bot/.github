@@ -78,6 +78,10 @@ describe('evaluateExpressionValue', () => {
     )
   })
 
+  it('fills the numbered placeholders of format()', () => {
+    expect(evaluateExpressionValue("format('review-{0}/{1}', number, 'x')", {number: 12})).toBe('review-12/x')
+  })
+
   it('rejects tokens it cannot parse', () => {
     expect(() => evaluateExpressionValue("'a' 'b'", {})).toThrow(/unparsed tokens/)
   })

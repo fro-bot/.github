@@ -129,20 +129,30 @@ permissions:
 # FRO_BOT_PAT carries cross-repo write-tier authority for the agent. It must
 # include repo access, read:org for organization queries, and project scope for
 # tracker Project updates when called by Gateway Rollout Tracker.
+#
+# `pull_request` runs have their own group per pull request, apart from the thread group that mentions and issue
+# events use, so a push cancels an outdated review and nothing else. Only `synchronize` cancels. Every other
+# `pull_request` action names the commit a running review already covers, so it waits and the action's dedup skips it.
+# A re-run never cancels: it replays an old event.
 concurrency:
   group: >-
     fro-bot-${{
       inputs.concurrency-key ||
+      (github.event_name == 'pull_request' && format('review-{0}', github.event.pull_request.number)) ||
       github.event.issue.number ||
       github.event.pull_request.number ||
       github.event.discussion.number ||
       ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'daily')
       || github.run_id
     }}
-  cancel-in-progress: false
-  # Up to 100 runs wait per issue or PR instead of a newer one replacing the one already waiting, so a run is
-  # not dropped while earlier runs sit behind the session-store queue. Needs cancel-in-progress: false.
-  queue: max
+  cancel-in-progress: >-
+    ${{ !inputs.concurrency-key && github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.run_attempt == '1' }}
+  # `max`: up to 100 runs wait per group instead of a newer one replacing the one already waiting, so a run is not
+  # dropped while earlier runs sit behind the session-store queue. GitHub rejects `max` together with cancelling, so
+  # the run that cancels is `single`, which also replaces the reviews waiting on the old head. The condition here and
+  # the one in cancel-in-progress must stay identical.
+  queue: >-
+    ${{ (!inputs.concurrency-key && github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.run_attempt == '1') && 'single' || 'max' }}
 
 env:
   # Stands in for the wiki index in the two daily-pass prompts when the index step wrote none. It says the
