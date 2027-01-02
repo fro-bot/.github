@@ -432,6 +432,29 @@ export interface CrossRepoDispatchOctokitClient {
   }
 }
 
+/** One event of an issue. Only a label event carries `label`, and `actor` can be absent. */
+export interface IssueEvent {
+  event: string
+  created_at: string
+  actor?: {login: string} | null
+  label?: {name?: string | null} | null
+}
+
+/** The client `runDispatch` takes. Only it reads an issue's events, so tracking and the report need no such read. */
+export type DispatchOctokitClient = CrossRepoDispatchOctokitClient & {
+  readonly rest: {
+    readonly issues: {
+      readonly listEvents: (params: {
+        owner: string
+        repo: string
+        issue_number: number
+        per_page?: number
+        page?: number
+      }) => Promise<{data: IssueEvent[]}>
+    }
+  }
+}
+
 /** Bounded retry count for compare-and-swap marker writes. */
 export const CAS_MAX_RETRIES = 3
 

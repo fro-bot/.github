@@ -96,7 +96,7 @@ bun run test
 ## High-risk do and don't
 
 - **Package manager:** `bun run bootstrap`. Never `npm install`, `yarn install`, or lockfile rewrites from another manager.
-- **Workflow setup:** use `./.github/actions/setup` in workflows that need dependencies. Do not duplicate ad-hoc setup steps that drift from it.
+- **Workflow setup:** use `./.github/actions/setup` in workflows that need dependencies. Do not duplicate ad-hoc setup steps that drift from it. The one exception is `.github/actions/program-steps`: other repositories run it, so it installs the Bun that `package.json` pins and the dispatch package's production dependencies from `bun.lock` itself.
 - **Type safety:** prefer `unknown` with narrowing and explicit types where needed. Never introduce `any`, `@ts-ignore` or silent type suppression.
 - **Logging:** prefer structured, meaningful logging. Never add noisy `console.log` debugging to committed workflow scripts or code.
 - **Scope:** change only files relevant to the request. Do not bundle unrelated cleanup or refactors.

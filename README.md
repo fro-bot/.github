@@ -156,6 +156,7 @@ This repository provides shared configurations and automation for the Fro Bot ec
 ├── .agents/                # Repo-scoped agent skills
 │   └── skills/             # Self-contained SKILL.md references
 ├── .github/                # GitHub-specific configurations
+│   ├── actions/program-steps/  # Composite action that runs the cross-repo dispatcher
 │   ├── actions/setup/      # Composite bootstrap action
 │   ├── hooks/              # Copilot governance hooks
 │   ├── workflows/          # GitHub Actions workflows (see Automation)

@@ -1,0 +1,91 @@
+---
+name: Program steps
+description: >-
+  Run one dispatcher mode against the caller's workspace, from this repository's own tree. The settings are described in
+  packages/dispatch/README.md; an empty one stops the run before any request.
+
+inputs:
+  mode:
+    description: '`dispatch` or `track`.'
+    required: true
+  control-plane-token:
+    description: Token that reads and writes goal issues in the caller's repository.
+    required: true
+  target-tokens:
+    description: JSON object that maps each eligible owner to the token for its repositories.
+    required: true
+  eligible-owners:
+    description: Comma-separated owners whose repositories may be targets.
+    required: true
+  approver:
+    description: The one login whose approval label starts a dispatch.
+    required: true
+  state-authors:
+    description: Comma-separated logins whose state comments and checklists count.
+    required: true
+  receipt-authors:
+    description: Comma-separated logins whose completion receipts count.
+    required: true
+  target-workflow:
+    description: The workflow file dispatched in a target repository.
+    required: true
+  target-ref:
+    description: The ref that workflow is dispatched on.
+    required: true
+  repository-list-path:
+    description: The repository list, relative to the caller's workspace.
+    required: true
+  approve-label:
+    description: The approval label that `dispatch` accepts. Empty means `dispatch-approved`.
+    required: false
+  result-path:
+    description: File that receives the counts of the run. Empty writes no file.
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - name: Install Bun
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        bun-version-file: ${{ github.action_path }}/../../../package.json
+        no-cache: true
+
+    - name: Install dependencies
+      id: install
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        cd "$ACTION_PATH/../../.."
+        pinned="$(jq -r '.packageManager' package.json)"
+        found="bun@$(bun --version)"
+        if [[ "$found" != "$pinned" ]]; then
+          echo "::error::program-steps: found $found, but package.json pins $pinned"
+          exit 1
+        fi
+        bun install --frozen-lockfile --production --ignore-scripts --filter '@fro-bot/dispatch'
+
+    # Runs in the caller's workspace. The flags keep the workspace's Bun configuration and .env files out of the run.
+    - name: Run the dispatcher
+      id: run
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        PROGRAM_STEPS_MODE: ${{ inputs.mode }}
+        GITHUB_TOKEN: ${{ inputs.control-plane-token }}
+        CROSS_REPO_DISPATCH_TARGET_TOKENS: ${{ inputs.target-tokens }}
+        CROSS_REPO_DISPATCH_ELIGIBLE_OWNERS: ${{ inputs.eligible-owners }}
+        CROSS_REPO_DISPATCH_APPROVER: ${{ inputs.approver }}
+        CROSS_REPO_DISPATCH_STATE_AUTHORS: ${{ inputs.state-authors }}
+        CROSS_REPO_DISPATCH_RECEIPT_AUTHORS: ${{ inputs.receipt-authors }}
+        CROSS_REPO_DISPATCH_TARGET_WORKFLOW: ${{ inputs.target-workflow }}
+        CROSS_REPO_DISPATCH_TARGET_REF: ${{ inputs.target-ref }}
+        CROSS_REPO_DISPATCH_REPOSITORY_LIST_PATH: ${{ inputs.repository-list-path }}
+        CROSS_REPO_DISPATCH_APPROVE_LABEL: ${{ inputs.approve-label || 'dispatch-approved' }}
+        CROSS_REPO_DISPATCH_RESULT_PATH: ${{ inputs.result-path }}
+      run: |
+        set -euo pipefail
+        root="$(cd "$ACTION_PATH/../../.." && pwd)"
+        bun --config="$root/bunfig.toml" --no-env-file --no-install "$root/scripts/cross-repo-dispatch.ts" "$PROGRAM_STEPS_MODE"

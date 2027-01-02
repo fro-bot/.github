@@ -13,9 +13,11 @@ on:
 permissions:
   contents: read
 
+# One run at a time. `queue: max` keeps a waiting run when another arrives.
 concurrency:
   group: cross-repo-dispatch
   cancel-in-progress: false
+  queue: max
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -45,9 +47,6 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
-      - name: 📦 Setup
-        uses: ./.github/actions/setup
-
       # Overlay metadata/repos.yaml from the data branch so the registry gate
       # (owner-only, has_fro_bot_workflow, public) reads live state.
       - name: ⤵ Overlay metadata from data branch
@@ -67,7 +66,7 @@ jobs:
       #      App installations, so one token can't span both — a token minted
       #      for owner X 403s ("Resource not accessible by integration") when
       #      createWorkflowDispatch targets owner Y's installation. The
-      #      eligible owner set (CROSS_REPO_DISPATCH_ELIGIBLE_OWNERS on the step below) is
+      #      eligible owner set (`eligible-owners` on the step below) is
       #      a fixed two, so two explicit mint steps here is correct and
       #      simplest — no dynamic loop over a data-driven target set.
       - name: 🔑 Mint control-plane token
@@ -103,26 +102,25 @@ jobs:
 
       - name: 🚀 Dispatch approved goal items
         id: dispatch
-        env:
-          GITHUB_TOKEN: ${{ steps.control-plane-token.outputs.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_EVENT_PATH: ${{ github.event_path }}
-          CROSS_REPO_DISPATCH_APPROVE_LABEL: dispatch-approved
-          CROSS_REPO_DISPATCH_RESULT_PATH: ${{ runner.temp }}/cross-repo-dispatch-result.json
-          CROSS_REPO_DISPATCH_ELIGIBLE_OWNERS: fro-bot,marcusrbrown
-          CROSS_REPO_DISPATCH_APPROVER: marcusrbrown
-          CROSS_REPO_DISPATCH_STATE_AUTHORS: fro-bot,fro-bot[bot]
-          CROSS_REPO_DISPATCH_RECEIPT_AUTHORS: fro-bot,fro-bot[bot]
-          CROSS_REPO_DISPATCH_TARGET_WORKFLOW: fro-bot.yaml
-          CROSS_REPO_DISPATCH_TARGET_REF: main
-          CROSS_REPO_DISPATCH_REPOSITORY_LIST_PATH: metadata/repos.yaml
+        uses: ./.github/actions/program-steps
+        with:
+          mode: dispatch
+          control-plane-token: ${{ steps.control-plane-token.outputs.token }}
+          approve-label: dispatch-approved
+          result-path: ${{ runner.temp }}/cross-repo-dispatch-result.json
+          eligible-owners: fro-bot,marcusrbrown
+          approver: marcusrbrown
+          state-authors: fro-bot,fro-bot[bot]
+          receipt-authors: fro-bot,fro-bot[bot]
+          target-workflow: fro-bot.yaml
+          target-ref: main
+          repository-list-path: metadata/repos.yaml
           # Safe to interpolate directly into inline JSON: App installation tokens are
           # ghs_-prefixed with charset [A-Za-z0-9_], which cannot break JSON quoting or
           # inject a key. Do not interpolate arbitrary/user-controlled values here without
           # proper encoding.
-          CROSS_REPO_DISPATCH_TARGET_TOKENS: >-
+          target-tokens: >-
             {"fro-bot":"${{ steps.dispatch-token-fro-bot.outputs.token }}","marcusrbrown":"${{ steps.dispatch-token-marcusrbrown.outputs.token }}"}
-        run: bun scripts/cross-repo-dispatch.ts dispatch
 
       - name: 📋 Write dispatch summary
         if: always()
@@ -161,7 +159,8 @@ jobs:
   # produces no new `labeled` event, so recovery would stall. Removing the
   # label here (and letting the marker's approval record go stale) forces
   # the operator's re-approval to fire a fresh `labeled` event under a new
-  # fingerprint.
+  # fingerprint. The label stays when it was added or removed after the
+  # newest reopen: this run can wait in the queue past a fresh approval.
   # ---------------------------------------------------------------------------
   reopen:
     name: Clear approval on reopen
@@ -179,6 +178,18 @@ jobs:
           APPROVE_LABEL: dispatch-approved
         run: |
           set -euo pipefail
+          # The newest of the reopens and the approval label's own events. A failed events read leaves `unknown`,
+          # which removes the label, because removing an approval is the safe direction.
+          newest=unknown
+          if events="$(gh api --paginate "repos/$REPO/issues/$ISSUE_NUMBER/events?per_page=100")"; then
+            newest="$(jq -rs --arg label "$APPROVE_LABEL" '
+              [(add // [])[]
+                | select(.event == "reopened" or ((.event == "labeled" or .event == "unlabeled") and .label.name == $label))]
+              | sort_by(.created_at) | last | .event // "none"' <<<"$events")"
+          fi
+          if [[ "$newest" == labeled || "$newest" == unlabeled ]]; then
+            exit 0
+          fi
           # Capture the label list before matching: `grep -q` exits on the first match and, in a
           # pipe under pipefail, can race the upstream command into SIGPIPE and flip the result.
           # A failed `gh issue view` still skips the removal, as it did when this was a pipe.
@@ -204,9 +215,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
-
-      - name: 📦 Setup
-        uses: ./.github/actions/setup
 
       - name: ⤵ Overlay metadata from data branch
         uses: ./.github/actions/sync-data
@@ -254,24 +262,24 @@ jobs:
 
       - name: 📡 Track dispatched goal items
         id: track
-        env:
-          GITHUB_TOKEN: ${{ steps.control-plane-token.outputs.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          CROSS_REPO_DISPATCH_RESULT_PATH: ${{ runner.temp }}/cross-repo-dispatch-result.json
-          CROSS_REPO_DISPATCH_ELIGIBLE_OWNERS: fro-bot,marcusrbrown
-          CROSS_REPO_DISPATCH_APPROVER: marcusrbrown
-          CROSS_REPO_DISPATCH_STATE_AUTHORS: fro-bot,fro-bot[bot]
-          CROSS_REPO_DISPATCH_RECEIPT_AUTHORS: fro-bot,fro-bot[bot]
-          CROSS_REPO_DISPATCH_TARGET_WORKFLOW: fro-bot.yaml
-          CROSS_REPO_DISPATCH_TARGET_REF: main
-          CROSS_REPO_DISPATCH_REPOSITORY_LIST_PATH: metadata/repos.yaml
+        uses: ./.github/actions/program-steps
+        with:
+          mode: track
+          control-plane-token: ${{ steps.control-plane-token.outputs.token }}
+          result-path: ${{ runner.temp }}/cross-repo-dispatch-result.json
+          eligible-owners: fro-bot,marcusrbrown
+          approver: marcusrbrown
+          state-authors: fro-bot,fro-bot[bot]
+          receipt-authors: fro-bot,fro-bot[bot]
+          target-workflow: fro-bot.yaml
+          target-ref: main
+          repository-list-path: metadata/repos.yaml
           # Safe to interpolate directly into inline JSON: App installation tokens are
           # ghs_-prefixed with charset [A-Za-z0-9_], which cannot break JSON quoting or
           # inject a key. Do not interpolate arbitrary/user-controlled values here without
           # proper encoding.
-          CROSS_REPO_DISPATCH_TARGET_TOKENS: >-
+          target-tokens: >-
             {"fro-bot":"${{ steps.track-token-fro-bot.outputs.token }}","marcusrbrown":"${{ steps.track-token-marcusrbrown.outputs.token }}"}
-        run: bun scripts/cross-repo-dispatch.ts track
 
       - name: 📋 Write track summary
         if: always()
