@@ -124,6 +124,14 @@ describe('main', () => {
   })
 })
 
+/** The message the loader throws, or `loaded` when it returns. */
+async function loadFailure(): Promise<string> {
+  return loadRegistryFromDisk().then(
+    () => 'loaded',
+    (error: unknown) => (error instanceof Error ? error.message : 'not an Error'),
+  )
+}
+
 describe('loadRegistryFromDisk', () => {
   const originalCwd = process.cwd()
   let directory = ''
@@ -181,7 +189,26 @@ describe('loadRegistryFromDisk', () => {
     ])
   })
 
-  it('returns no entries for an unreadable registry, so every target is refused', async () => {
+  const UNREADABLE = 'cross-repo-dispatch: metadata/repos.yaml is unreadable; nothing was written'
+  const INVALID = 'cross-repo-dispatch: metadata/repos.yaml is invalid; nothing was written'
+
+  it('throws that a missing registry is unreadable', async () => {
+    expect(await loadFailure()).toBe(UNREADABLE)
+  })
+
+  it.each([
+    ['is not YAML', 'version: 1\nrepos: [file-content-canary\n'],
+    ['is empty', ''],
+    ['has a row that fails the schema', `version: 1\nrepos:\n  - owner: fro-bot\n    name: file-content-canary\n`],
+  ])('throws that a registry which %s is invalid, without quoting the file', async (_case, content) => {
+    writeFileSync(join(directory, 'metadata/repos.yaml'), content)
+
+    expect(await loadFailure()).toBe(INVALID)
+  })
+
+  it('returns no entries for a valid registry with zero rows', async () => {
+    writeFileSync(join(directory, 'metadata/repos.yaml'), 'version: 1\nrepos: []\n')
+
     expect(await loadRegistryFromDisk()).toEqual([])
   })
 })
